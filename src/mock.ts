@@ -222,20 +222,22 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
         confidence: "High",
         exe: String(args.pasta) + "/RogueLegacy.exe",
         save_candidates: [
-          { logical: "<winDocuments>/SavedGames/RogueLegacy", resolved: "C:/Users/voce/Documents/SavedGames/RogueLegacy", exists: true, files: 10, selected: true },
-          { logical: "<winAppData>/Rogue Legacy", resolved: "C:/Users/voce/AppData/Roaming/Rogue Legacy", exists: false, files: 0, selected: false },
+          { logical: "<winDocuments>/SavedGames/RogueLegacy", resolved: "C:/Users/voce/Documents/SavedGames/RogueLegacy", exists: true, files: 10, bytes: 15360, selected: true },
+          { logical: "<winAppData>/Rogue Legacy", resolved: "C:/Users/voce/AppData/Roaming/Rogue Legacy", exists: false, files: 0, bytes: 0, selected: false },
         ],
+        has_registry: cenario === "registro",
         alternatives: [],
       };
       return r(rec);
     }
     case "varrer_pasta": {
-      const rec: Reconhecimento = { name: "Jogo encontrado", catalog_id: 12, confidence: "High", exe: "C:/Games/Encontrado/game.exe", save_candidates: [{ logical: "<winDocuments>/Save", resolved: "C:/Save", exists: true, files: 3, selected: true }], alternatives: [{ id: 13, name: "Outro candidato" }] };
+      const rec: Reconhecimento = { name: "Jogo encontrado", catalog_id: 12, confidence: "High", exe: "C:/Games/Encontrado/game.exe", save_candidates: [{ logical: "<winDocuments>/Save", resolved: "C:/Save", exists: true, files: 3, bytes: 4096, selected: true }], alternatives: [{ id: 13, name: "Outro candidato" }] };
       return r({ recognized: [["C:/Games/Encontrado", rec]], needs_confirmation: [], unknown: [["C:/Games/Outro", { ...rec, name: "Outro jogo", catalog_id: null, confidence: "None", save_candidates: [], alternatives: [] }]], errors: [["C:/Games/Protegido", "Acesso negado"]] });
     }
     case "escolher_candidato_catalogo":
-      return r({ name: args.id === 13 ? "Outro candidato" : "Jogo encontrado", catalog_id: args.id, confidence: "High", exe: "C:/Games/Encontrado/game.exe", save_candidates: [{ logical: "<base>/Saves", resolved: "C:/Games/Encontrado/Saves", exists: true, files: 1, selected: true }], alternatives: [] });
+      return r({ name: args.id === 13 ? "Outro candidato" : "Jogo encontrado", catalog_id: args.id, confidence: "High", exe: "C:/Games/Encontrado/game.exe", save_candidates: [{ logical: "<base>/Saves", resolved: "C:/Games/Encontrado/Saves", exists: true, files: 1, bytes: 1024, selected: true }], alternatives: [] });
     case "converter_caminho":
+    case "converter_caminho_com_base":
       return r(String(args.caminho));
     case "descobrir_save":
       if (cenario === "descoberta-enrolada") {
@@ -288,8 +290,20 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       terminarJogo = undefined;
       return r(true);
     case "jogar": {
-      const o = (args.opcoes ?? {}) as { conflito?: string; forcar?: boolean };
-      if (cenario === "conflito" && !o.conflito) return r({ kind: "conflict" });
+      const o = (args.opcoes ?? {}) as { conflito?: string; forcar?: boolean; sem_sincronizar?: boolean };
+      if (o.sem_sincronizar) {
+        await espera(300);
+        return r({ kind: "finished", exit_code: 0, synced: false, notice: "Jogo fechado. O save não foi sincronizado." });
+      }
+      if (cenario === "nuvem-indisponivel") throw `A pasta de sincronização (${estado.pasta_sync}) não está disponível. Confira se o OneDrive ou o serviço de nuvem está ativo, ou jogue sem sincronizar.`;
+      if (cenario === "conflito" && !o.conflito) {
+        const agoraUnix = Math.floor(Date.now() / 1000);
+        return r({
+          kind: "conflict",
+          local: { updated_at: agoraUnix - 1800, files: 4, bytes: 421888 },
+          cloud: { updated_at: agoraUnix - 7200, files: 3, bytes: 398336, device: "PC-QUARTO" },
+        });
+      }
       if (args.id === 2 && !o.forcar) return r({ kind: "locked", pc: "PC-QUARTO" });
       if (cenario === "parada") {
         window.dispatchEvent(new CustomEvent("sgs:mock-jogo", { detail: { id: args.id, estado: "jogando" } }));

@@ -15,10 +15,26 @@ export function haQuanto(unix: number | null, agora = Date.now() / 1000): string
   return `há ${Math.floor(d / 86400)} dia(s)`;
 }
 
+/** Formata bytes em B, KB ou MB (padrão pt-BR). */
+export function tamanhoLegivel(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const nf = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+  if (bytes < 1048576) return `${nf.format(bytes / 1024)} KB`;
+  if (bytes < 1073741824) return `${nf.format(bytes / 1048576)} MB`;
+  return `${nf.format(bytes / 1073741824)} GB`;
+}
+
 /** "1793920203_PC-SALA" vira data e nome do PC. */
 export function versaoLegivel(id: string): { quando: string; pc: string } {
   const [secs, ...resto] = id.split("_");
   const n = Number(secs);
   const quando = Number.isFinite(n) && n > 0 ? new Date(n * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : id;
   return { quando, pc: resto.join("_").replace(/~sgs-\d+$/, "") || "PC desconhecido" };
+}
+
+/** Formata segundos desde 1970 em data e hora curtas em pt-BR. */
+export function dataHoraLegivel(unix: number | null): string {
+  if (unix === null || !Number.isFinite(unix) || unix <= 0) return "data desconhecida";
+  return new Date(unix * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }

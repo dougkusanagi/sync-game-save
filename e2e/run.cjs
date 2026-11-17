@@ -18,7 +18,7 @@ function servidorNoAr() {
 
 async function subirServidor() {
   if (await servidorNoAr()) return null;
-  const p = spawn("bunx", ["vite", "--port", String(PORTA), "--strictPort"], { cwd: path.join(__dirname, ".."), shell: true, stdio: "ignore" });
+  const p = spawn("bun", ["node_modules/vite/bin/vite.js", "--port", String(PORTA), "--strictPort"], { cwd: path.join(__dirname, ".."), stdio: "ignore", windowsHide: true });
   for (let i = 0; i < 60; i++) {
     if (await servidorNoAr()) return p;
     await new Promise((r) => setTimeout(r, 500));
@@ -173,12 +173,58 @@ teste("jogar: trava o botão enquanto o jogo roda e não mostra aviso quando dá
   await jogoTerminouSemAviso(page);
 });
 
-teste("conflito: o usuário escolhe e o jogo segue", async (page) => {
+teste("conflito: mostra data e tamanho de cada lado, o usuário escolhe e o jogo segue", async (page) => {
   await page.goto(`${BASE}?cenario=conflito`);
   await page.getByRole("button", { name: "Jogar" }).first().click();
-  await page.getByRole("dialog", { name: "Dois saves diferentes" }).waitFor();
+  const dlg = page.getByRole("dialog", { name: "Dois saves diferentes" });
+  await dlg.waitFor();
+  await dlg.getByText(/4 arquivos · 412 KB/).waitFor();
+  await dlg.getByText(/PC-QUARTO/).waitFor();
+  await dlg.getByText(/3 arquivos · 389 KB/).waitFor();
   await page.getByRole("button", { name: "Usar o save deste PC" }).click();
   await jogoTerminouSemAviso(page);
+});
+
+teste("nuvem indisponível: avisa e oferece jogar sem sincronizar", async (page) => {
+  await page.goto(`${BASE}?cenario=nuvem-indisponivel`);
+  await page.getByRole("button", { name: "Jogar" }).first().click();
+  const dlg = page.getByRole("dialog", { name: "Não foi possível sincronizar" });
+  await dlg.getByText(/não está disponível/).waitFor();
+  await dlg.getByRole("button", { name: "Jogar sem sincronizar" }).click();
+  await page.getByRole("status").getByText(/não foi sincronizado/).waitFor();
+});
+
+teste("adicionar jogo: mostra tamanho dos candidatos, avisa sobre Registro e permite escolher arquivo", async (page) => {
+  await page.goto(`${BASE}?cenario=registro`);
+  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  const dlg = page.getByRole("dialog", { name: "Adicionar jogo" });
+  await dlg.getByRole("button", { name: /Escolher pasta do jogo/ }).click();
+  await dlg.getByText(/Registro do Windows/).waitFor();
+  await dlg.getByText(/10 arquivo\(s\) · 15 KB/).waitFor();
+  await dlg.getByRole("button", { name: /Adicionar arquivo de save/ }).click();
+  await dlg.getByText("C:/Exemplo/save.sav").waitFor();
+  await page.screenshot({ path: path.join(require("node:os").tmpdir(), "sgs-addgame-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "sem rolagem horizontal no adicionar jogo mobile");
+  await page.screenshot({ path: path.join(require("node:os").tmpdir(), "sgs-addgame-mobile.png") });
+});
+
+teste("configurações: permite configurar e remover chave do SteamGridDB e abrir pasta de registros", async (page) => {
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Configurações" }).click();
+  const dlg = page.getByRole("dialog", { name: "Configurações" });
+  await dlg.getByText("Nenhuma chave do SteamGridDB configurada.").waitFor();
+  await dlg.getByText("Configurar chave").click();
+  await dlg.getByLabel("Chave de API do SteamGridDB").fill("sgdb-chave-teste");
+  await dlg.getByRole("button", { name: "Salvar chave" }).click();
+  await dlg.getByText("Chave do SteamGridDB configurada neste PC.").waitFor();
+  await page.screenshot({ path: path.join(require("node:os").tmpdir(), "sgs-config-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "sem rolagem horizontal em configurações mobile");
+  await page.screenshot({ path: path.join(require("node:os").tmpdir(), "sgs-config-mobile.png") });
+  await dlg.getByRole("button", { name: "Remover chave" }).click();
+  await dlg.getByText("Nenhuma chave do SteamGridDB configurada.").waitFor();
+  await dlg.getByRole("button", { name: "Abrir pasta dos registros" }).click();
 });
 
 teste("jogo aberto em outro PC: pede confirmação antes de abrir", async (page) => {
@@ -222,9 +268,10 @@ teste("configurações: sem chave, usa a conta da Steam deste PC e permite troca
   await page.goto(`${BASE}?cenario=jogos`);
   await page.getByRole("button", { name: "Configurações" }).click();
   const dlg = page.getByRole("dialog", { name: "Configurações" });
-  await dlg.getByText("Conta da Steam encontrada (SteamID 76561198000000000).").waitFor();
-  assert.equal(await dlg.getByLabel(/chave/i).count(), 0, "não pede nenhuma chave");
-  await dlg.getByText("Usar outra conta").click();
+  const steam = dlg.locator("fieldset", { hasText: "Conquistas da Steam" });
+  await steam.getByText("Conta da Steam encontrada (SteamID 76561198000000000).").waitFor();
+  assert.equal(await steam.getByLabel(/chave/i).count(), 0, "Conquistas da Steam não pede nenhuma chave");
+  await steam.getByText("Usar outra conta").click();
   const usar = dlg.getByRole("button", { name: "Usar esta conta" });
   await dlg.getByLabel("SteamID64").fill("123");
   assert.equal(await usar.isDisabled(), true, "SteamID incompleto não é aceito");
@@ -419,6 +466,15 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
 (async () => {
   const servidor = await subirServidor();
   const browser = await chromium.launch();
+  // Aquecimento inicial: no Windows, a primeira transformação de módulos e fontes do Vite pode passar de 10 s.
+  {
+    const ctxWarm = await browser.newContext();
+    const pWarm = await ctxWarm.newPage();
+    await pWarm.route("https://cdn.cloudflare.steamstatic.com/**", (route) => route.abort());
+    await pWarm.goto(BASE, { timeout: 60000 });
+    await pWarm.waitForSelector(".cap", { timeout: 30000 });
+    await ctxWarm.close();
+  }
   let falhas = 0;
   for (const [nome, fn] of testes) {
     if (process.env.E2E_FILTRO && !nome.includes(process.env.E2E_FILTRO)) continue;
@@ -440,7 +496,7 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
   }
   await browser.close();
   servidor?.kill();
-  if (servidor) spawn("taskkill", ["/F", "/T", "/PID", String(servidor.pid)], { shell: true, stdio: "ignore" });
+  if (servidor) spawn("taskkill", ["/F", "/T", "/PID", String(servidor.pid)], { stdio: "ignore", windowsHide: true });
   console.log(falhas ? `\n${falhas} teste(s) falharam` : `\n${testes.length} testes passaram`);
   process.exit(falhas ? 1 : 0);
 })();

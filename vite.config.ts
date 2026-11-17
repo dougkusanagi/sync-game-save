@@ -11,8 +11,8 @@ export default defineConfig(() => ({
     port: 1420,
     strictPort: true,
     watch: {
-      // O backend Go e os arquivos gerados não fazem parte do frontend.
-      ignored: ["**/bin/**", "**/bindings/**", "**/internal/**", "**/*.go"],
+      // O backend Go, o protótipo e as pastas geradas não fazem parte do frontend.
+      ignored: ["**/node_modules/**", "**/.git/**", "**/prototype/**", "**/dist/**", "**/bin/**", "**/bindings/**", "**/internal/**", "**/*.go"],
     },
   },
 }));

@@ -800,7 +800,7 @@ select:focus-visible {
 }
 .dialogo-corpo {
   min-height: 0;
-  padding-right: 0.25rem;
+  padding: 0.25rem;
   overflow-y: auto;
   scroll-padding: 1rem;
 }
@@ -829,6 +829,24 @@ select:focus-visible {
   flex-wrap: wrap;
   padding: 0.65rem 0;
   border-bottom: 1px solid var(--sgs-border);
+}
+
+.conflito-lados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.conflito-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.conflito-lado small {
+  color: var(--sgs-text-dim);
 }
 
 .coluna-movel {

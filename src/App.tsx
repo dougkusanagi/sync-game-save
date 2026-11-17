@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { api, aoMudarEstadoDoJogo, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type Temas } from "./api";
+import { api, aoMudarEstadoDoJogo, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { useArte } from "./useCapa";
 import { GLYPHS } from "./nav/input.js";
@@ -34,7 +34,7 @@ type Camada =
   | { tipo: "editar"; jogo: Game }
   | { tipo: "remover"; jogo: Game }
   | { tipo: "parar"; jogo: Game }
-  | { tipo: "conflito"; jogo: Game }
+  | { tipo: "conflito"; jogo: Game; local?: ResumoLadoConflito; nuvem?: ResumoLadoConflito }
   | { tipo: "travado"; jogo: Game; pc: string }
   | { tipo: "semsync"; jogo: Game; mensagem: string };
 
@@ -185,7 +185,7 @@ export default function App() {
     setCards((c) => ({ ...c, [jogo.id]: "sincronizando" }));
     try {
       const r = await api.jogar(jogo.id, opcoes);
-      if (r.kind === "conflict") abrir({ tipo: "conflito", jogo });
+      if (r.kind === "conflict") abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud });
       else if (r.kind === "locked") abrir({ tipo: "travado", jogo, pc: r.pc });
       // Deu tudo certo: nenhum aviso. Só avisa quando o save não foi sincronizado.
       else if (!r.synced) mostrar(`${jogo.name}: ${r.notice}`);
@@ -551,6 +551,8 @@ export default function App() {
               <Conflito
                 key={i}
                 jogo={c.jogo}
+                local={c.local}
+                nuvem={c.nuvem}
                 onClose={fechar}
                 onEscolher={(escolha) => {
                   fecharTodas();

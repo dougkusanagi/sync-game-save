@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import { Dialog } from "../Dialog";
-import { api, escolherArquivoExe, escolherPasta, textoDoErro, type Reconhecimento } from "../api";
+import { api, escolherArquivoExe, escolherArquivoSave, escolherPasta, textoDoErro, type Reconhecimento } from "../api";
+import { tamanhoLegivel } from "../format";
 
 type Item = { pasta: string; rec: Reconhecimento; candidatos: { id: number; name: string }[]; grupo: string; marcado: boolean; saves: string[]; adicionado: boolean; erro?: string; id?: number; backup?: string; backupRepetir?: boolean };
 const TEXTO_BACKUP: Record<string, string> = {
@@ -40,8 +41,17 @@ export function Varredura({ onClose, onVoltar, onAdicionado }: Props) {
     try {
       const pasta = await escolherPasta("Escolha a pasta onde o jogo guarda o save");
       if (!pasta) return;
-      const logical = await api.converterCaminho(pasta);
+      const logical = await api.converterCaminho(pasta, item.pasta);
       mudar(item.pasta, (i) => ({ ...i, saves: i.saves.includes(logical) ? i.saves : [...i.saves, logical], rec: { ...i.rec, save_candidates: i.rec.save_candidates.some((c) => c.logical === logical) ? i.rec.save_candidates : [...i.rec.save_candidates, { logical, resolved: pasta, exists: true, files: 0, selected: true }] } }));
+    } catch (e) { mudar(item.pasta, (i) => ({ ...i, erro: textoDoErro(e) })); }
+  }
+
+  async function adicionarArquivo(item: Item) {
+    try {
+      const arq = await escolherArquivoSave("Escolha o arquivo de save do jogo");
+      if (!arq) return;
+      const logical = await api.converterCaminho(arq, item.pasta);
+      mudar(item.pasta, (i) => ({ ...i, saves: i.saves.includes(logical) ? i.saves : [...i.saves, logical], rec: { ...i.rec, save_candidates: i.rec.save_candidates.some((c) => c.logical === logical) ? i.rec.save_candidates : [...i.rec.save_candidates, { logical, resolved: arq, exists: true, files: 1, selected: true }] } }));
     } catch (e) { mudar(item.pasta, (i) => ({ ...i, erro: textoDoErro(e) })); }
   }
 
@@ -109,9 +119,11 @@ export function Varredura({ onClose, onVoltar, onAdicionado }: Props) {
           <label className="opcao"><input type="checkbox" data-f checked={i.marcado} disabled={!i.rec.exe || i.saves.length === 0 || !i.rec.name.trim()} onChange={(e) => { const marcado = e.target.checked; mudar(i.pasta, (x) => ({ ...x, marcado })); }} /> Adicionar {i.rec.name}</label>
           <small><code className="caminho">{i.pasta}</code></small>
           <small>Executável: {i.rec.exe ?? "não encontrado"}</small><button type="button" className="btn fraco" data-f onClick={() => void trocarExecutavel(i)}>Trocar executável…</button>
-          {i.rec.save_candidates.length === 0 && <small>Nenhum caminho de save encontrado. Adicione a pasta de save abaixo.</small>}
-          {i.rec.save_candidates.map((c) => <label className="opcao" key={c.logical}><input type="checkbox" data-f checked={i.saves.includes(c.logical)} onChange={(e) => { const marcado = e.target.checked; mudar(i.pasta, (x) => { const saves = marcado ? [...x.saves, c.logical] : x.saves.filter((s) => s !== c.logical); return { ...x, saves, marcado: saves.length ? x.marcado : false }; }); }} /><span><code className="caminho">{c.logical}</code><small>{c.exists ? `Encontrado: ${c.files} arquivo(s)` : "Ainda não existe neste PC"}</small></span></label>)}
+          {i.rec.has_registry && <small className="aviso">Este jogo também usa o Registro do Windows (ainda não sincronizado).</small>}
+          {i.rec.save_candidates.length === 0 && <small>Nenhum caminho de save encontrado. Adicione a pasta ou arquivo de save abaixo.</small>}
+          {i.rec.save_candidates.map((c) => <label className="opcao" key={c.logical}><input type="checkbox" data-f checked={i.saves.includes(c.logical)} onChange={(e) => { const marcado = e.target.checked; mudar(i.pasta, (x) => { const saves = marcado ? [...x.saves, c.logical] : x.saves.filter((s) => s !== c.logical); return { ...x, saves, marcado: saves.length ? x.marcado : false }; }); }} /><span><code className="caminho">{c.logical}</code><small>{c.exists ? `Encontrado: ${c.files} arquivo(s)${c.bytes !== undefined && c.bytes > 0 ? ` · ${tamanhoLegivel(c.bytes)}` : ""}` : "Ainda não existe neste PC"}</small></span></label>)}
           <button type="button" className="btn fraco" data-f onClick={() => void adicionarPasta(i)}>Adicionar pasta de save…</button>
+          <button type="button" className="btn fraco" data-f onClick={() => void adicionarArquivo(i)}>Adicionar arquivo de save…</button>
           {i.adicionado && <p>Adicionado à biblioteca.</p>}{i.erro && <p className="erro" role="alert">{i.erro}</p>}
         </fieldset>{i.backup && <p role="status">{i.backup}</p>}{i.backupRepetir && <button type="button" className="btn fraco" data-f disabled={ocupado} onClick={() => void repetirBackup(i)}>Tentar o backup de novo</button>}</div>)}</section>)}
         {erros.length > 0 && <section><h3>Pastas que não puderam ser examinadas</h3><ul>{erros.map(([p, e], idx) => <li key={idx}><code className="caminho">{p}</code>: {e}</li>)}</ul></section>}

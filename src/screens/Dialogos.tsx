@@ -1,7 +1,21 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Dialog } from "../Dialog";
-import { api, emWails, escolherArquivoExe, escolherPasta, instalarAtualizacao, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type Temas } from "../api";
-import { versaoLegivel } from "../format";
+import {
+  api,
+  emWails,
+  escolherArquivoExe,
+  escolherArquivoSave,
+  escolherPasta,
+  instalarAtualizacao,
+  textoDoErro,
+  verificarAtualizacao,
+  type Atualizacao,
+  type Estado,
+  type Game,
+  type ResumoLadoConflito,
+  type Temas,
+} from "../api";
+import { dataHoraLegivel, tamanhoLegivel, versaoLegivel } from "../format";
 import { som, type ConfigSom } from "../som";
 import { acharTema, aplicarTema } from "../temas";
 
@@ -107,20 +121,54 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
 }
 
 /** Conflito: os dois lados mudaram. Quem decide é o usuário; o lado descartado fica guardado. */
-export function Conflito({ jogo, onEscolher, onClose }: { jogo: Game; onEscolher: (c: "local" | "nuvem") => void; onClose: () => void }) {
+export function Conflito({
+  jogo,
+  local,
+  nuvem,
+  onEscolher,
+  onClose,
+}: {
+  jogo: Game;
+  local?: ResumoLadoConflito;
+  nuvem?: ResumoLadoConflito;
+  onEscolher: (c: "local" | "nuvem") => void;
+  onClose: () => void;
+}) {
   return (
-    <Dialog titulo="Dois saves diferentes" onClose={onClose}>
+    <Dialog titulo="Dois saves diferentes" onClose={onClose} largo={!!(local || nuvem)}>
       <p>
         O save de <strong>{jogo.name}</strong> mudou neste PC e também na pasta de sincronização. Escolha qual manter. O outro fica guardado e pode ser recuperado depois, em “Versões”.
       </p>
+      {(local || nuvem) && (
+        <div className="conflito-lados">
+          {local && (
+            <div className="caixa conflito-lado">
+              <strong>Neste PC</strong>
+              <small>Alterado em {dataHoraLegivel(local.updated_at)}</small>
+              <small>
+                {local.files} {local.files === 1 ? "arquivo" : "arquivos"} · {tamanhoLegivel(local.bytes)}
+              </small>
+            </div>
+          )}
+          {nuvem && (
+            <div className="caixa conflito-lado">
+              <strong>Na pasta de sincronização{nuvem.device ? ` (${nuvem.device})` : ""}</strong>
+              <small>Salvo em {dataHoraLegivel(nuvem.updated_at)}</small>
+              <small>
+                {nuvem.files} {nuvem.files === 1 ? "arquivo" : "arquivos"} · {tamanhoLegivel(nuvem.bytes)}
+              </small>
+            </div>
+          )}
+        </div>
+      )}
       <div className="acoes coluna-movel">
-        <button className="btn primario" data-f data-autofocus onClick={() => onEscolher("local")}>
+        <button className="btn primario" data-f onClick={() => onEscolher("local")}>
           Usar o save deste PC
         </button>
         <button className="btn" data-f onClick={() => onEscolher("nuvem")}>
           Usar o da pasta de sincronização
         </button>
-        <button className="btn fraco" data-f onClick={onClose}>
+        <button className="btn fraco" data-f data-autofocus onClick={onClose}>
           Cancelar
         </button>
       </div>
@@ -232,7 +280,14 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
   async function adicionarPasta() {
     const p = await escolherPasta("Escolha uma pasta de save");
     if (!p) return;
-    const logical = await api.converterCaminho(p);
+    const logical = await api.converterCaminho(p, jogo.install_dir);
+    setPaths((atual) => atual.includes(logical) ? atual : [...atual, logical]);
+  }
+
+  async function adicionarArquivo() {
+    const p = await escolherArquivoSave("Escolha um arquivo de save");
+    if (!p) return;
+    const logical = await api.converterCaminho(p, jogo.install_dir);
     setPaths((atual) => atual.includes(logical) ? atual : [...atual, logical]);
   }
 
@@ -253,10 +308,11 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
     <form className="coluna" onSubmit={(e) => void salvar(e)}>
       <label className="campo">Nome do jogo<input data-f data-autofocus value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
       <div className="campo">Executável<div className="linha"><code className="caminho">{exe}</code><button type="button" className="btn fraco" data-f onClick={async () => { const p = await escolherArquivoExe("Escolha o executável do jogo"); if (p) setExe(p); }}>Trocar…</button></div></div>
-      <fieldset className="campo"><legend>Pastas de save</legend>
+      <fieldset className="campo"><legend>Caminhos de save</legend>
         {paths.map((p) => <label className="opcao" key={p}><input type="checkbox" data-f checked onChange={() => setPaths((atual) => atual.filter((x) => x !== p))} /><code className="caminho">{p}</code></label>)}
         {paths.length === 0 && <p className="dica">Sem caminhos de save; o jogo não será sincronizado.</p>}
         <button type="button" className="btn fraco" data-f onClick={() => void adicionarPasta()}>Adicionar pasta de save…</button>
+        <button type="button" className="btn fraco" data-f onClick={() => void adicionarArquivo()}>Adicionar arquivo de save…</button>
       </fieldset>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="acoes"><button type="button" className="btn fraco" data-f onClick={onClose}>Cancelar</button><button className="btn primario" data-f disabled={ocupado || !nome.trim() || !exe}>{ocupado ? "Salvando…" : "Salvar alterações"}</button></div>
@@ -439,6 +495,76 @@ export function SomConfig() {
   );
 }
 
+function SteamGridDBConfig({
+  estado,
+  rodar,
+  ocupado,
+}: {
+  estado: Estado;
+  rodar: (fn: () => Promise<string | void>) => Promise<void>;
+  ocupado: boolean;
+}) {
+  const [chave, setChave] = useState("");
+  const temChave = chave.trim().length > 0;
+  return (
+    <fieldset className="campo">
+      <legend>Capas dos jogos (SteamGridDB)</legend>
+      <p className="dica">
+        Para jogos que não estão na Steam, o app busca capas no SteamGridDB quando há uma chave configurada. A chave fica guardada só neste PC.
+      </p>
+      <p>{estado.steamgriddb_configurada ? "Chave do SteamGridDB configurada neste PC." : "Nenhuma chave do SteamGridDB configurada."}</p>
+      <details>
+        <summary data-f tabIndex={0}>
+          {estado.steamgriddb_configurada ? "Trocar ou remover chave" : "Configurar chave"}
+        </summary>
+        <label className="campo">
+          Chave de API do SteamGridDB
+          <input
+            data-f
+            type="password"
+            autoComplete="off"
+            value={chave}
+            placeholder="Cole sua chave de API"
+            onChange={(e) => setChave(e.target.value)}
+          />
+        </label>
+        <div className="linha">
+          <button
+            className="btn fraco"
+            data-f
+            disabled={!temChave || ocupado}
+            onClick={() =>
+              rodar(async () => {
+                await api.definirChaveSteamGridDB(chave.trim());
+                setChave("");
+                return "Chave do SteamGridDB salva neste PC.";
+              })
+            }
+          >
+            Salvar chave
+          </button>
+          {estado.steamgriddb_configurada && (
+            <button
+              className="btn fraco"
+              data-f
+              disabled={ocupado}
+              onClick={() =>
+                rodar(async () => {
+                  await api.definirChaveSteamGridDB("");
+                  setChave("");
+                  return "Chave do SteamGridDB removida.";
+                })
+              }
+            >
+              Remover chave
+            </button>
+          )}
+        </div>
+      </details>
+    </fieldset>
+  );
+}
+
 export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: Estado; onClose: () => void; onMudou: () => void; onSobre: () => void }) {
   const [nome, setNome] = useState(estado.nome_pc);
   const [msg, setMsg] = useState<string | null>(null);
@@ -506,8 +632,22 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
           </div>
         </div>
         <SteamConfig estado={estado} rodar={rodar} ocupado={ocupado} />
+        <SteamGridDBConfig estado={estado} rodar={rodar} ocupado={ocupado} />
         <TemaConfig />
         <SomConfig />
+        <div className="campo">
+          Registros de sincronização
+          <div className="linha">
+            <span>Se um save não sincronizar, estes arquivos mostram o que aconteceu.</span>
+            <button
+              className="btn fraco"
+              data-f
+              onClick={() => api.abrirPastaDeLogs().then(() => setErro(null), (e) => setErro(textoDoErro(e)))}
+            >
+              Abrir pasta dos registros
+            </button>
+          </div>
+        </div>
         {msg && (
           <p className="caixa ok" role="status">
             {msg}

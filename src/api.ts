@@ -91,7 +91,7 @@ export type VerificacaoPasta = {
   message: string | null;
 };
 
-export type SaveCandidate = { logical: string; resolved: string; exists: boolean; files: number; selected: boolean };
+export type SaveCandidate = { logical: string; resolved: string; exists: boolean; files: number; bytes?: number; selected: boolean };
 
 /** Pasta descoberta pela mudança entre a captura e o fim do jogo. */
 export type SaveDescoberto = { logical: string; resolved: string; added: number; removed: number; bytes: number };
@@ -102,13 +102,16 @@ export type Reconhecimento = {
   confidence: "High" | "Low" | "None";
   exe: string | null;
   save_candidates: SaveCandidate[];
+  has_registry?: boolean;
   alternatives: { id: number; name: string }[];
 };
 
 export type ResultadoVarredura = { recognized: [string, Reconhecimento][]; needs_confirmation: [string, Reconhecimento][]; unknown: [string, Reconhecimento][]; errors: [string, string][] };
 
+export type ResumoLadoConflito = { updated_at: number | null; files: number; bytes: number; device?: string };
+
 export type ResultadoJogar =
-  | { kind: "conflict" }
+  | { kind: "conflict"; local?: ResumoLadoConflito; cloud?: ResumoLadoConflito }
   | { kind: "locked"; pc: string }
   | { kind: "finished"; exit_code: number; synced: boolean; notice: string };
 
@@ -138,6 +141,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       atualizar_catalogo: { metodo: "AtualizarCatalogo", argumentos: [] },
       reconhecer_pasta: { metodo: "ReconhecerPasta", argumentos: [args?.pasta] },
       converter_caminho: { metodo: "ConverterCaminho", argumentos: [args?.caminho] },
+      converter_caminho_com_base: { metodo: "ConverterCaminhoComBase", argumentos: [args?.caminho, args?.base ?? ""] },
       listar_jogos: { metodo: "ListarJogos", argumentos: [] },
       versoes: { metodo: "Versoes", argumentos: [args?.id] },
       restaurar_versao: { metodo: "RestaurarVersao", argumentos: [args?.id, args?.versao] },
@@ -194,7 +198,8 @@ export const api = {
   voltarAoJogo: (id: number) => call<boolean>("voltar_ao_jogo", { id }),
   primeiroBackup: (id: number) => call<ResultadoPrimeiroBackup>("primeiro_backup", { id }),
   reconhecerPasta: (pasta: string) => call<Reconhecimento>("reconhecer_pasta", { pasta }),
-  converterCaminho: (caminho: string) => call<string>("converter_caminho", { caminho }),
+  converterCaminho: (caminho: string, base?: string | null) =>
+    base ? call<string>("converter_caminho_com_base", { caminho, base }) : call<string>("converter_caminho", { caminho }),
   descobrirPastaSave: (exe: string) => call<number>("descobrir_save", { exe }),
   candidatosSave: (exe: string) => call<SaveDescoberto[]>("candidatos_save", { exe }),
   listarJogos: () => call<Game[]>("listar_jogos"),
@@ -256,6 +261,14 @@ export async function escolherArquivoExe(titulo: string): Promise<string | null>
     return (await Dialogs.OpenFile({ Title: titulo, CanChooseFiles: true, Filters: [{ DisplayName: "Programas", Pattern: "*.exe" }] })) || null;
   }
   return "C:/Exemplo/jogo.exe";
+}
+
+export async function escolherArquivoSave(titulo: string): Promise<string | null> {
+  if (emWails) {
+    const { Dialogs } = await import("@wailsio/runtime");
+    return (await Dialogs.OpenFile({ Title: titulo, CanChooseFiles: true, CanChooseDirectories: false })) || null;
+  }
+  return "C:/Exemplo/save.sav";
 }
 
 export function aoMudarEstadoDoJogo(fn: (id: number, estado: string) => void): Promise<() => void> {

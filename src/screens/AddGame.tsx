@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Varredura } from "./Varredura";
 import { Dialog } from "../Dialog";
-import { api, escolherArquivoExe, escolherPasta, textoDoErro, type Reconhecimento, type SaveCandidate, type SaveDescoberto } from "../api";
+import { api, escolherArquivoExe, escolherArquivoSave, escolherPasta, textoDoErro, type Reconhecimento, type SaveCandidate, type SaveDescoberto } from "../api";
+import { tamanhoLegivel } from "../format";
 
 type Props = { catalogoPronto: boolean; onClose: () => void; onAdicionado: () => void };
 
@@ -98,8 +99,15 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
   async function outraPasta() {
     const p = await escolherPasta("Escolha a pasta onde o jogo guarda o save");
     if (!p) return;
-    const logical = await api.converterCaminho(p);
+    const logical = await api.converterCaminho(p, pastaJogo);
     setItens((atual) => (atual.some((i) => i.logical === logical) ? atual : [...atual, { logical, resolved: p, exists: true, files: 0, selected: true, marcado: true }]));
+  }
+
+  async function outroArquivo() {
+    const p = await escolherArquivoSave("Escolha o arquivo de save do jogo");
+    if (!p) return;
+    const logical = await api.converterCaminho(p, pastaJogo);
+    setItens((atual) => (atual.some((i) => i.logical === logical) ? atual : [...atual, { logical, resolved: p, exists: true, files: 1, selected: true, marcado: true }]));
   }
 
   async function trocarExe() {
@@ -141,13 +149,14 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
       const d = informe.get(i.logical);
       informe.delete(i.logical);
       if (!d) return i;
-      return { ...i, resolved: d.resolved || i.resolved, exists: true, files: Math.max(i.files, d.added + d.removed) };
+      return { ...i, resolved: d.resolved || i.resolved, exists: true, files: Math.max(i.files, d.added + d.removed), bytes: d.bytes || i.bytes };
     });
     const novos = [...informe.values()].map((x, idx) => ({
       logical: x.logical,
       resolved: x.resolved,
       exists: true,
       files: x.added + x.removed,
+      bytes: x.bytes,
       selected: idx === 0,
       marcado: idx === 0,
     }));
@@ -199,6 +208,11 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
           }}
         >
           <p className={`aviso-certeza ${rec.confidence.toLowerCase()}`}>{certeza[rec.confidence]}</p>
+          {rec.has_registry && (
+            <p className="caixa aviso" role="status">
+              Este jogo também guarda dados no Registro do Windows. Essa parte ainda não é sincronizada pelo app.
+            </p>
+          )}
           {!catalogo && (
             <p className="dica">
               O catálogo de jogos ainda não foi baixado, por isso não sei onde este jogo guarda o save.{" "}
@@ -223,7 +237,7 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
             </div>
           </div>
           <fieldset className="campo">
-            <legend>Pastas de save</legend>
+            <legend>Caminhos de save</legend>
             {descobrindo ? (
               <div className="coluna" role="status" aria-live="polite">
                 <p>
@@ -237,18 +251,27 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
               </div>
             ) : (
               <>
-                {itens.length === 0 && <p className="dica">Nenhuma pasta de save conhecida. Use “Adicionar outra pasta de save” ou “Descobrir onde o jogo salva”.</p>}
+                {itens.length === 0 && <p className="dica">Nenhuma pasta de save conhecida. Use “Adicionar outra pasta de save”, “Adicionar arquivo de save” ou “Descobrir onde o jogo salva”.</p>}
                 {itens.map((i) => (
                   <label key={i.logical} className="opcao">
                     <input type="checkbox" data-f checked={i.marcado} onChange={(e) => setItens((l) => l.map((x) => (x.logical === i.logical ? { ...x, marcado: e.target.checked } : x)))} />
                     <span>
                       <code className="caminho">{i.logical}</code>
-                      <small>{i.exists ? (i.files > 0 ? `Encontrada: ${i.files} arquivo(s)` : "Encontrada") : "Ainda não existe neste PC"}</small>
+                      <small>
+                        {i.exists
+                          ? i.files > 0
+                            ? `Encontrada: ${i.files} arquivo(s)${i.bytes !== undefined && i.bytes > 0 ? ` · ${tamanhoLegivel(i.bytes)}` : ""}`
+                            : "Encontrada"
+                          : "Ainda não existe neste PC"}
+                      </small>
                     </span>
                   </label>
                 ))}
                 <button type="button" className="btn fraco" data-f onClick={outraPasta}>
                   Adicionar outra pasta de save…
+                </button>
+                <button type="button" className="btn fraco" data-f onClick={outroArquivo}>
+                  Adicionar arquivo de save…
                 </button>
                 <button
                   type="button"
@@ -263,7 +286,7 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
               </>
             )}
           </fieldset>
-          {semSave && <p className="dica">Sem uma pasta de save marcada, o jogo abre, mas o save não é sincronizado. Você pode indicar a pasta depois.</p>}
+          {semSave && <p className="dica">Sem um caminho de save marcado, o jogo abre, mas o save não é sincronizado. Você pode indicar depois.</p>}
           {erro && (
             <p className="erro" role="alert">
               {erro}

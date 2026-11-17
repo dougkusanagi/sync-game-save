@@ -166,6 +166,45 @@ async function aguardarDepurador(url, app) {
     console.log("ok   o diálogo de versões lista o snapshot criado pelo backend Go");
     await page.keyboard.press("Escape");
 
+    // Conflito real no app Wails: outro PC publica na nuvem e este PC também altera o save local.
+    fs.writeFileSync(save, "progresso de outro PC na nuvem");
+    const snapAntigo = fs.readdirSync(snaps)[0];
+    const headPath = path.join(nuvem, "SyncGameSave", "games", "Jogo Real", "head.json");
+    const headAntigo = JSON.parse(fs.readFileSync(headPath, "utf8"));
+    await page.evaluate(async () => {
+      const runtime = await import("/wails/runtime.js");
+      await runtime.Call.ByName("main.App.DefinirNomePc", "PC-QUARTO");
+    });
+    const resBackup = await page.evaluate(async (id) => {
+      const runtime = await import("/wails/runtime.js");
+      return runtime.Call.ByName("main.App.PrimeiroBackup", id);
+    }, idReal);
+    if (resBackup.kind !== "created") throw new Error("Esperava criar snapshot de PC-QUARTO: " + JSON.stringify(resBackup));
+    // Agora restaura base.json para o digest antigo e altera o save local -> conflito em 3 vias!
+    const baseJson = path.join(pasta, "dados", "state", String(idReal), "base.json");
+    fs.writeFileSync(baseJson, JSON.stringify({ digest: headAntigo.index_digest }, null, 2));
+    await page.evaluate(async () => {
+      const runtime = await import("/wails/runtime.js");
+      await runtime.Call.ByName("main.App.DefinirNomePc", "PC-TESTE");
+    });
+    fs.writeFileSync(save, "progresso local modificado neste PC");
+    await page.getByRole("button", { name: /^Jogo Real/ }).hover();
+    await page.getByRole("button", { name: "Jogar" }).first().click();
+    const dlgConflito = page.getByRole("dialog", { name: "Dois saves diferentes" });
+    await dlgConflito.waitFor({ timeout: 15000 });
+    await dlgConflito.getByText(/PC-QUARTO/).waitFor();
+    for (const [nome, width, height] of [["conflito-mobile", 390, 844], ["conflito-desktop", 1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`Rolagem horizontal inesperada: ${nome}`);
+      await page.screenshot({ path: path.join(pasta, `${nome}.png`) });
+    }
+    await dlgConflito.getByRole("button", { name: "Cancelar" }).click();
+    await dlgConflito.waitFor({ state: "detached" });
+    if (snapAntigo && fs.readFileSync(save, "utf8") !== "progresso local modificado neste PC") {
+      throw new Error("Cancelar o conflito alterou o save local.");
+    }
+    console.log("ok   o diálogo de conflito real exibe data, tamanho e PC de origem sem tocar no save ao cancelar");
+
     // Capa local: a interface a carrega por /capa/<arquivo>, só da pasta de arte.
     const arte = path.join(pasta, "dados", "art");
     fs.mkdirSync(arte, { recursive: true });
