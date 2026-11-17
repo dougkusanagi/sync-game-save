@@ -26,6 +26,7 @@ type SaveCandidate struct {
 	Resolved string `json:"resolved"`
 	Exists   bool   `json:"exists"`
 	Files    int    `json:"files"`
+	Bytes    uint64 `json:"bytes"`
 	Selected bool   `json:"selected"`
 }
 
@@ -35,6 +36,7 @@ type Recognition struct {
 	Confidence     Confidence      `json:"confidence"`
 	Exe            *string         `json:"exe"`
 	SaveCandidates []SaveCandidate `json:"save_candidates"`
+	HasRegistry    bool            `json:"has_registry"`
 	Alternatives   []Hit           `json:"alternatives"`
 }
 
@@ -126,23 +128,26 @@ func GuessExe(dir string) *string {
 	return &best
 }
 
-func countFiles(path string) int {
+func statSavePath(path string) (int, uint64) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	if !info.IsDir() {
-		return 1
+		return 1, uint64(max(0, info.Size()))
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
-	total := 0
+	totalFiles := 0
+	var totalBytes uint64
 	for _, e := range entries {
-		total += countFiles(filepath.Join(path, e.Name()))
+		f, b := statSavePath(filepath.Join(path, e.Name()))
+		totalFiles += f
+		totalBytes += b
 	}
-	return total
+	return totalFiles, totalBytes
 }
 
 func hasTag(tags, tag string) bool {
@@ -189,10 +194,11 @@ func (c *Catalog) saveCandidates(id int64, env core.Env, windows bool) ([]SaveCa
 			continue
 		}
 		files := 0
+		var bytes uint64
 		if exists {
-			files = countFiles(resolved)
+			files, bytes = statSavePath(resolved)
 		}
-		out = append(out, SaveCandidate{Logical: sp.Path, Resolved: resolved, Exists: exists, Files: files, Selected: save && exists && files > 0})
+		out = append(out, SaveCandidate{Logical: sp.Path, Resolved: resolved, Exists: exists, Files: files, Bytes: bytes, Selected: save && exists && files > 0})
 	}
 	// Os que existem primeiro.
 	rank := func(c SaveCandidate) int {
@@ -261,7 +267,13 @@ func (c *Catalog) RecognizeChoice(dir string, env core.Env, windows bool, id int
 	if err != nil {
 		return nil, err
 	}
-	return &Recognition{Name: name, CatalogID: &id, Confidence: ConfidenceHigh, Exe: exe, SaveCandidates: cands, Alternatives: []Hit{}}, nil
+	hasReg := false
+	if windows {
+		if hasReg, err = c.HasRegistrySaves(id); err != nil {
+			return nil, err
+		}
+	}
+	return &Recognition{Name: name, CatalogID: &id, Confidence: ConfidenceHigh, Exe: exe, SaveCandidates: cands, HasRegistry: hasReg, Alternatives: []Hit{}}, nil
 }
 
 // Recognize reconhece a pasta de um jogo. windows escolhe as regras do Windows; senão, as do Linux.
@@ -332,6 +344,11 @@ func (c *Catalog) Recognize(dir string, env core.Env, windows bool) (Recognition
 			return Recognition{}, err
 		}
 		rec.Exe = exe
+		if windows {
+			if rec.HasRegistry, err = c.HasRegistrySaves(*rec.CatalogID); err != nil {
+				return Recognition{}, err
+			}
+		}
 	}
 	if rec.Exe == nil {
 		rec.Exe = GuessExe(dir)

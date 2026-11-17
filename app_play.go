@@ -25,11 +25,13 @@ type OpcoesJogar struct {
 
 // ResultadoJogar tem o mesmo formato JSON da versão Rust (campo kind).
 type ResultadoJogar struct {
-	Kind     string  `json:"kind"`
-	PC       *string `json:"pc,omitempty"`
-	ExitCode *int    `json:"exit_code,omitempty"`
-	Synced   *bool   `json:"synced,omitempty"`
-	Notice   *string `json:"notice,omitempty"`
+	Kind     string            `json:"kind"`
+	PC       *string           `json:"pc,omitempty"`
+	Local    *core.SideSummary `json:"local,omitempty"`
+	Cloud    *core.SideSummary `json:"cloud,omitempty"`
+	ExitCode *int              `json:"exit_code,omitempty"`
+	Synced   *bool             `json:"synced,omitempty"`
+	Notice   *string           `json:"notice,omitempty"`
 }
 
 var (
@@ -270,7 +272,7 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	aoAbrir := ""
 	switch before.Status {
 	case core.SyncConflict:
-		return ResultadoJogar{Kind: "conflict"}, nil
+		return ResultadoJogar{Kind: "conflict", Local: before.Local, Cloud: before.Cloud}, nil
 	case core.LockedByOther:
 		pc := before.Device
 		return ResultadoJogar{Kind: "locked", PC: &pc}, nil

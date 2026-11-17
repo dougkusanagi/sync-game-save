@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -25,9 +27,18 @@ const (
 	LockedByOther
 )
 
+type SideSummary struct {
+	UpdatedAt *uint64 `json:"updated_at"`
+	Files     int     `json:"files"`
+	Bytes     uint64  `json:"bytes"`
+	Device    string  `json:"device,omitempty"`
+}
+
 type BeforeResult struct {
 	Status BeforeStatus
 	Device string
+	Local  *SideSummary
+	Cloud  *SideSummary
 }
 type Choice int
 
@@ -106,7 +117,7 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 		return BeforeResult{}, err
 	}
 	if status == LockHeldByOther && !force {
-		return BeforeResult{LockedByOther, lock.Device}, nil
+		return BeforeResult{Status: LockedByOther, Device: lock.Device}, nil
 	}
 	head, err := ReadHead(e.GameDir)
 	if err != nil {
@@ -145,7 +156,9 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 			result.Status = UploadedLocal
 		}
 	case Conflict:
-		return BeforeResult{Status: SyncConflict}, nil
+		localSummary := summarizeLocal(e.Roots, local)
+		cloudSummary := summarizeCloud(e.GameDir, head)
+		return BeforeResult{Status: SyncConflict, Local: &localSummary, Cloud: &cloudSummary}, nil
 	}
 	if err := AcquireLock(e.GameDir, e.Device, e.Now); err != nil {
 		return BeforeResult{}, err
@@ -170,6 +183,43 @@ func (e Engine) Resolve(choice Choice) error {
 		return errors.New("escolha de conflito inválida")
 	}
 	return AcquireLock(e.GameDir, e.Device, e.Now)
+}
+
+func summarizeLocal(roots []Root, idx Index) SideSummary {
+	var total uint64
+	var latest uint64
+	for key, entry := range idx.Files {
+		total += entry.Size
+		if p, ok := Locate(roots, key); ok {
+			if info, err := os.Stat(p); err == nil && info.ModTime().Unix() > 0 {
+				if ts := uint64(info.ModTime().Unix()); ts > latest {
+					latest = ts
+				}
+			}
+		}
+	}
+	var updated *uint64
+	if latest > 0 {
+		updated = &latest
+	}
+	return SideSummary{UpdatedAt: updated, Files: len(idx.Files), Bytes: total}
+}
+
+func summarizeCloud(gameDir string, head *Head) SideSummary {
+	if head == nil {
+		return SideSummary{}
+	}
+	out := SideSummary{Device: head.Device}
+	if ts, err := strconv.ParseUint(strings.SplitN(head.Snapshot, "_", 2)[0], 10, 64); err == nil && ts > 0 {
+		out.UpdatedAt = &ts
+	}
+	if idx, err := VerifySnapshot(filepath.Join(gameDir, "snapshots", head.Snapshot)); err == nil {
+		out.Files = len(idx.Files)
+		for _, entry := range idx.Files {
+			out.Bytes += entry.Size
+		}
+	}
+	return out
 }
 func (e Engine) AfterExit(beat func()) (bool, error) { return e.afterExit(beat, time.Sleep) }
 func (e Engine) afterExit(beat func(), sleep func(time.Duration)) (bool, error) {

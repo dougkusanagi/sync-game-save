@@ -89,6 +89,10 @@ func TestEngineConflitoPreservaBackup(t *testing.T) {
 	if err != nil || r.Status != SyncConflict || engineGet(t, a) != "de A" {
 		t.Fatal(r, err)
 	}
+	if r.Local == nil || r.Local.Files != 1 || r.Local.Bytes != 4 || r.Local.UpdatedAt == nil ||
+		r.Cloud == nil || r.Cloud.Files != 1 || r.Cloud.Bytes != 4 || r.Cloud.Device != "B" || r.Cloud.UpdatedAt == nil || *r.Cloud.UpdatedAt != 2000 {
+		t.Fatalf("resumo do conflito inesperado: local=%+v cloud=%+v", r.Local, r.Cloud)
+	}
 	if err := a.Resolve(UseCloud); err != nil {
 		t.Fatal(err)
 	}

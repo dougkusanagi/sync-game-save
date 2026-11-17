@@ -204,8 +204,35 @@ func TestReconhecePelaPastaComSaveExistente(t *testing.T) {
 			s = c
 		}
 	}
-	if s.Logical != "<winDocuments>/SavedGames/Aggelos" || !s.Exists || s.Files != 1 || !s.Selected {
+	if s.Logical != "<winDocuments>/SavedGames/Aggelos" || !s.Exists || s.Files != 1 || s.Bytes != 5 || !s.Selected {
 		t.Fatal(s)
+	}
+}
+
+func TestReconheceJogoComSaveNoRegistro(t *testing.T) {
+	yamlReg := `
+"JogoReg":
+  registry:
+    HKEY_CURRENT_USER/Software/JogoReg:
+      tags: [save]
+      when:
+        - os: windows
+  installDir:
+    JogoReg: {}
+`
+	root, c := build(t, yamlReg)
+	game := filepath.Join(root, "JogoReg")
+	put(t, filepath.Join(game, "JogoReg.exe"), 10)
+	r, err := c.Recognize(game, core.Env{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.HasRegistry {
+		t.Fatal("esperava HasRegistry=true no Windows:", r)
+	}
+	rLinux, err := c.Recognize(game, core.Env{}, false)
+	if err != nil || rLinux.HasRegistry {
+		t.Fatal("no Linux não deve sinalizar registro:", rLinux, err)
 	}
 }
 

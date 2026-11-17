@@ -51,6 +51,11 @@ func Scan(root string) (Index, error) {
 		return idx, err
 	}
 	if !info.IsDir() {
+		entry, err := HashFile(root)
+		if err != nil {
+			return idx, err
+		}
+		idx.Files[filepath.Base(root)] = entry
 		return idx, nil
 	}
 	var walk func(string, []os.FileInfo) error
@@ -112,9 +117,17 @@ func ScanRoots(roots []Root) (Index, error) {
 			return Index{}, err
 		}
 		pre := Prefix(root.Label)
+		fileRoot := false
+		if info, statErr := os.Stat(root.Path); statErr == nil && !info.IsDir() {
+			fileRoot = true
+		}
 		for rel, entry := range idx.Files {
 			if pre != "" {
-				rel = pre + "/" + rel
+				if fileRoot && filepath.Base(pre) == rel {
+					rel = pre
+				} else {
+					rel = pre + "/" + rel
+				}
 			}
 			all.Files[rel] = entry
 		}
@@ -126,11 +139,27 @@ func Locate(roots []Root, key string) (string, bool) {
 	var result string
 	for _, root := range roots {
 		pre := Prefix(root.Label)
+		// Caminho de arquivo individual (ex.: <winAppData>/Jogo/save.dat -> chave winAppData/Jogo/save.dat).
+		if pre != "" && key == pre {
+			if len(pre) >= best {
+				best = len(pre)
+				result = root.Path
+			}
+			continue
+		}
 		rel := key
 		if pre != "" {
 			var ok bool
 			rel, ok = strings.CutPrefix(key, pre+"/")
 			if !ok {
+				continue
+			}
+		} else if key == filepath.Base(root.Path) {
+			if info, err := os.Stat(root.Path); (err == nil && !info.IsDir()) || (os.IsNotExist(err) && filepath.Ext(root.Path) != "") {
+				if 0 >= best {
+					best = 0
+					result = root.Path
+				}
 				continue
 			}
 		}

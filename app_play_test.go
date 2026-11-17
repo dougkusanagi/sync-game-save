@@ -196,6 +196,52 @@ func TestVersoesERestauracaoDeSave(t *testing.T) {
 	}
 }
 
+func TestJogarConflitoRetornaResumoEEscolhaPreservaBackup(t *testing.T) {
+	if testing.Short() {
+		t.Skip("espera a estabilização do save")
+	}
+	c := novoCenario(t, "base")
+	if _, err := c.jogar(OpcoesJogar{}); err != nil {
+		t.Fatal(err)
+	}
+	// Simula outro PC enviando versão nova na nuvem.
+	saveB := filepath.Join(t.TempDir(), "save")
+	os.MkdirAll(saveB, 0755)
+	os.WriteFile(filepath.Join(saveB, "slot.sav"), []byte("versao-da-nuvem-mais-longa"), 0644)
+	engB := core.Engine{
+		GameDir:  filepath.Join(c.nuvem, "SyncGameSave", "games", "Jogo"),
+		Roots:    []core.Root{{Label: c.save, Path: saveB}},
+		StateDir: filepath.Join(t.TempDir(), "state"),
+		Device:   "PC-QUARTO",
+		Now:      agora() + 10,
+	}
+	if _, err := engB.FirstBackup(); err != nil {
+		t.Fatal(err)
+	}
+	// Como já existe versão na nuvem, FirstBackup pede decisão; criamos snapshot de PC-QUARTO direto.
+	if _, err := core.CreateSnapshot(engB.GameDir, engB.Roots, "9999999999_PC-QUARTO", "PC-QUARTO", nil); err != nil {
+		t.Fatal(err)
+	}
+	// Altera também o save local deste PC -> conflito real em 3 vias.
+	os.WriteFile(filepath.Join(c.save, "slot.sav"), []byte("mudanca-local"), 0644)
+	r, err := c.jogar(OpcoesJogar{})
+	if err != nil || r.Kind != "conflict" || r.Local == nil || r.Cloud == nil {
+		t.Fatalf("esperava conflito com resumos: %+v, err=%v", r, err)
+	}
+	if r.Local.Files != 1 || r.Local.Bytes != uint64(len("mudanca-local")) || r.Cloud.Device != "PC-QUARTO" || r.Cloud.Files != 1 {
+		t.Fatalf("resumos incorretos: local=%+v cloud=%+v", r.Local, r.Cloud)
+	}
+	escolha := "nuvem"
+	r2, err := c.jogar(OpcoesJogar{Conflito: &escolha})
+	if err != nil || r2.Kind != "finished" || !*r2.Synced {
+		t.Fatal(r2, err)
+	}
+	backups, _ := os.ReadDir(filepath.Join(c.dados, "state", "1", "backups"))
+	if len(backups) == 0 {
+		t.Fatal("conflito resolvido pela nuvem não guardou backup local")
+	}
+}
+
 func TestPararJogoQueIgnoraFechamentoExigeForcaESincronizaDepois(t *testing.T) {
 	if testing.Short() {
 		t.Skip("espera o prazo de 10 s do fechamento normal")

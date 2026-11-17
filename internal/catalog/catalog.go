@@ -16,12 +16,20 @@ import (
 )
 
 type manifestGame struct {
-	Files      map[string]fileRule `yaml:"files"`
-	InstallDir map[string]any      `yaml:"installDir"`
-	Launch     map[string]any      `yaml:"launch"`
+	Files      map[string]fileRule     `yaml:"files"`
+	Registry   map[string]registryRule `yaml:"registry"`
+	InstallDir map[string]any          `yaml:"installDir"`
+	Launch     map[string]any          `yaml:"launch"`
 	Steam      struct {
 		ID *uint64 `yaml:"id"`
 	} `yaml:"steam"`
+}
+
+type registryRule struct {
+	Tags []string `yaml:"tags"`
+	When []struct {
+		OS *string `yaml:"os"`
+	} `yaml:"when"`
 }
 
 type fileRule struct {
@@ -65,6 +73,7 @@ const schema = `
 CREATE TABLE games(id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_norm TEXT NOT NULL, steam_id INTEGER);
 CREATE TABLE install_dirs(game_id INTEGER NOT NULL, dir TEXT NOT NULL, dir_norm TEXT NOT NULL);
 CREATE TABLE save_paths(game_id INTEGER NOT NULL, path TEXT NOT NULL, tags TEXT NOT NULL, os TEXT, store TEXT);
+CREATE TABLE registry_paths(game_id INTEGER NOT NULL, path TEXT NOT NULL, tags TEXT NOT NULL, os TEXT);
 CREATE TABLE launch(game_id INTEGER NOT NULL, path TEXT NOT NULL);
 CREATE VIRTUAL TABLE search USING fts5(name, dirs, tokenize='trigram');
 `
@@ -73,6 +82,7 @@ const indexes = `
 CREATE INDEX games_name_norm ON games(name_norm);
 CREATE INDEX install_dirs_norm ON install_dirs(dir_norm);
 CREATE INDEX save_paths_game ON save_paths(game_id);
+CREATE INDEX registry_paths_game ON registry_paths(game_id);
 CREATE INDEX launch_game ON launch(game_id);
 `
 
@@ -156,6 +166,20 @@ func Build(manifest, dbPath string) (Stats, error) {
 				}
 			}
 			stats.Files++
+		}
+		for _, path := range sortedKeys(game.Registry) {
+			rule := game.Registry[path]
+			tags := strings.Join(rule.Tags, ",")
+			if len(rule.When) == 0 {
+				if _, err := tx.Exec("INSERT INTO registry_paths VALUES(?,?,?,?)", id, path, tags, nil); err != nil {
+					return Stats{}, err
+				}
+			}
+			for _, w := range rule.When {
+				if _, err := tx.Exec("INSERT INTO registry_paths VALUES(?,?,?,?)", id, path, tags, w.OS); err != nil {
+					return Stats{}, err
+				}
+			}
 		}
 		for _, path := range sortedKeys(game.Launch) {
 			if _, err := tx.Exec("INSERT INTO launch VALUES(?,?)", id, path); err != nil {
@@ -297,6 +321,42 @@ func (c *Catalog) SteamID(gameID int64) (*uint64, error) {
 	}
 	v := uint64(id.Int64)
 	return &v, nil
+}
+
+// HasRegistrySaves informa se o catálogo indica saves no Registro do Windows.
+// Em bancos catalog.db antigos sem a tabela registry_paths, devolve false sem erro.
+func (c *Catalog) HasRegistrySaves(gameID int64) (bool, error) {
+	var exists int
+	err := c.db.QueryRow("SELECT 1 FROM sqlite_master WHERE type='table' AND name='registry_paths'").Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	rows, err := c.db.Query("SELECT tags, os FROM registry_paths WHERE game_id=?", gameID)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tags string
+		var osName *string
+		if err := rows.Scan(&tags, &osName); err != nil {
+			return false, err
+		}
+		if osName != nil && *osName != "windows" {
+			continue
+		}
+		save := hasTag(tags, "save")
+		if hasTag(tags, "config") && !save {
+			continue
+		}
+		if save || tags == "" {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 func (c *Catalog) LaunchPaths(gameID int64) ([]string, error) {

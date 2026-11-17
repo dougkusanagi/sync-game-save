@@ -32,7 +32,11 @@ func (App) ReconhecerPasta(dir string) (Reconhecimento, error) {
 }
 
 func (App) ConverterCaminho(path string) string {
-	if logical, ok := core.ToLogical(path, core.SystemEnv("")); ok {
+	return (App{}).ConverterCaminhoComBase(path, "")
+}
+
+func (App) ConverterCaminhoComBase(path, base string) string {
+	if logical, ok := core.ToLogical(path, core.SystemEnv(base)); ok {
 		return logical
 	}
 	return path
