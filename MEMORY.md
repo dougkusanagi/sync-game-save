@@ -4,3 +4,5 @@
 - `wails3 package` precisa do `makensis` no PATH; existe um NSIS 3.13 em `C:\Users\dl_ag\AppData\Local\mygo\nsis-3.13\Bin`.
 - Testes do app com WebView real (`bun run e2e:wails`) abrem a janela fora da tela; janela oculta (`Hidden`) não renderiza e trava capturas.
 - A chave privada do atualizador da versão Go (Ed25519, PEM, sem senha) fica em `C:\Users\dl_ag\.sgs\updater-ed25519.pem`; a pública está em `build/updater-public.pem`. Gere o manifesto de cada release com `go run ./cmd/assinar manifesto` (ADR 0009). Se a privada se perder, as instalações existentes não conseguem atualizar pelo app.
+- No Windows com Node v24, subir o Vite 8 via `node` trava requisições de módulos no Chromium; `e2e/run.cjs` sobe o Vite via `bun node_modules/vite/bin/vite.js`.
+- `windows.EnumWindows` em Go (`x/sys/windows`) devolve `syscall.EINVAL` quando retorna 0 com `GetLastError() == 0` (processos sem janelas); `requestClose` ignora `EINVAL` e `ERROR_INVALID_PARAMETER`.

@@ -587,7 +587,7 @@ Ao receber “siga implementando”, começar pelo item 1 abaixo. Ler o fluxo in
 - Implementar comparação de arquivos nas pastas definidas na seção “Onde encontrar o save”, com exclusão de caches/logs e erros de acesso tratados. Executar fora da thread da interface. Reutilizar resolução de caminhos lógicos; não sincronizar candidatos automaticamente.
 - Expor pelo serviço e Tauri; adicionar ação em `AddGame.tsx`: registrar estado inicial, abrir jogo, aguardar fechamento, listar candidatos com evidência e permitir confirmar/editar. Não salvar caminhos sem confirmação; preservar o formulário em falhas.
 - Concluído quando: testes com diretórios temporários cobrem novos/alterados/inalterados, acesso negado e exclusões; E2E cobre confirmação e cancelamento; inspeção mobile/desktop aprovada.
-- Resultado: núcleo em `sgs-core/src/discover.rs` (captura/comparação por raízes com profundidade, filtro de ruído, caminhos lógicos com marcadores), serviço `discover_run`/`discover_candidates`, comandos Tauri `descobrir_save`/`candidatos_save` e painel em `AddGame.tsx` com cancelamento e confirmação manual. 8 testes do núcleo, teste do serviço com falso jogo, 3 testes E2E novos (25/25) e capturas 390×844/1280×720 aprovadas. Flake de `service.rs` irmãos com `ATIVOS` compartilhado tratado por retry no teste. Pendente da descrição original: exibir tamanho dos candidatos (evidência mostra contagem de arquivos; `DiscoveredSave.bytes` já carrega o dado no serviço).
+- Resultado: núcleo em `sgs-core/src/discover.rs` (captura/comparação por raízes com profundidade, filtro de ruído, caminhos lógicos com marcadores), serviço `discover_run`/`discover_candidates`, comandos Tauri `descobrir_save`/`candidatos_save` e painel em `AddGame.tsx` com cancelamento e confirmação manual. 8 testes do núcleo, teste do serviço com falso jogo, 3 testes E2E novos (25/25) e capturas 390×844/1280×720 aprovadas. Flake de `service.rs` irmãos com `ATIVOS` compartilhado tratado por retry no teste. Exibição do tamanho dos candidatos (`bytes` formatado em `AddGame.tsx` e `Varredura.tsx`) concluída em 2026-11-17.
 
 ### 4. Busca, filtros e ordenação da biblioteca — concluído (2026-11-11)
 
@@ -621,7 +621,7 @@ Ao receber “siga implementando”, começar pelo item 1 abaixo. Ler o fluxo in
 
 ## Próximo passo
 
-Itens 1–6 concluídos (2026-11-16). Resta só validação humana (lista abaixo) e a autorização do push dos 3 commits locais.
+Itens 1–6 e o fechamento de todas as lacunas de código da auditoria P0/P1 concluídos (2026-11-17). Resta apenas a validação humana em hardware/ambiente real (lista acima) e a autorização do usuário para push dos commits locais.
 
 ### Acompanhamento de processos no Windows
 
@@ -657,3 +657,11 @@ Novos achados de recuperação: `restore_roots` agora recusa reutilizar pasta de
 Validação adicional: a suíte Rust completa terminou com sucesso antes das últimas mudanças em restauração. Os testes direcionados de snapshot, backup e bloqueio de restauração durante o jogo passaram; é necessário repetir os testes afetados após a mensagem de erro adicionada ao serviço e, antes de commit na `main`, repetir o workspace completo. A simulação de disco cheio usa códigos reais de erro injetados, não um volume físico cheio.
 
 Verificação de 2026-11-16 (Go/Wails): `bun run e2e` passou com 34 testes (a primeira execução a frio do Vite estoura o prazo de 6 s; aqueça o servidor ou repita). O diálogo de parada foi conferido por E2E (cancelar mantém o jogo, força exige confirmação, o foco volta ao botão Parar) e por capturas 390×844 e 1280×720, sem rolagem horizontal e com o nome longo quebrado. O teste de ponta a ponta no app (`TestPararJogoQueIgnoraFechamentoExigeForcaESincronizaDepois`) cobre o prazo de 10 s e o sync só após o fim do grupo. Item 5: varredura, primeiro backup e central rápida estão feitos e cobertos; ficam fora só "Voltar ao jogo" e as notificações persistentes, por falta de dado real.
+
+Fechamento das lacunas P0/P1 em 2026-11-17:
+- **Processo no Windows**: corrigido `requestClose` (`internal/core/process_close_windows.go`) para ignorar `syscall.EINVAL` e `ERROR_INVALID_PARAMETER` quando `EnumWindows` encerra sem janelas e com `GetLastError() == 0`; `TestRunProcessRecebePedidoDeParada` passa.
+- **Saves em arquivo individual (P0 item 2, ADR 0011)**: `core.Scan`, `core.ScanRoots` e `core.Locate` aceitam arquivos soltos além de diretórios (`TestSaveDeArquivoIndividualSincronizaERestaura`); seletor nativo "Adicionar arquivo de save…" exposto em Adicionar jogo, Editar jogo e Varredura, com conversão de `<base>` em `ConverterCaminhoComBase`.
+- **Tamanho dos candidatos e aviso de Registro (P0 item 2)**: `catalog.SaveCandidate` calcula `Bytes`, o manifesto Ludusavi grava `registry_paths` em `catalog.db` (compatível com bancos antigos sem a tabela) e `Recognition.HasRegistry` exibe aviso claro quando o jogo também salva no Registro do Windows; tamanho formatado nos candidatos do catálogo e da descoberta por mudança.
+- **Detalhes no conflito (P0 item 5)**: `BeforeResult` e `ResultadoJogar` trazem `SideSummary` (`UpdatedAt`, `Files`, `Bytes`, `Device`) dos dois lados; o diálogo `Conflito` mostra cartões lado a lado ("Neste PC" e "Na pasta de sincronização (PC)") com data, contagem de arquivos e tamanho, iniciando o foco em "Cancelar"; E2E também cobre nuvem indisponível ("Jogar sem sincronizar").
+- **Configurações (P0 item 8 e P1 capas)**: seção "Capas dos jogos (SteamGridDB)" ligada ao backend `DefinirChaveSteamGridDB` e botão "Abrir pasta dos registros" adicionado diretamente em Configurações (além de Sobre).
+- **Suíte E2E**: `e2e/run.cjs` sobe o Vite via `bun` (evitando travamento do Node v24 no Windows) com aquecimento inicial, passando 38 testes simulados + `e2e:wails` no WebView2 real (incluindo conflito em 3 vias real e capturas mobile/desktop inspecionadas).

@@ -1,6 +1,6 @@
 # 0004. Várias pastas de save por jogo, com prefixo lógico nos snapshots
 
-- Status: Aceito
+- Status: Aceito (complementado por 0011 para arquivos individuais)
 - Data: 2026-11-05
 
 ## Contexto
