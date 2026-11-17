@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -17,6 +18,7 @@ var (
 	postMessage              = user32.NewProc("PostMessageW")
 	kernel32Job              = windows.NewLazySystemDLL("kernel32.dll")
 	isProcessInJob           = kernel32Job.NewProc("IsProcessInJob")
+	setLastError             = kernel32Job.NewProc("SetLastError")
 	closeWindowCallback      = windows.NewCallback(closeJobWindow)
 )
 
@@ -41,6 +43,7 @@ func inProcessJob(h, job windows.Handle) bool {
 }
 
 func closeJobWindow(hwnd uintptr, param uintptr) uintptr {
+	defer setLastError.Call(0)
 	ctx := (*closeWindowContext)(unsafe.Pointer(param))
 	var pid uint32
 	getWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
@@ -76,7 +79,9 @@ func trackedProcesses(tracker *ProcessTracker, processes []ProcessInfo) map[uint
 
 func (j *processJob) requestClose(tracker *ProcessTracker, processes []ProcessInfo) error {
 	ctx := closeWindowContext{job: j.handle, tracked: trackedProcesses(tracker, processes)}
-	if err := windows.EnumWindows(closeWindowCallback, unsafe.Pointer(&ctx)); err != nil {
+	// Sem janela na estação atual ou após o processo encerrar, EnumWindows pode devolver 0 com
+	// GetLastError() == 0, que o wrapper do x/sys traduz para syscall.EINVAL ("invalid argument").
+	if err := windows.EnumWindows(closeWindowCallback, unsafe.Pointer(&ctx)); err != nil && !errors.Is(err, syscall.EINVAL) && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
 		return fmt.Errorf("não foi possível procurar as janelas do jogo: %w", err)
 	}
 	return ctx.err
