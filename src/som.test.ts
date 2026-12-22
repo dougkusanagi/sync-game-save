@@ -1,22 +1,35 @@
 import { describe, expect, test } from "bun:test";
-import { EFEITOS, PADRAO, lerConfig, limitar } from "./som";
+import { atenuacao, EFEITOS, ESCALA, PADRAO, lerConfig, limitar } from "./som";
 
-describe("efeitos sonoros (limites do plano)", () => {
+const RAROS = ["jogar", "sincronizado", "sucesso", "aviso", "erro"];
+
+describe("efeitos sonoros", () => {
   for (const [nome, e] of Object.entries(EFEITOS)) {
-    test(`${nome}: duração, ataque suave e sem agudos estridentes`, () => {
-      const total = e.dur + Math.max(...e.notas.map((n) => n.atraso));
-      expect(e.dur).toBeGreaterThanOrEqual(0.04);
-      expect(e.dur).toBeLessThanOrEqual(0.25);
-      expect(total).toBeLessThanOrEqual(0.45);
-      expect(e.ataque).toBeGreaterThanOrEqual(0.005);
-      expect(e.vol).toBeLessThanOrEqual(0.8);
-      for (const n of e.notas) {
-        expect(n.freq).toBeLessThanOrEqual(2000);
-        expect(n.freqFim ?? n.freq).toBeLessThanOrEqual(2000);
-        expect(n.freq).toBeGreaterThanOrEqual(150);
+    test(`${nome}: curto, suave, na escala e sem agudos estridentes`, () => {
+      const maximo = RAROS.includes(nome) ? 1.3 : 0.4;
+      expect(e.ataque).toBeGreaterThanOrEqual(0.004);
+      expect(e.vol).toBeLessThanOrEqual(0.5);
+      for (const notas of e.variantes) {
+        expect(e.dur + Math.max(...notas.map((n) => n.atraso))).toBeLessThanOrEqual(maximo);
+        for (const n of notas) {
+          expect(Object.values(ESCALA)).toContain(n.freq);
+          expect(n.freq).toBeLessThanOrEqual(1000);
+        }
       }
     });
   }
+
+  test("mover o foco é o som mais discreto e tem variações", () => {
+    for (const [nome, e] of Object.entries(EFEITOS)) if (nome !== "foco") expect(e.vol).toBeGreaterThan(EFEITOS.foco.vol);
+    expect(EFEITOS.foco.variantes.length).toBeGreaterThanOrEqual(3);
+    expect(EFEITOS.confirmar.variantes.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("a repetição baixa o volume até um piso", () => {
+    expect(atenuacao(0)).toBe(1);
+    expect(atenuacao(3)).toBeLessThan(1);
+    expect(atenuacao(100)).toBe(0.45);
+  });
 });
 
 describe("configuração", () => {

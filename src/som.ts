@@ -1,6 +1,8 @@
 // Som da interface, sintetizado com WebAudio (criado do zero; nenhum sample de terceiros).
-// - Efeitos: curtos (40–250 ms), ataque suave, sem agudos estridentes.
-// - Fundo: pad ambiente contínuo, sem melodia nem batida, que muda devagar para não cansar.
+// - Efeitos: notas de marimba e vidro, todas na escala do fundo. Os frequentes são curtos e baixos;
+//   só os raros (abrir o jogo, save enviado) têm mais presença.
+// - Contra o cansaço: variações, posição na tela e volume menor quando o som se repete.
+// - Fundo: acorde contínuo que troca uma nota por vez, com sinos esparsos, sem batida.
 // - Volume baixo por padrão, controles separados, e silêncio com o jogo aberto ou a janela escondida.
 
 export type ConfigSom = { efeitos: boolean; volEfeitos: number; fundo: boolean; volFundo: number };
@@ -28,20 +30,156 @@ export function lerConfig(bruto: string | null): ConfigSom {
   }
 }
 
-export type NomeEfeito = "foco" | "confirmar" | "voltar" | "painel" | "erro" | "sucesso";
+export type NomeEfeito =
+  | "foco"
+  | "limite"
+  | "confirmar"
+  | "voltar"
+  | "painel"
+  | "aba"
+  | "ligar"
+  | "desligar"
+  | "jogar"
+  | "sincronizado"
+  | "sucesso"
+  | "aviso"
+  | "erro"
+  | "remover";
 
-type Nota = { freq: number; freqFim?: number; atraso: number };
-type Efeito = { notas: Nota[]; dur: number; ataque: number; vol: number; tipo: OscillatorType };
+/** Lá menor pentatônico, a mesma escala do fundo: qualquer combinação de sons combina entre si. */
+export const ESCALA = { mi3: 164.81, sol3: 196, la3: 220, do4: 261.63, re4: 293.66, mi4: 329.63, sol4: 392, la4: 440, do5: 523.25, re5: 587.33, mi5: 659.25, sol5: 783.99, la5: 880 };
+const N = ESCALA;
 
-/** Cada efeito dura entre 40 e 250 ms, com ataque suave e frequências abaixo de 2 kHz. */
-export const EFEITOS: Record<NomeEfeito, Efeito> = {
-  foco: { notas: [{ freq: 520, freqFim: 560, atraso: 0 }], dur: 0.06, ataque: 0.008, vol: 0.5, tipo: "sine" },
-  confirmar: { notas: [{ freq: 440, atraso: 0 }, { freq: 660, atraso: 0.05 }], dur: 0.16, ataque: 0.01, vol: 0.7, tipo: "sine" },
-  voltar: { notas: [{ freq: 520, freqFim: 380, atraso: 0 }], dur: 0.12, ataque: 0.01, vol: 0.55, tipo: "sine" },
-  painel: { notas: [{ freq: 330, freqFim: 495, atraso: 0 }], dur: 0.2, ataque: 0.02, vol: 0.5, tipo: "triangle" },
-  erro: { notas: [{ freq: 300, atraso: 0 }, { freq: 240, atraso: 0.08 }], dur: 0.22, ataque: 0.01, vol: 0.55, tipo: "triangle" },
-  sucesso: { notas: [{ freq: 392, atraso: 0 }, { freq: 523, atraso: 0.07 }, { freq: 659, atraso: 0.14 }], dur: 0.24, ataque: 0.012, vol: 0.6, tipo: "sine" },
+/** Cada timbre é uma soma de parciais: múltiplo da nota, volume e duração relativos. */
+const TIMBRES = {
+  madeira: [[1, 1, 1], [3.9, 0.1, 0.25]],
+  marimba: [[1, 1, 1], [4, 0.16, 0.3]],
+  vidro: [[1, 1, 1], [2, 0.2, 0.7], [3.01, 0.05, 0.4]],
+} as const;
+
+type Nota = { freq: number; atraso: number };
+export type Efeito = {
+  /** Sequências equivalentes; o app alterna entre elas para o som não ficar repetitivo. */
+  variantes: Nota[][];
+  timbre: keyof typeof TIMBRES;
+  dur: number;
+  ataque: number;
+  vol: number;
+  /** Quanto vai para a reverberação (0 a 1). */
+  eco: number;
+  /** Sopro suave por baixo das notas: sobe ou desce. */
+  sopro?: "sobe" | "desce";
 };
+
+/** Notas em sequência, separadas por `passo` segundos. */
+const seq = (passo: number, ...freqs: number[]): Nota[] => freqs.map((freq, i) => ({ freq, atraso: i * passo }));
+
+export const EFEITOS: Record<NomeEfeito, Efeito> = {
+  // Muito frequentes: curtos e discretos.
+  foco: { variantes: [seq(0, N.mi4), seq(0, N.sol4), seq(0, N.la4), seq(0, N.sol4)], timbre: "madeira", dur: 0.07, ataque: 0.004, vol: 0.2, eco: 0.04 },
+  limite: { variantes: [seq(0, N.mi3)], timbre: "madeira", dur: 0.08, ataque: 0.006, vol: 0.22, eco: 0 },
+  // Frequentes: duas notas que sobem (seguir) ou descem (voltar).
+  confirmar: { variantes: [seq(0.055, N.la4, N.mi5), seq(0.055, N.sol4, N.re5), seq(0.055, N.la4, N.re5)], timbre: "marimba", dur: 0.2, ataque: 0.004, vol: 0.42, eco: 0.14 },
+  voltar: { variantes: [seq(0.055, N.re5, N.la4), seq(0.055, N.do5, N.sol4)], timbre: "marimba", dur: 0.17, ataque: 0.004, vol: 0.34, eco: 0.1 },
+  painel: { variantes: [seq(0.05, N.re4, N.la4), seq(0.05, N.mi4, N.la4)], timbre: "vidro", dur: 0.28, ataque: 0.012, vol: 0.32, eco: 0.22, sopro: "sobe" },
+  aba: { variantes: [seq(0, N.do5), seq(0, N.re5), seq(0, N.la4)], timbre: "vidro", dur: 0.16, ataque: 0.005, vol: 0.28, eco: 0.14 },
+  ligar: { variantes: [seq(0.06, N.re5, N.la5)], timbre: "marimba", dur: 0.16, ataque: 0.004, vol: 0.32, eco: 0.12 },
+  desligar: { variantes: [seq(0.06, N.la4, N.re4)], timbre: "marimba", dur: 0.16, ataque: 0.004, vol: 0.32, eco: 0.08 },
+  // Raros: podem durar mais e ter identidade.
+  jogar: { variantes: [seq(0.075, N.re4, N.la4, N.re5, N.mi5, N.la5)], timbre: "vidro", dur: 0.8, ataque: 0.008, vol: 0.34, eco: 0.35, sopro: "sobe" },
+  sincronizado: { variantes: [seq(0.1, N.sol4, N.do5, N.mi5)], timbre: "vidro", dur: 0.7, ataque: 0.008, vol: 0.32, eco: 0.32 },
+  sucesso: { variantes: [seq(0.08, N.do5, N.mi5)], timbre: "vidro", dur: 0.4, ataque: 0.006, vol: 0.32, eco: 0.24 },
+  aviso: { variantes: [seq(0.12, N.mi4, N.sol4)], timbre: "vidro", dur: 0.4, ataque: 0.01, vol: 0.34, eco: 0.2 },
+  erro: { variantes: [seq(0.12, N.mi4, N.do4)], timbre: "marimba", dur: 0.34, ataque: 0.008, vol: 0.46, eco: 0.14 },
+  remover: { variantes: [seq(0.08, N.la3, N.mi3)], timbre: "marimba", dur: 0.28, ataque: 0.006, vol: 0.44, eco: 0.1, sopro: "desce" },
+};
+
+/** Sons que se repetem muito em pouco tempo ficam mais baixos, até 45% do volume. */
+export function atenuacao(repeticoes: number): number {
+  return Math.max(0.45, 1 - Math.max(0, repeticoes) * 0.09);
+}
+
+export type Mesa = { seco: AudioNode; eco: AudioNode };
+
+/** Monta a saída: limitador contra picos e uma sala pequena, gerada na hora. */
+export function montarMesa(ctx: BaseAudioContext, destino: AudioNode): Mesa {
+  const limite = ctx.createDynamicsCompressor();
+  limite.threshold.value = -12;
+  limite.ratio.value = 6;
+  const agudos = ctx.createBiquadFilter();
+  agudos.type = "lowpass";
+  agudos.frequency.value = 3200;
+  agudos.connect(limite).connect(destino);
+  const sala = ctx.createConvolver();
+  const n = Math.floor(ctx.sampleRate * 0.9);
+  const impulso = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = impulso.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.5;
+  }
+  sala.buffer = impulso;
+  sala.connect(agudos);
+  return { seco: agudos, eco: sala };
+}
+
+export type Ajuste = { variante?: number; ganho?: number; pan?: number; afinacao?: number };
+
+/** Agenda um efeito. Serve para o app e para gerar o áudio fora do tempo real (testes). */
+export function agendar(ctx: BaseAudioContext, mesa: Mesa, nome: NomeEfeito, t0: number, a: Ajuste = {}): void {
+  const e = EFEITOS[nome];
+  const notas = e.variantes[(a.variante ?? 0) % e.variantes.length];
+  const ganho = a.ganho ?? 1;
+  const pan = ctx.createStereoPanner();
+  pan.pan.value = a.pan ?? 0;
+  pan.connect(mesa.seco);
+  if (e.eco > 0) {
+    const envio = ctx.createGain();
+    envio.gain.value = e.eco;
+    pan.connect(envio).connect(mesa.eco);
+  }
+  for (const n of notas) {
+    for (const [mult, vol, dur] of TIMBRES[e.timbre]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const ini = t0 + n.atraso;
+      const fim = ini + e.dur * dur;
+      osc.frequency.value = n.freq * mult * (a.afinacao ?? 1);
+      g.gain.setValueAtTime(0.0001, ini);
+      g.gain.linearRampToValueAtTime(e.vol * vol * ganho, ini + e.ataque);
+      g.gain.exponentialRampToValueAtTime(0.0001, fim);
+      osc.connect(g).connect(pan);
+      osc.start(ini);
+      osc.stop(fim + 0.02);
+    }
+  }
+  if (e.sopro) {
+    const dur = Math.min(0.45, e.dur + 0.1);
+    const fonte = ctx.createBufferSource();
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    fonte.buffer = buf;
+    const banda = ctx.createBiquadFilter();
+    banda.type = "bandpass";
+    banda.Q.value = 0.8;
+    const [de, ate] = e.sopro === "sobe" ? [350, 1100] : [900, 280];
+    banda.frequency.setValueAtTime(de, t0);
+    banda.frequency.exponentialRampToValueAtTime(ate, t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.045 * ganho, t0 + dur * 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    fonte.connect(banda).connect(g).connect(pan);
+    fonte.start(t0);
+  }
+}
+
+/** Posição horizontal do elemento na tela vira uma leve diferença entre os lados. */
+export function panDoElemento(el: Element | null | undefined): number {
+  if (!el || typeof innerWidth === "undefined" || innerWidth === 0) return 0;
+  const r = el.getBoundingClientRect();
+  return Math.max(-1, Math.min(1, ((r.left + r.width / 2) / innerWidth) * 2 - 1)) * 0.35;
+}
 
 const CHAVE = "sgs.som";
 
@@ -53,8 +191,12 @@ class Som {
   private fundoIniciado = false;
   private jogando = false;
   private escondida = false;
-  private ultimoFoco = 0;
-  private oscilacoes: { osc: OscillatorNode; base: number }[] = [];
+  private mesa: Mesa | null = null;
+  private ultimo: Partial<Record<NomeEfeito, number>> = {};
+  private ultimoForte = Number.NEGATIVE_INFINITY;
+  private ultimoMouse = Number.NEGATIVE_INFINITY;
+  private recentes: number[] = [];
+  private vez: Partial<Record<NomeEfeito, number>> = {};
 
   iniciar(): void {
     try {
@@ -69,6 +211,7 @@ class Som {
     };
     addEventListener("pointerdown", liberar, { once: true });
     addEventListener("keydown", liberar, { once: true });
+    addEventListener("pointermove", () => (this.ultimoMouse = performance.now()), { capture: true, passive: true });
     document.addEventListener("visibilitychange", () => {
       this.escondida = document.hidden;
       this.aplicar();
@@ -101,33 +244,42 @@ class Som {
     this.aplicar();
   }
 
-  tocar(nome: NomeEfeito): void {
-    if (!this.config.efeitos || this.jogando || this.escondida || !this.ctx || !this.gEfeitos) return;
-    if (this.ctx.state !== "running") return;
-    // O "mover foco" dispara muito rápido ao segurar a seta; limita para não virar zumbido.
-    if (nome === "foco") {
-      const agora = performance.now();
-      if (agora - this.ultimoFoco < 70) return;
-      this.ultimoFoco = agora;
+  tocar(nome: NomeEfeito, el?: Element | null): void {
+    const ctx = this.ctx;
+    if (!this.config.efeitos || this.jogando || this.escondida || !ctx || !this.mesa) return;
+    const agora = performance.now();
+    if (ctx.state !== "running") {
+      // Volta da suspensão (por exemplo, ao fechar o jogo): toca se for logo em seguida.
+      void ctx.resume().then(() => {
+        if (ctx.state === "running" && performance.now() - agora < 500) this.tocar(nome, el);
+      });
+      return;
     }
-    const e = EFEITOS[nome];
-    const t0 = this.ctx.currentTime;
-    // Variação leve de altura no foco, para não ficar repetitivo.
-    const variacao = nome === "foco" ? 1 + (Math.random() - 0.5) * 0.06 : 1;
-    for (const n of e.notas) {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = e.tipo;
-      const ini = t0 + n.atraso;
-      osc.frequency.setValueAtTime(n.freq * variacao, ini);
-      if (n.freqFim) osc.frequency.linearRampToValueAtTime(n.freqFim * variacao, ini + e.dur);
-      g.gain.setValueAtTime(0.0001, ini);
-      g.gain.linearRampToValueAtTime(e.vol, ini + e.ataque);
-      g.gain.exponentialRampToValueAtTime(0.0001, ini + e.dur);
-      osc.connect(g).connect(this.gEfeitos);
-      osc.start(ini);
-      osc.stop(ini + e.dur + 0.02);
-    }
+    const leve = nome === "foco" || nome === "limite";
+    // Um clique dispara o som da ação e o som genérico: vale só o primeiro.
+    const desdeForte = agora - this.ultimoForte;
+    if (leve ? desdeForte < 140 : nome === "confirmar" && desdeForte < 90) return;
+    const espera = nome === "limite" ? 260 : 70;
+    if (agora - (this.ultimo[nome] ?? Number.NEGATIVE_INFINITY) < espera) return;
+    this.ultimo[nome] = agora;
+    if (!leve) this.ultimoForte = agora;
+
+    this.recentes = this.recentes.filter((t) => agora - t < 2500);
+    let ganho = atenuacao(this.recentes.length);
+    this.recentes.push(agora);
+    // Passar o mouse troca o foco o tempo todo: fica quase inaudível.
+    if (nome === "foco" && agora - this.ultimoMouse < 60) ganho *= 0.4;
+
+    const total = EFEITOS[nome].variantes.length;
+    // Anda uma ou duas variações por vez: nunca repete a mesma em seguida.
+    const variante = ((this.vez[nome] ?? -1) + (total > 2 && Math.random() < 0.35 ? 2 : 1)) % total;
+    this.vez[nome] = variante;
+    agendar(ctx, this.mesa, nome, ctx.currentTime + 0.005, {
+      variante,
+      ganho: ganho * (0.92 + Math.random() * 0.08),
+      afinacao: 1 + (Math.random() - 0.5) * 0.006,
+      pan: panDoElemento(el),
+    });
   }
 
   private garantirContexto(): void {
@@ -139,6 +291,7 @@ class Som {
     }
     this.gEfeitos = this.ctx.createGain();
     this.gEfeitos.connect(this.ctx.destination);
+    this.mesa = montarMesa(this.ctx, this.gEfeitos);
     this.gFundo = this.ctx.createGain();
     this.gFundo.gain.value = 0;
     this.gFundo.connect(this.ctx.destination);
@@ -153,19 +306,21 @@ class Som {
     // Sobe e desce devagar para não dar estalo.
     this.gFundo.gain.cancelScheduledValues(ctx.currentTime);
     this.gFundo.gain.linearRampToValueAtTime(querFundo ? this.config.volFundo : 0, ctx.currentTime + 1.5);
-    if (querFundo) {
-      void ctx.resume();
-      this.iniciarFundo();
-    } else if (silencio || !this.config.fundo) {
-      // Suspende só quando nada deve tocar, para não gastar CPU.
+    if (querFundo) this.iniciarFundo();
+    if (this.deveTocar()) void ctx.resume();
+    else {
+      // Suspende só quando nada deve tocar, para não gastar CPU. O estado pode mudar na espera.
       window.setTimeout(() => {
-        if (this.ctx && !this.config.efeitos && !this.config.fundo) void this.ctx.suspend();
-        if (this.ctx && silencio) void this.ctx.suspend();
+        if (!this.deveTocar()) void ctx.suspend();
       }, 1800);
     }
   }
 
-  /** Pad de 4 notas (lá menor com nona), com volume e afinação que mudam devagar. Sem melodia. */
+  private deveTocar(): boolean {
+    return !this.jogando && !this.escondida && (this.config.efeitos || this.config.fundo);
+  }
+
+  /** Acorde de 4 vozes graves. A cada 16–30 s, uma voz some, troca de nota e volta. */
   private iniciarFundo(): void {
     if (this.fundoIniciado || !this.ctx || !this.gFundo) return;
     this.fundoIniciado = true;
@@ -174,11 +329,17 @@ class Som {
     filtro.type = "lowpass";
     filtro.frequency.value = 900;
     filtro.connect(this.gFundo);
-    for (const base of [110, 164.81, 220, 329.63]) {
+    const vozes = [
+      { notas: [110, 98], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
+      { notas: [N.mi3, 146.83, N.sol3], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
+      { notas: [N.la3, N.do4, N.sol3], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
+      { notas: [N.mi4, N.re4, N.do4], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
+    ];
+    for (const v of vozes) {
+      v.g.connect(filtro);
       for (const desafino of [-4, 4]) {
         const osc = ctx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.value = base;
+        osc.frequency.value = v.notas[0];
         osc.detune.value = desafino;
         const g = ctx.createGain();
         g.gain.value = 0.05;
@@ -188,20 +349,33 @@ class Som {
         const prof = ctx.createGain();
         prof.gain.value = 0.035;
         lfo.connect(prof).connect(g.gain);
-        osc.connect(g).connect(filtro);
+        osc.connect(g).connect(v.g);
         osc.start();
         lfo.start();
-        this.oscilacoes.push({ osc, base });
+        v.oscs.push(osc);
       }
     }
-    // A cada 20–40 s a afinação anda alguns centésimos, sem ruído nem salto.
-    const andar = () => {
-      for (const o of this.oscilacoes) {
-        o.osc.detune.linearRampToValueAtTime((Math.random() - 0.5) * 16, ctx.currentTime + 18);
+    const trocar = () => {
+      if (ctx.state === "running") {
+        const v = vozes[Math.floor(Math.random() * vozes.length)];
+        const nota = v.notas[Math.floor(Math.random() * v.notas.length)];
+        const t = ctx.currentTime;
+        v.g.gain.cancelScheduledValues(t);
+        v.g.gain.setValueAtTime(v.g.gain.value, t);
+        v.g.gain.linearRampToValueAtTime(0, t + 5);
+        for (const o of v.oscs) o.frequency.setValueAtTime(nota, t + 5);
+        v.g.gain.linearRampToValueAtTime(1, t + 11);
       }
-      window.setTimeout(andar, 20000 + Math.random() * 20000);
+      window.setTimeout(trocar, 16000 + Math.random() * 14000);
     };
-    andar();
+    window.setTimeout(trocar, 16000);
+    // Sinos bem baixos e esparsos, para o acorde não parecer parado.
+    const sinos = montarMesa(ctx, this.gFundo);
+    const sino = () => {
+      if (ctx.state === "running") agendar(ctx, sinos, "aba", ctx.currentTime + 0.02, { variante: Math.floor(Math.random() * 3), ganho: 0.5, afinacao: 0.5, pan: Math.random() - 0.5 });
+      window.setTimeout(sino, 14000 + Math.random() * 22000);
+    };
+    window.setTimeout(sino, 12000);
   }
 }
 
