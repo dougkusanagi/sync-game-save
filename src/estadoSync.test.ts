@@ -1,0 +1,41 @@
+import { describe, expect, test } from "bun:test";
+import type { Game } from "./api";
+import { caminhoLegivel } from "./caminhos";
+import { infoSync, naoEnviado, precisaDeAtencao } from "./estadoSync";
+import { contagemDeArquivos, haQuanto } from "./format";
+
+const jogo = (extra: Partial<Game>): Game => ({ id: 1, name: "Jogo", exe: "", install_dir: null, catalog_id: null, save_paths: ["a"], base_digest: null, last_sync_at: 100, playtime_secs: 0, last_played_at: 90, ...extra });
+
+describe("estado do save", () => {
+  test("jogar sem enviar o save deixa de aparecer como sincronizado", () => {
+    const j = jogo({ last_played_at: 200 });
+    expect(naoEnviado(j)).toBe(true);
+    expect(precisaDeAtencao(j)).toBe(true);
+    expect(infoSync(j).rotulo).toBe("Save não enviado");
+    expect(infoSync(j).tom).toBe("warn");
+  });
+  test("envio igual ou posterior ao jogo está em dia", () => {
+    for (const last_played_at of [null, 90, 100]) expect(infoSync(jogo({ last_played_at })).tom).toBe("ok");
+  });
+  test("sem pasta de save ou sem nenhum envio pede atenção, mas não é save pendente", () => {
+    for (const j of [jogo({ save_paths: [], last_played_at: 200 }), jogo({ last_sync_at: null })]) {
+      expect(precisaDeAtencao(j)).toBe(true);
+      expect(naoEnviado(j)).toBe(false);
+    }
+  });
+});
+
+describe("textos", () => {
+  test("marcadores do catálogo viram nomes de pasta", () => {
+    expect(caminhoLegivel("<winDocuments>/SavedGames/X")).toBe("Documentos/SavedGames/X");
+    expect(caminhoLegivel("<base>/Saves")).toBe("Pasta do jogo/Saves");
+    expect(caminhoLegivel("<novo>/X")).toBe("<novo>/X");
+    expect(caminhoLegivel("C:/Jogos/save.sav")).toBe("C:/Jogos/save.sav");
+  });
+  test("singular e plural", () => {
+    expect(contagemDeArquivos(1)).toBe("1 arquivo");
+    expect(contagemDeArquivos(10, 15360)).toBe("10 arquivos · 15 KB");
+    expect(haQuanto(0, 86400)).toBe("há 1 dia");
+    expect(haQuanto(0, 86400 * 3)).toBe("há 3 dias");
+  });
+});
