@@ -4,12 +4,12 @@
  */
 :root {
 	--sgs-color-scheme: dark;
-	--sgs-bg: #06080c;
-	--sgs-bg-rgb: 6 8 12;
-	--sgs-capa-bg: linear-gradient(135deg, #1b2a44, #0e1420);
-	--sgs-surface: rgb(16 20 28 / 0.62);
-	--sgs-surface-strong: rgb(14 18 26 / 0.86);
-	--sgs-surface-solid: #121722;
+	--sgs-bg: #090713;
+	--sgs-bg-rgb: 9 7 19;
+	--sgs-capa-bg: linear-gradient(135deg, #2a2160, #120e2b);
+	--sgs-surface: rgb(23 19 41 / 0.62);
+	--sgs-surface-strong: rgb(19 16 35 / 0.86);
+	--sgs-surface-solid: #181430;
 	--sgs-surface-hover: rgb(255 255 255 / 0.08);
 	--sgs-border: rgb(255 255 255 / 0.12);
 	--sgs-border-strong: rgb(255 255 255 / 0.28);
@@ -17,7 +17,10 @@
 	--sgs-text-dim: rgb(243 245 249 / 0.72);
 	--sgs-text-faint: rgb(243 245 249 / 0.5);
 
-	--sgs-accent-default: #5aa9ff;
+	/* Cores da marca (assets/icon.svg). */
+	--sgs-marca-a: #5ff0e4;
+	--sgs-marca-b: #9b83ff;
+	--sgs-accent-default: #a893ff;
 	--sgs-accent: var(--game-accent, var(--sgs-accent-default));
 	--sgs-ok: #3ddc97;
 	--sgs-info: #6cb6ff;

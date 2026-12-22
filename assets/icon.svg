@@ -1,15 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1b2a5c"/>
-      <stop offset="1" stop-color="#0a0f24"/>
-    </linearGradient>
-    <linearGradient id="nuvem" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#7cc4ff"/>
-      <stop offset="1" stop-color="#3b82f6"/>
+      <stop offset="0" stop-color="#2a2160"/>
+      <stop offset="1" stop-color="#120e2b"/>
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" rx="224" fill="url(#fundo)"/>
-  <path d="M300 700a150 150 0 0 1-18-299 230 230 0 0 1 442-38 175 175 0 0 1 20 337z" fill="url(#nuvem)"/>
-  <path d="M440 640V440m-70 70 70-70 70 70M584 440v200m-70-70 70 70 70-70" fill="none" stroke="#0a0f24" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+  <path fill="#5ff0e4" d="M884 184 744 354H420L342 434H588L434 590H142V432L390 184Z"/>
+  <path fill="#9b83ff" d="M140 840 280 670H604L682 590H432L586 434H882V592L634 840Z"/>
+  <path fill="#d6fffa" d="M390 184H560L390 354H220Z"/>
 </svg>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, escolherPasta, textoDoErro, type VerificacaoPasta } from "../api";
+import { Assinatura } from "../Marca";
 
 type Props = { nomePc: string; onPronto: () => void };
 
@@ -47,6 +48,7 @@ export function Wizard({ nomePc, onPronto }: Props) {
 
   return (
     <main className="wizard" aria-labelledby="wiz-titulo">
+      <Assinatura />
       <div className="passos" aria-hidden="true">
         {[1, 2, 3].map((n) => (
           <span key={n} data-feito={n <= passo || undefined} />

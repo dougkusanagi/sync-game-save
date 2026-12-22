@@ -38,6 +38,8 @@ As capas são baixadas uma vez e ficam no cache local (`art` na pasta de dados d
 
 ## Temas
 
+O símbolo, as cores e as opções de logo estudadas estão em [Identidade visual](docs/marca/README.md).
+
 Para instalar um tema, crie `themes/<id>/theme.json` na pasta de dados do app (`%APPDATA%\com.syncgamesave.app\themes` no Windows; `SGS_DATA_DIR` troca a pasta) e escolha o tema em Configurações → Aparência e som:
 
 ```json

@@ -328,12 +328,12 @@ teste("tema: troca para o claro e a escolha fica guardada", async (page) => {
   const dlg = page.getByRole("dialog", { name: "Configurações" });
   const aparencia = dlg.getByLabel("Aparência");
   await aparencia.selectOption({ label: "Claro" });
-  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--sgs-bg").trim() === "#f2f5fb");
-  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(242, 245, 251)");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--sgs-bg").trim() === "#f5f3fc");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(245, 243, 252)");
   await page.waitForFunction(() => localStorage.getItem("sgs.mock.tema") === "claro");
 
   await page.reload();
-  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--sgs-bg").trim() === "#f2f5fb");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--sgs-bg").trim() === "#f5f3fc");
 
   await page.getByRole("button", { name: "Configurações" }).click();
   await page.getByRole("dialog", { name: "Configurações" }).getByLabel("Aparência").selectOption({ label: "Escuro (padrão)" });
@@ -492,7 +492,7 @@ teste("tema: o botão do topo alterna entre claro e escuro", async (page) => {
   await page.getByRole("button", { name: "Mudar para o tema claro" }).click();
   await page.getByRole("button", { name: "Mudar para o tema escuro" }).waitFor();
   await page.waitForFunction(() => localStorage.getItem("sgs.mock.tema") === "claro");
-  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(242, 245, 251)");
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(245, 243, 252)");
   await page.getByRole("button", { name: "Configurações" }).click();
   assert.equal(await page.getByLabel("Aparência").inputValue(), "claro", "as Configurações acompanham o botão");
 });

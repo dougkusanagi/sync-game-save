@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, aoMudarEstadoDoJogo, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
+import { Marca } from "./Marca";
 import { useArte } from "./useCapa";
 import { GLYPHS } from "./nav/input.js";
 import * as focus from "./nav/focus.js";
@@ -400,6 +401,11 @@ export default function App() {
       </div>
 
       <aside className="rail" aria-label="Navegação principal">
+        <div className="rail-top">
+          <span className="rail-marca">
+            <Marca />
+          </span>
+        </div>
         <nav className="rail-mid" data-group="rail" aria-label="Telas">
           <button className="rail-btn" data-f aria-label="Início" aria-current={tela === "inicio" ? "page" : undefined} onClick={() => irPara("inicio")}>
             <Icone nome="home" />

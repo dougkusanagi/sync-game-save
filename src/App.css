@@ -88,6 +88,9 @@ code,
   grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: 1rem;
+  background:
+    radial-gradient(45% 60% at 12% 0%, color-mix(in srgb, var(--sgs-marca-b) 30%, transparent), transparent),
+    radial-gradient(40% 55% at 92% 100%, color-mix(in srgb, var(--sgs-marca-a) 18%, transparent), transparent);
 }
 
 .fundo {
@@ -101,7 +104,7 @@ code,
 .fundo-arte {
   position: absolute;
   inset: -3%;
-  background-color: #0e1420;
+  background-color: var(--sgs-surface-solid);
   background-size: cover;
   background-position: 70% 30%;
   transform: scale(1.02);
@@ -178,10 +181,25 @@ code,
   place-items: center;
   width: 2.9rem;
   height: 2.9rem;
-  border-radius: 0.9rem;
-  border: 1px solid color-mix(in srgb, var(--sgs-accent) 35%, transparent);
-  background: color-mix(in srgb, var(--sgs-accent) 16%, transparent);
-  color: var(--sgs-accent);
+}
+
+.marca-simbolo {
+  flex: none;
+  width: 2.1rem;
+  height: auto;
+}
+
+.assinatura {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.wizard .assinatura {
+  margin-bottom: 1.6rem;
 }
 
 .rail-btn {
@@ -1036,7 +1054,7 @@ select:focus-visible {
 }
 
 .passos span[data-feito] {
-  background: var(--sgs-accent);
+  background: linear-gradient(90deg, var(--sgs-marca-a), var(--sgs-marca-b));
 }
 
 /* Espaço para o contorno e a ampliação do foco dentro da área rolável. */

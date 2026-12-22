@@ -19,6 +19,7 @@ import { dataHoraLegivel, tamanhoLegivel, versaoLegivel, haQuanto } from "../for
 import { som, type ConfigSom } from "../som";
 import { caminhoLegivel } from "../caminhos";
 import { Icone } from "../Icone";
+import { Assinatura } from "../Marca";
 import { acharTema } from "../temas";
 
 export function PararJogo({ jogo, onClose }: { jogo: Game; onClose: () => void }) {
@@ -756,9 +757,8 @@ export function Sobre({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog titulo="Sobre" onClose={onClose}>
+      <Assinatura nome={info?.nome} />
       <p>
-        <strong>{info?.nome ?? "Sync Game Save"}</strong>
-        <br />
         Versão {info?.versao ?? "…"}
         {info?.build ? ` · build ${info.build}` : ""}
       </p>
