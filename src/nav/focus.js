@@ -42,7 +42,7 @@ function visible(el) {
 const groupOf = (el) => el.closest("[data-group]");
 
 export function focusables(root = scope()) {
-	return [...root.querySelectorAll("[data-f]")].filter(visible);
+	return [...root.querySelectorAll("[data-f]")].filter((el) => visible(el) && !el.matches(":disabled"));
 }
 
 export function focus(el, { scroll = true } = {}) {
