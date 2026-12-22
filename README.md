@@ -6,7 +6,7 @@ Launcher/HUB de jogos para PC que sincroniza o save com uma pasta de nuvem (OneD
 
 ## Estado
 
-Em desenvolvimento com Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa de jogos por seção), Biblioteca em grade de capas com busca, filtros e ordenação, adicionar jogo, conquistas do jogo e do HUB, versões, conflito, configurações e Sobre. Os sons da interface são sintetizados em `src/som.ts`.
+As funções planejadas para a primeira geração do app estão prontas. O app usa Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa de jogos por seção), Biblioteca em grade de capas com busca, filtros e ordenação, adicionar jogo, conquistas do jogo e do HUB, versões, conflito, configurações e Sobre. Os sons da interface são sintetizados em `src/som.ts`.
 
 As artes de cada jogo (capa, fundo, logo e capa vertical) vêm da Steam CDN. Quando o catálogo não conhece o jogo, o app procura o nome na loja da Steam. Sem arte, o app mostra as iniciais do jogo sobre uma cor. As conquistas da Steam usam a conta da Steam instalada neste PC e o perfil público, sem chave de API; o perfil precisa mostrar os detalhes dos jogos como públicos. Os temas trocam as cores e medidas da interface; o app traz o escuro (padrão) e o claro. A tela de adicionar jogo permite procurar jogos em uma pasta, revisar os resultados e selecionar os caminhos de save antes de adicioná-los. Depois de adicionar cada jogo, o app guarda a primeira cópia do save na pasta de sincronização, sem abrir o jogo. Ele recusa se o jogo estiver aberto ou se outro PC estiver jogando, e nunca restaura nem troca uma versão que já exista: nesse caso, a escolha fica para quando você abrir o jogo.
 
@@ -14,9 +14,17 @@ A Central rápida (tecla F1 ou R3 no controle) mostra o estado real de cada jogo
 
 Na tela de adicionar jogo, além de escolher pastas ou arquivos individuais de save, o app exibe o tamanho encontrado em cada caminho e avisa quando o catálogo indica dados no Registro do Windows (ainda não sincronizados). Quando o catálogo não indica onde o jogo salva, o botão “Descobrir onde o jogo salva” abre o jogo, espera ele fechar e lista as pastas com arquivos novos ou alterados, ignorando caches e logs. O caminho só entra no jogo após a sua confirmação; nada é salvo por conta própria.
 
-Quando o save mudou neste PC e também na pasta de sincronização, o diálogo de conflito mostra a data de alteração, a quantidade de arquivos, o tamanho e o PC de origem de cada lado, mantendo o outro guardado em backup.
+Quando o save mudou neste PC e também na pasta de sincronização, o diálogo de conflito mostra a data de alteração, a quantidade de arquivos, o tamanho e o PC de origem de cada lado, mantendo o outro guardado em backup. O app também pergunta quando o save sumiu deste PC e quando o serviço de nuvem criou uma cópia de conflito ([ADR 0012](docs/adr/0012-base-ligada-a-pasta-e-conflitos-do-servico-de-nuvem.md)). Renomear um jogo não muda a pasta dele na nuvem.
+
+Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
 
 No Windows, ao parar um jogo o app pede que ele feche normalmente. Se continuar aberto após 10 segundos, é possível confirmar o fechamento forçado, que pode danificar o save. O sync espera o grupo de processos terminar e verifica se os arquivos pararam de mudar antes de criar uma nova versão.
+
+### Limites conhecidos
+
+- Saves guardados no Registro do Windows não são sincronizados; o app só avisa.
+- Emuladores e Steam Deck não são suportados.
+- Ainda não foram validados: controle físico (Xbox e PlayStation), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
 
 ## Conquistas do HUB
 
@@ -83,7 +91,7 @@ bun run e2e                # testes E2E da interface (dados simulados)
 bun run e2e:wails          # Windows: app Wails real em WebView2, com a janela fora da tela (SGS_E2E_VISIVEL=1 mostra)
 ```
 
-`SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito` e `preview` (com arte, usado na miniatura do README).
+`SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito`, `save-sumiu` e `preview` (com arte, usado na miniatura do README).
 
 Os arquivos de `internal/testdata/rust` foram gerados pela versão Rust (ver o README da pasta) e garantem que o app Go lê os dados de quem já usa a v1.x.
 
