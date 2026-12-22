@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 
@@ -33,7 +34,11 @@ func engineDoId(dados string, id int64) (library.Game, core.Engine, error) {
 	if device != nil {
 		nome = *device
 	}
-	eng, err := montarEngine(dados, game, syncDir, nome)
+	pasta, err := pastaNaNuvem(lib, game)
+	if err != nil {
+		return game, core.Engine{}, err
+	}
+	eng, err := montarEngine(dados, game, pasta, syncDir, nome)
 	return game, eng, err
 }
 
@@ -43,6 +48,15 @@ func (App) Versoes(id int64) ([]string, error) {
 		return nil, err
 	}
 	return core.ListSnapshots(eng.GameDir)
+}
+
+// AbrirBackups abre a pasta com as cópias do save deste PC feitas antes de cada restauração.
+func (App) AbrirBackups(id int64) error {
+	pasta := filepath.Join(pastaDados(), "state", strconv.FormatInt(id, 10), "backups")
+	if err := os.MkdirAll(pasta, 0o755); err != nil {
+		return fmt.Errorf("Não consegui criar a pasta dos backups (%s): %v", pasta, err)
+	}
+	return abrirPasta(pasta)
 }
 
 // RestaurarVersao restaura uma versão. O save atual vai antes para a pasta de backups,
@@ -61,6 +75,11 @@ func (App) RestaurarVersao(id int64, versao string) (string, error) {
 	if core.ProcessRunning(game.Exe) {
 		return "", errors.New("Feche o jogo e aguarde a sincronização antes de restaurar uma versão.")
 	}
+	soltar, err := core.GuardGame(eng.GameDir)
+	if err != nil {
+		return "", err
+	}
+	defer soltar()
 	status, lock, err := core.LockState(eng.GameDir, eng.Device, eng.Now)
 	if err != nil {
 		return "", err

@@ -63,6 +63,11 @@ func (App) AbrirPastaDeLogs() error {
 	if err := os.MkdirAll(pasta, 0o755); err != nil {
 		return fmt.Errorf("Não consegui criar a pasta dos registros (%s): %v", pasta, err)
 	}
+	return abrirPasta(pasta)
+}
+
+// abrirPasta mostra uma pasta no gerenciador de arquivos do sistema.
+func abrirPasta(pasta string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
@@ -74,7 +79,7 @@ func (App) AbrirPastaDeLogs() error {
 	}
 	// O explorer devolve código 1 mesmo quando abre a pasta: só falha de iniciar conta.
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("Não consegui abrir a pasta dos registros (%s): %v", pasta, err)
+		return fmt.Errorf("Não consegui abrir a pasta %s: %v", pasta, err)
 	}
 	go func() { _ = cmd.Wait() }()
 	return nil

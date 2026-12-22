@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 
 	"sync-game-save/internal/core"
@@ -32,6 +33,14 @@ func primeiroBackup(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 	if core.ProcessRunning(game.Exe) {
 		return ResultadoPrimeiroBackup{Kind: "in_use"}, nil
 	}
+	soltar, err := core.GuardGame(eng.GameDir)
+	if errors.Is(err, core.ErrGameBusy) {
+		return ResultadoPrimeiroBackup{Kind: "in_use"}, nil
+	}
+	if err != nil {
+		return ResultadoPrimeiroBackup{}, err
+	}
+	defer soltar()
 	jdir := filepath.Join(eng.StateDir, "journal")
 	if err := core.JournalBegin(jdir, game.Name, "primeiro-backup", eng.Now); err != nil {
 		return ResultadoPrimeiroBackup{}, err
@@ -70,6 +79,9 @@ func primeiroBackup(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 		defer lib.Close()
 		if err := lib.RecordSync(id, digest, int64(agora())); err != nil {
 			return ResultadoPrimeiroBackup{}, err
+		}
+		if manter, err := versoesAManter(lib); err == nil && resultado.Status == core.FirstBackupCreated {
+			limparVersoesAntigas(dados, id, eng.GameDir, manter)
 		}
 	}
 	return out, nil

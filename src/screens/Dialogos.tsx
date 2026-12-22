@@ -116,6 +116,11 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
         })}
       </ul>
       {confirmar && <p className="dica">O save atual será guardado em backup antes de restaurar. Feche o jogo antes.</p>}
+      <div className="acoes">
+        <button className="btn fraco" data-f onClick={() => api.abrirBackups(jogo.id).then(() => setErro(null), (e) => setErro(textoDoErro(e)))}>
+          Abrir backups deste PC
+        </button>
+      </div>
     </Dialog>
   );
 }
@@ -134,17 +139,24 @@ export function Conflito({
   onEscolher: (c: "local" | "nuvem") => void;
   onClose: () => void;
 }) {
+  const sumiu = local?.files === 0;
   return (
-    <Dialog titulo="Dois saves diferentes" onClose={onClose} largo={!!(local || nuvem)}>
-      <p>
-        O save de <strong>{jogo.name}</strong> mudou neste PC e também na pasta de sincronização. Escolha qual manter. O outro fica guardado e pode ser recuperado depois, em “Versões”.
-      </p>
+    <Dialog titulo={sumiu ? "Save não encontrado neste PC" : "Dois saves diferentes"} onClose={onClose} largo={!!(local || nuvem)}>
+      {sumiu ? (
+        <p>
+          O save de <strong>{jogo.name}</strong> não está mais neste PC, mas há uma versão guardada na pasta de sincronização. Restaure essa versão para continuar de onde parou. Se abrir sem o save, a versão guardada continua em “Versões”.
+        </p>
+      ) : (
+        <p>
+          O save de <strong>{jogo.name}</strong> mudou neste PC e também na pasta de sincronização. Escolha qual manter. O outro fica guardado: o da pasta continua em “Versões”, e o deste PC vai para os backups, que você também abre por lá.
+        </p>
+      )}
       {(local || nuvem) && (
         <div className="conflito-lados">
           {local && (
             <div className="caixa conflito-lado">
               <strong>Neste PC</strong>
-              <small>Alterado em {dataHoraLegivel(local.updated_at)}</small>
+              <small>{sumiu ? "Nenhum save encontrado" : `Alterado em ${dataHoraLegivel(local.updated_at)}`}</small>
               <small>
                 {local.files} {local.files === 1 ? "arquivo" : "arquivos"} · {tamanhoLegivel(local.bytes)}
               </small>
@@ -162,12 +174,25 @@ export function Conflito({
         </div>
       )}
       <div className="acoes coluna-movel">
-        <button className="btn primario" data-f onClick={() => onEscolher("local")}>
-          Usar o save deste PC
-        </button>
-        <button className="btn" data-f onClick={() => onEscolher("nuvem")}>
-          Usar o da pasta de sincronização
-        </button>
+        {sumiu ? (
+          <>
+            <button className="btn primario" data-f onClick={() => onEscolher("nuvem")}>
+              Restaurar e jogar
+            </button>
+            <button className="btn" data-f onClick={() => onEscolher("local")}>
+              Abrir sem o save
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn primario" data-f onClick={() => onEscolher("local")}>
+              Usar o save deste PC
+            </button>
+            <button className="btn" data-f onClick={() => onEscolher("nuvem")}>
+              Usar o da pasta de sincronização
+            </button>
+          </>
+        )}
         <button className="btn fraco" data-f data-autofocus onClick={onClose}>
           Cancelar
         </button>
@@ -565,7 +590,7 @@ function SteamGridDBConfig({
   );
 }
 
-export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: Estado; onClose: () => void; onMudou: () => void; onSobre: () => void }) {
+export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: Estado; onClose: () => void; onMudou: () => Promise<void>; onSobre: () => void }) {
   const [nome, setNome] = useState(estado.nome_pc);
   const [msg, setMsg] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -577,8 +602,9 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
     setMsg(null);
     try {
       const m = await fn();
+      // A confirmação só aparece depois que os campos já mostram o novo estado.
+      await onMudou();
       if (m) setMsg(m);
-      onMudou();
     } catch (e) {
       setErro(textoDoErro(e));
     } finally {
@@ -613,6 +639,43 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
             </button>
           </div>
         </div>
+        <label className="campo">
+          Versões guardadas por jogo
+          <select
+            data-f
+            value={estado.manter_versoes}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              void rodar(async () => {
+                await api.definirManterVersoes(n);
+                return n === 0 ? "O app vai guardar todas as versões." : `O app vai guardar as ${n} versões mais recentes de cada jogo.`;
+              });
+            }}
+          >
+            <option value={0}>Todas</option>
+            <option value={50}>As 50 mais recentes</option>
+            <option value={20}>As 20 mais recentes</option>
+            <option value={10}>As 10 mais recentes</option>
+          </select>
+          <small className="dica">
+            Com um limite, as versões mais antigas de um jogo, inclusive as de outros PCs, são apagadas da pasta de sincronização depois do próximo envio dele. A versão atual nunca é apagada.
+          </small>
+        </label>
+        <label className="opcao">
+          <input
+            type="checkbox"
+            data-f
+            checked={estado.iniciar_com_sistema}
+            onChange={(e) => {
+              const ligar = e.target.checked;
+              void rodar(async () => {
+                await api.definirIniciarComSistema(ligar);
+                return ligar ? "O app vai abrir com o sistema, só com o ícone na bandeja." : "O app não abre mais com o sistema.";
+              });
+            }}
+          />
+          <span>Abrir junto com o sistema, só na bandeja</span>
+        </label>
         <label className="campo">
           Nome deste PC
           <div className="linha">

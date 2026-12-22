@@ -25,6 +25,9 @@ export type Estado = {
   steam_configurada: boolean;
   steam_id: string | null;
   steamgriddb_configurada: boolean;
+  /** Versões guardadas por jogo na pasta de sincronização; 0 guarda todas. */
+  manter_versoes: number;
+  iniciar_com_sistema: boolean;
 };
 
 export type Nivel = "Common" | "Uncommon" | "Rare" | "UltraRare";
@@ -155,6 +158,9 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       conquistas_hub: { metodo: "ConquistasHub", argumentos: [] },
       definir_credenciais_steam: { metodo: "DefinirCredenciaisSteam", argumentos: [args?.chave, args?.steamId] },
       definir_chave_steamgriddb: { metodo: "DefinirChaveSteamGridDB", argumentos: [args?.chave] },
+      definir_manter_versoes: { metodo: "DefinirManterVersoes", argumentos: [args?.quantidade] },
+      definir_iniciar_com_sistema: { metodo: "DefinirIniciarComSistema", argumentos: [args?.ligar] },
+      abrir_backups: { metodo: "AbrirBackups", argumentos: [args?.id] },
       escolher_candidato_catalogo: { metodo: "EscolherCandidatoCatalogo", argumentos: [args?.pasta, args?.id] },
       varrer_pasta: { metodo: "VarrerPasta", argumentos: [args?.pasta, args?.profundidade] },
       primeiro_backup: { metodo: "PrimeiroBackup", argumentos: [args?.id] },
@@ -217,6 +223,9 @@ export const api = {
   definirCredenciaisSteam: (chave: string, steamId: string) =>
     call<void>("definir_credenciais_steam", { chave, steamId }),
   definirChaveSteamGridDB: (chave: string) => call<void>("definir_chave_steamgriddb", { chave }),
+  definirManterVersoes: (quantidade: number) => call<void>("definir_manter_versoes", { quantidade }),
+  definirIniciarComSistema: (ligar: boolean) => call<void>("definir_iniciar_com_sistema", { ligar }),
+  abrirBackups: (id: number) => call<void>("abrir_backups", { id }),
   conquistasHub: () => call<ConquistasHub>("conquistas_hub"),
   temas: () => call<Temas>("temas"),
   definirTema: (id: string) => call<Temas>("definir_tema", { id }),

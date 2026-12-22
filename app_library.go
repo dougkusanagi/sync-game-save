@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"sync-game-save/internal/core"
 	"sync-game-save/internal/library"
 )
 
@@ -30,6 +31,9 @@ func (App) AdicionarJogo(jogo library.NewGame) (int64, error) {
 		return 0, err
 	}
 	defer lib.Close()
+	if err := conferirPastaLivre(lib, 0, core.SafeName(jogo.Name)); err != nil {
+		return 0, err
+	}
 	return lib.AddGame(jogo, time.Now().Unix())
 }
 
@@ -45,6 +49,9 @@ func (App) EditarJogo(id int64, jogo library.NewGame) error {
 	defer lib.Close()
 	anterior, err := lib.Get(id)
 	if err != nil {
+		return err
+	}
+	if err := prepararRenomeacao(lib, anterior, jogo.Name); err != nil {
 		return err
 	}
 	changed := !slices.Equal(anterior.SavePaths, jogo.SavePaths)
@@ -88,6 +95,11 @@ func (App) EditarJogo(id int64, jogo library.NewGame) error {
 }
 
 func (App) RemoverJogo(id int64) error {
+	fim, err := iniciarOperacao(id)
+	if err != nil {
+		return err
+	}
+	defer fim()
 	operacoesBiblioteca.Lock()
 	defer operacoesBiblioteca.Unlock()
 	lib, err := abrirBiblioteca()
@@ -99,6 +111,12 @@ func (App) RemoverJogo(id int64) error {
 		return err
 	}
 	_ = lib.SetSetting(fmt.Sprintf("steam_appid:%d", id), "")
+	_ = lib.SetSetting(chavePastaNuvem(id), "")
+	// O SQLite pode reusar o ID: o próximo jogo não pode herdar a base nem os avisos deste. Os
+	// backups ficam, porque podem ser a única cópia de um save.
+	estado := filepath.Join(pastaDados(), "state", strconv.FormatInt(id, 10))
+	_ = os.Remove(filepath.Join(estado, "base.json"))
+	_ = os.RemoveAll(filepath.Join(estado, "journal"))
 	for _, suffix := range []string{".jpg", "-hero.jpg", "-logo.png", "-cover.jpg"} {
 		_ = os.Remove(filepath.Join(pastaDados(), "art", strconv.FormatInt(id, 10)+suffix))
 	}

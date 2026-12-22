@@ -1,5 +1,5 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | conflito
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | conflito | save-sumiu
 import type { Conquista, Conquistas, ConquistasHub, Game, Estado, MarcoHub, Reconhecimento, Tema } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
@@ -30,6 +30,8 @@ let estado: Estado = {
   steam_configurada: false,
   steam_id: "76561198000000000",
   steamgriddb_configurada: false,
+  manter_versoes: 0,
+  iniciar_com_sistema: false,
 };
 
 const temas: Tema[] = [
@@ -258,6 +260,13 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       return r([{ quando: Math.floor(Date.now() / 1000) - 300, texto: "O save deste PC e o da pasta de sincronização mudaram. Abra o app para escolher qual manter." }]);
     case "voltar_ao_jogo":
       return r(args.id !== 2);
+    case "definir_manter_versoes":
+      estado = { ...estado, manter_versoes: Number(args.quantidade) };
+      return r(undefined);
+    case "definir_iniciar_com_sistema":
+      estado = { ...estado, iniciar_com_sistema: Boolean(args.ligar) };
+      return r(undefined);
+    case "abrir_backups":
     case "abrir_pasta_de_logs":
     case "sair_app":
       return r(undefined);
@@ -296,11 +305,11 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
         return r({ kind: "finished", exit_code: 0, synced: false, notice: "Jogo fechado. O save não foi sincronizado." });
       }
       if (cenario === "nuvem-indisponivel") throw `A pasta de sincronização (${estado.pasta_sync}) não está disponível. Confira se o OneDrive ou o serviço de nuvem está ativo, ou jogue sem sincronizar.`;
-      if (cenario === "conflito" && !o.conflito) {
+      if ((cenario === "conflito" || cenario === "save-sumiu") && !o.conflito) {
         const agoraUnix = Math.floor(Date.now() / 1000);
         return r({
           kind: "conflict",
-          local: { updated_at: agoraUnix - 1800, files: 4, bytes: 421888 },
+          local: cenario === "save-sumiu" ? { updated_at: null, files: 0, bytes: 0 } : { updated_at: agoraUnix - 1800, files: 4, bytes: 421888 },
           cloud: { updated_at: agoraUnix - 7200, files: 3, bytes: 398336, device: "PC-QUARTO" },
         });
       }

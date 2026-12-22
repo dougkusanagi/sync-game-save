@@ -59,8 +59,6 @@ func iniciarOperacao(id int64) (func(), error) {
 	}, nil
 }
 
-func nomeSeguro(name string) string { return core.SafeName(name) }
-
 func (App) Jogar(id int64, opcoes *OpcoesJogar) (ResultadoJogar, error) {
 	var o OpcoesJogar
 	if opcoes != nil {
@@ -210,6 +208,13 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	if err == nil {
 		device, err = lib.Setting("device")
 	}
+	pasta, manter := "", 0
+	if err == nil {
+		pasta, err = pastaNaNuvem(lib, game)
+	}
+	if err == nil {
+		manter, err = versoesAManter(lib)
+	}
 	lib.Close()
 	if err != nil {
 		return ResultadoJogar{}, err
@@ -229,7 +234,7 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 			l.Close()
 		}
 		if err != nil {
-			return 0, fmt.Errorf("Não consegui abrir o jogo: %v. Confira o caminho do executável.", err)
+			return 0, fmt.Errorf("Não consegui abrir o jogo: %w. Confira o caminho do executável.", err)
 		}
 		return code, nil
 	}
@@ -244,10 +249,15 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		return finalizado(code, false, "Jogo fechado. O save não foi sincronizado."), nil
 	}
 
-	eng, err := montarEngine(dados, game, syncDir, nomeDoPC)
+	eng, err := montarEngine(dados, game, pasta, syncDir, nomeDoPC)
 	if err != nil {
 		return ResultadoJogar{}, err
 	}
+	soltar, err := core.GuardGame(eng.GameDir)
+	if err != nil {
+		return ResultadoJogar{}, err
+	}
+	defer soltar()
 	jdir := filepath.Join(eng.StateDir, "journal")
 	emit("sincronizando")
 	if err := core.JournalBegin(jdir, game.Name, "abrir", eng.Now); err != nil {
@@ -287,6 +297,11 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	// a trava e os saves ficam como estão até ser possível confirmar o encerramento.
 	code, err := executar(batida)
 	if err != nil {
+		var naoAbriu *core.StartError
+		if errors.As(err, &naoAbriu) {
+			// O jogo nem abriu: sem isto, os outros PCs veriam o jogo em uso por 10 minutos.
+			_ = core.ReleaseLock(eng.GameDir, eng.Device)
+		}
 		return ResultadoJogar{}, err
 	}
 	emit("salvando")
@@ -315,6 +330,9 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		return ResultadoJogar{}, err
 	}
 	contagemSync(dados, true)
+	if created {
+		limparVersoesAntigas(dados, id, eng.GameDir, manter)
+	}
 	aoFechar := "Save sem mudanças depois de jogar."
 	if created {
 		aoFechar = "Save enviado para a pasta de sincronização."
@@ -322,8 +340,9 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	return finalizado(code, true, aoAbrir+aoFechar), nil
 }
 
-// montarEngine reúne pasta de sync, saves e estado local de um jogo.
-func montarEngine(dados string, game library.Game, syncDir *string, device string) (core.Engine, error) {
+// montarEngine reúne pasta de sync, saves e estado local de um jogo. pasta é o nome da pasta do
+// jogo na nuvem (ver pastaNaNuvem).
+func montarEngine(dados string, game library.Game, pasta string, syncDir *string, device string) (core.Engine, error) {
 	if syncDir == nil {
 		return core.Engine{}, errors.New("Escolha primeiro a pasta de sincronização, em Configurações.")
 	}
@@ -335,7 +354,7 @@ func montarEngine(dados string, game library.Game, syncDir *string, device strin
 		return core.Engine{}, err
 	}
 	return core.Engine{
-		GameDir:  filepath.Join(*syncDir, "SyncGameSave", "games", nomeSeguro(game.Name)),
+		GameDir:  filepath.Join(*syncDir, "SyncGameSave", "games", pasta),
 		Roots:    roots,
 		StateDir: filepath.Join(dados, "state", strconv.FormatInt(game.ID, 10)),
 		Device:   device,

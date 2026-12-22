@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -39,7 +40,15 @@ func main() {
 	arte := filepath.Join(pastaDados(), "art")
 	_ = os.MkdirAll(arte, 0o755)
 
+	// Fechar a janela só a esconde na bandeja. Sem a instância única, abrir o atalho de novo criaria
+	// um segundo app, com outra bandeja e outra leitura do controle.
+	var win *application.WebviewWindow
 	app := application.New(application.Options{
+		SingleInstance: instanciaUnica(func() {
+			if win != nil {
+				mostrarJanela(win)
+			}
+		}),
 		Name:     "Sync Game Save",
 		Windows:  opcoesWindowsTeste(),
 		Services: []application.Service{application.NewService(&App{}), application.NewService(notificador)},
@@ -50,8 +59,8 @@ func main() {
 		OnShutdown: func() { saindo = true },
 	})
 
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Sync Game Save", Width: 1280, Height: 720, URL: "/", X: posicaoJanelaTeste(), Y: posicaoJanelaTeste(), InitialPosition: posicaoInicialTeste(),
+	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "Sync Game Save", Width: 1280, Height: 720, URL: "/", X: posicaoJanelaTeste(), Y: posicaoJanelaTeste(), InitialPosition: posicaoInicialTeste(), Hidden: slices.Contains(os.Args[1:], argBandeja),
 	})
 	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if !saindo {

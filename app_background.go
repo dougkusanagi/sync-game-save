@@ -23,6 +23,8 @@ func avisarResultadoDoJogo(r ResultadoJogar, err error) bool {
 	switch {
 	case err != nil:
 		avisar(titulo, err.Error())
+	case r.Kind == "conflict" && r.Local != nil && r.Local.Files == 0:
+		avisar(titulo, "O save não está mais neste PC, mas há uma versão guardada. Abra o app para restaurar.")
 	case r.Kind == "conflict":
 		avisar(titulo, "O save deste PC e o da pasta de sincronização mudaram. Abra o app para escolher qual manter.")
 	case r.Kind == "finished" && r.Synced != nil && !*r.Synced && r.Notice != nil:

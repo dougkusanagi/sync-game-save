@@ -141,6 +141,8 @@ Section "uninstall"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
 
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "sync-game-save" # "Abrir com o Windows"
+
     !insertmacro wails.unassociateFiles
     !insertmacro wails.unassociateCustomProtocols
 

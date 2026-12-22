@@ -21,6 +21,9 @@ type EstadoApp struct {
 	SteamConfigurada       bool     `json:"steam_configurada"`
 	SteamID                *string  `json:"steam_id"`
 	SteamGridDBConfigurada bool     `json:"steamgriddb_configurada"`
+	// ManterVersoes é quantas versões guardar por jogo; 0 guarda todas.
+	ManterVersoes     int  `json:"manter_versoes"`
+	IniciarComSistema bool `json:"iniciar_com_sistema"`
 }
 
 type VerificacaoPasta struct {
@@ -89,6 +92,10 @@ func (App) Estado() (EstadoApp, error) {
 	if state.SteamGridDBConfigurada, err = valorConfigurado(lib, "steamgriddb_api_key"); err != nil {
 		return state, err
 	}
+	if state.ManterVersoes, err = versoesAManter(lib); err != nil {
+		return state, err
+	}
+	state.IniciarComSistema = iniciaComSistema()
 	if _, err := os.Stat(filepath.Join(pastaDados(), "catalog.db")); err == nil {
 		state.CatalogoPronto = true
 	} else if !errors.Is(err, os.ErrNotExist) {

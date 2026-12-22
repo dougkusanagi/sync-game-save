@@ -499,7 +499,7 @@ export default function App() {
           case "central":
             return <Central key={i} jogos={jogos} estados={cards} onClose={fechar} onMudou={() => void carregar()} />;
           case "config":
-            return <Configuracoes key={i} estado={estado} onClose={fechar} onMudou={() => void carregar()} onSobre={() => abrir({ tipo: "sobre" })} />;
+            return <Configuracoes key={i} estado={estado} onClose={fechar} onMudou={carregar} onSobre={() => abrir({ tipo: "sobre" })} />;
           case "sobre":
             return <Sobre key={i} onClose={fechar} />;
           case "conquistas":
