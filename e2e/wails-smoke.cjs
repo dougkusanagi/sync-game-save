@@ -38,14 +38,25 @@ async function aguardarDepurador(url, app) {
   fs.writeFileSync(executavel, "executável de teste");
   const porta = await portaLivre();
   const url = `http://127.0.0.1:${porta}`;
-  const app = spawn(path.join(__dirname, "../bin/sync-game-save-e2e.exe"), [], {
+  // Abre como na inicialização do sistema: sem janela, só na bandeja.
+  const exe = path.join(__dirname, "../bin/sync-game-save-e2e.exe");
+  const opcoes = {
     env: { ...process.env, SGS_DATA_DIR: path.join(pasta, "dados"), SGS_STEAM_DIR: path.join(pasta, "steam"), SGS_E2E_PORT: String(porta) },
     windowsHide: true,
     stdio: "ignore",
-  });
+  };
+  const app = spawn(exe, ["--bandeja"], opcoes);
   let browser;
   try {
     await aguardarDepurador(`${url}/json/version`, app);
+    // Abrir o atalho de novo não cria outro app: mostra a janela do que já está aberto e sai.
+    const segundo = spawn(exe, [], opcoes);
+    const saida = await new Promise((resolve) => {
+      const prazo = setTimeout(() => { segundo.kill(); resolve("continuou aberto"); }, 15000);
+      segundo.once("exit", (codigo) => { clearTimeout(prazo); resolve(codigo); });
+    });
+    if (saida !== 0 || app.exitCode !== null) throw new Error(`Segunda abertura: ${saida}; primeiro app: ${app.exitCode}`);
+    console.log("ok   abrir de novo mostra o app que estava na bandeja, sem criar outro");
     browser = await chromium.connectOverCDP(url);
     const context = browser.contexts()[0];
     let page = context.pages()[0];

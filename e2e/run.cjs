@@ -27,11 +27,24 @@ async function subirServidor() {
   throw new Error("o servidor do Vite não subiu");
 }
 
+// Conta quantas vezes o botão Jogar travou e voltou. O jogo simulado dura menos de 1 s: com a
+// máquina ocupada, procurar o botão travado só depois do clique podia chegar tarde.
+function contarPartidas() {
+  window.__partidas = 0;
+  let travado = false;
+  new MutationObserver(() => {
+    const botao = document.querySelector(".hero .btn-play");
+    if (!botao || botao.disabled === travado) return;
+    travado = botao.disabled;
+    if (!travado) window.__partidas++;
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
+}
+
 // Enquanto o jogo roda, Jogar fica travado; ao fechar sem problema, nenhum aviso aparece.
-async function jogoTerminouSemAviso(page) {
+// partidas é 2 quando um diálogo interrompe a primeira tentativa de abrir o jogo.
+async function jogoTerminouSemAviso(page, partidas = 1) {
   const jogar = page.locator(".hero").getByRole("button", { name: /Jogar|Jogando/ });
-  await page.waitForFunction(() => document.querySelector(".hero .btn-play")?.disabled === true);
-  await page.waitForFunction(() => document.querySelector(".hero .btn-play")?.disabled === false);
+  await page.waitForFunction((n) => window.__partidas >= n, partidas);
   assert.equal(await jogar.count(), 1);
   assert.equal(await page.locator(".toast").count(), 0, "não mostra aviso quando deu tudo certo");
 }
@@ -182,7 +195,32 @@ teste("conflito: mostra data e tamanho de cada lado, o usuário escolhe e o jogo
   await dlg.getByText(/PC-QUARTO/).waitFor();
   await dlg.getByText(/3 arquivos · 389 KB/).waitFor();
   await page.getByRole("button", { name: "Usar o save deste PC" }).click();
-  await jogoTerminouSemAviso(page);
+  await jogoTerminouSemAviso(page, 2);
+});
+
+teste("save que sumiu deste PC: oferece restaurar antes de abrir o jogo", async (page) => {
+  await page.goto(`${BASE}?cenario=save-sumiu`);
+  await page.getByRole("button", { name: "Jogar" }).first().click();
+  const dlg = page.getByRole("dialog", { name: "Save não encontrado neste PC" });
+  await dlg.getByText("Nenhum save encontrado").waitFor();
+  await dlg.getByRole("button", { name: "Abrir sem o save" }).waitFor();
+  await dlg.getByRole("button", { name: "Restaurar e jogar" }).click();
+  await jogoTerminouSemAviso(page, 2);
+});
+
+teste("configurações: limita as versões guardadas e liga a abertura com o sistema", async (page) => {
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Configurações" }).click();
+  const dlg = page.getByRole("dialog", { name: "Configurações" });
+  const limite = dlg.getByLabel("Versões guardadas por jogo");
+  assert.equal(await limite.inputValue(), "0", "por padrão, nenhuma versão é apagada");
+  await limite.selectOption("20");
+  await dlg.getByText("O app vai guardar as 20 versões mais recentes de cada jogo.").waitFor();
+  const inicio = dlg.getByLabel("Abrir junto com o sistema, só na bandeja");
+  await inicio.click();
+  await dlg.getByText("O app vai abrir com o sistema, só com o ícone na bandeja.").waitFor();
+  assert.equal(await inicio.isChecked(), true);
+  assert.equal(await limite.inputValue(), "20");
 });
 
 teste("nuvem indisponível: avisa e oferece jogar sem sincronizar", async (page) => {
@@ -232,7 +270,7 @@ teste("jogo aberto em outro PC: pede confirmação antes de abrir", async (page)
   await page.getByRole("button", { name: /^Hollow Knight/ }).click();
   await page.getByRole("dialog", { name: "Jogo aberto em outro PC" }).getByText("PC-QUARTO").waitFor();
   await page.getByRole("button", { name: "Abrir mesmo assim" }).click();
-  await jogoTerminouSemAviso(page);
+  await jogoTerminouSemAviso(page, 2);
 });
 
 teste("versões: restaurar pede confirmação e informa onde ficou o backup", async (page) => {
@@ -241,6 +279,8 @@ teste("versões: restaurar pede confirmação e informa onde ficou o backup", as
   await page.getByRole("button", { name: "Restaurar" }).first().click();
   await page.getByRole("button", { name: "Confirmar" }).click();
   await page.getByText(/foi guardado em/).waitFor();
+  await page.getByRole("button", { name: "Abrir backups deste PC" }).click();
+  assert.equal(await page.getByRole("alert").count(), 0);
 });
 
 teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page) => {
@@ -479,6 +519,7 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
   for (const [nome, fn] of testes) {
     if (process.env.E2E_FILTRO && !nome.includes(process.env.E2E_FILTRO)) continue;
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await ctx.addInitScript(contarPartidas);
     const page = await ctx.newPage();
     await page.route("https://cdn.cloudflare.steamstatic.com/**", (route) => route.abort());
     page.setDefaultTimeout(6000);
