@@ -28,7 +28,7 @@ flowchart LR
 
 - **Interface** (`src/`): React + TypeScript + Vite, em português. Toda a ponte com o backend está em `src/api.ts`. Fora do app (navegador, testes), `src/mock` simula os dados.
 - **App Wails** (`main.go`, `app_*.go`): expõe os serviços à interface (jogar, parar, versões, catálogo, varredura, primeiro backup, temas, conquistas, atualização), a bandeja, as notificações, o controle e o servidor de capas locais (`/capa/`, restrito à pasta `art`).
-- **Núcleo de sync** (`internal/core`): caminhos portáteis com marcadores, índice e decisão em três vias, snapshots, trava com heartbeat, diário de operações, acompanhamento e parada dos processos do jogo, descoberta de pastas de save.
+- **Núcleo de sync** (`internal/core`): caminhos portáteis com marcadores, índice e decisão em três vias, snapshots, trava com heartbeat entre PCs, reserva do jogo entre processos do mesmo PC, cópias de conflito do serviço de nuvem, diário de operações, acompanhamento e parada dos processos do jogo, descoberta de pastas de save.
 - **Catálogo** (`internal/catalog`): converte o manifesto do Ludusavi em SQLite com FTS5; reconhece pastas de jogos e varre bibliotecas.
 - **Biblioteca** (`internal/library`): `library.db` deste PC (jogos, configurações, tempo jogado, cache de conquistas). Fica fora da pasta da nuvem.
 - **Conquistas** (`internal/achievements`): provedores da Steam (perfil público ou chave de API) e cálculo de raridade.

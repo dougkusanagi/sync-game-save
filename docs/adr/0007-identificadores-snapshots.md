@@ -1,6 +1,6 @@
 ﻿# 0007. Identificadores únicos para snapshots
 
-- Status: Aceito
+- Status: Aceito (complementado por 0012 e 0013)
 - Data: 2026-11-07
 
 ## Contexto

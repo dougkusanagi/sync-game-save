@@ -193,7 +193,11 @@ func TestEngineSaveAusenteNaoApagaNuvem(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Now = 2000
-	if _, err := a.BeforeLaunch(false); err != nil {
+	if r, err := a.BeforeLaunch(false); err != nil || r.Status != SyncConflict {
+		t.Fatal(r, err)
+	}
+	// Abrir sem o save é uma escolha do usuário e não envia nada.
+	if err := a.Resolve(UseLocal); err != nil {
 		t.Fatal(err)
 	}
 	if created, err := a.afterExit(nil, noSleep); err != nil || created {

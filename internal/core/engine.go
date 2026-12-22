@@ -55,25 +55,40 @@ func (e Engine) base() (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var v struct {
-		Digest *string `json:"digest"`
-	}
+	var v baseState
 	if err := json.Unmarshal(b, &v); err != nil {
-		return nil, err
+		// Base ilegível (ex.: queda de energia): sem base, a dúvida vira conflito e o usuário escolhe.
+		return nil, nil
+	}
+	// A base só vale para a pasta da nuvem em que foi gravada. Em outra pasta, o histórico é outro.
+	if v.GameDir != "" && v.GameDir != normalDir(e.GameDir) {
+		return nil, nil
 	}
 	return v.Digest, nil
 }
+
+// baseState é o conteúdo de base.json. Arquivos antigos não têm game_dir e continuam valendo.
+type baseState struct {
+	Digest  *string `json:"digest"`
+	GameDir string  `json:"game_dir,omitempty"`
+}
+
+func normalDir(dir string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	return processPath(dir)
+}
+
 func (e Engine) setBase(digest string) error {
 	if err := os.MkdirAll(e.StateDir, 0755); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(struct {
-		Digest *string `json:"digest"`
-	}{&digest}, "", "  ")
+	b, err := json.MarshalIndent(baseState{&digest, normalDir(e.GameDir)}, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(e.StateDir, "base.json"), b, 0644)
+	return writeFileAtomic(filepath.Join(e.StateDir, "base.json"), b)
 }
 func (e Engine) snapshotID() (string, error) {
 	base := fmt.Sprintf("%d_%s", e.Now, e.Device)
@@ -136,7 +151,16 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 		cloud = &head.IndexDigest
 	}
 	result := BeforeResult{Status: Ready}
-	switch Decide(base, local, cloud) {
+	action := Decide(base, local, cloud)
+	switch {
+	case action == UploadLocal && len(local.Files) == 0:
+		// O save sumiu deste PC, mas há uma versão guardada: abrir em silêncio esconderia o progresso.
+		action = Conflict
+	case action == RestoreFromCloud && base != nil && len(headCopies(e.GameDir, *base)) > 0:
+		// O serviço de nuvem trocou o head.json por outro e guardou o deste PC como cópia de conflito.
+		action = Conflict
+	}
+	switch action {
 	case Nothing:
 		if cloud != nil {
 			if err := e.setBase(*cloud); err != nil {
@@ -149,12 +173,10 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 		}
 		result.Status = RestoredFromCloud
 	case UploadLocal:
-		if len(local.Files) > 0 {
-			if err := e.upload(nil); err != nil {
-				return BeforeResult{}, err
-			}
-			result.Status = UploadedLocal
+		if err := e.upload(nil); err != nil {
+			return BeforeResult{}, err
 		}
+		result.Status = UploadedLocal
 	case Conflict:
 		localSummary := summarizeLocal(e.Roots, local)
 		cloudSummary := summarizeCloud(e.GameDir, head)
@@ -166,10 +188,21 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 	return result, nil
 }
 func (e Engine) Resolve(choice Choice) error {
+	base, err := e.base()
+	if err != nil {
+		return err
+	}
 	switch choice {
 	case UseLocal:
-		if err := e.upload(nil); err != nil {
+		local, err := ScanRoots(e.Roots)
+		if err != nil {
 			return err
+		}
+		// Sem save neste PC, nada é enviado: um snapshot vazio apagaria o save dos outros PCs.
+		if len(local.Files) > 0 {
+			if err := e.upload(&local); err != nil {
+				return err
+			}
 		}
 	case UseCloud:
 		head, err := ReadHead(e.GameDir)
@@ -181,6 +214,12 @@ func (e Engine) Resolve(choice Choice) error {
 		}
 	default:
 		return errors.New("escolha de conflito inválida")
+	}
+	if base != nil {
+		// As cópias são só ponteiros; as versões continuam em snapshots/.
+		for _, copia := range headCopies(e.GameDir, *base) {
+			_ = os.Remove(copia)
+		}
 	}
 	return AcquireLock(e.GameDir, e.Device, e.Now)
 }

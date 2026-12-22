@@ -14,6 +14,9 @@ type JournalEntry struct {
 	Started uint64 `json:"started"`
 }
 
+// journalFile usa o nome seguro: "Jogo: Parte 2" ou "Quem?" não são nomes de arquivo válidos no Windows.
+func journalFile(dir, game string) string { return filepath.Join(dir, SafeName(game)+".json") }
+
 func JournalBegin(dir, game, op string, now uint64) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
@@ -22,10 +25,10 @@ func JournalBegin(dir, game, op string, now uint64) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, game+".json"), data, 0644)
+	return os.WriteFile(journalFile(dir, game), data, 0644)
 }
 func JournalEnd(dir, game string) error {
-	err := os.Remove(filepath.Join(dir, game+".json"))
+	err := os.Remove(journalFile(dir, game))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

@@ -184,3 +184,36 @@ func TestErrosClaros(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRestoreRespeitaJogoAbertoEReserva(t *testing.T) {
+	root := t.TempDir()
+	b := base(root, "pc1", "1000")
+	save := filepath.Join(root, "pc1", "save")
+	if err := os.MkdirAll(save, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(save, "s.sav"), []byte("um"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err, out := call("backup", nil, b, ""); err != nil {
+		t.Fatal(err, out)
+	}
+	dir := filepath.Join(root, "nuvem", "SyncGameSave", "games", "Jogo_ Teste")
+	if err := core.AcquireLock(dir, "pc2", 990); err != nil {
+		t.Fatal(err)
+	}
+	if code, err, out := call("restore", nil, b, ""); err != nil || code != 3 || !strings.Contains(out, "pc2") {
+		t.Fatal(code, err, out)
+	}
+	if code, err, out := call("restore", []string{"--force"}, b, ""); err != nil || code != 0 {
+		t.Fatal(code, err, out)
+	}
+	soltar, err := core.GuardGame(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer soltar()
+	if _, err, _ := call("restore", []string{"--force"}, b, ""); err == nil {
+		t.Fatal("restaurou um jogo em uso pelo app")
+	}
+}

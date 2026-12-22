@@ -23,7 +23,7 @@ Comandos:
   run [--force] [--on-conflict local|cloud|abort] -- <programa> [args...]
         Sincroniza, abre o programa, espera ele fechar e envia o save.
   backup     Cria um snapshot se o save mudou.
-  restore [--snapshot <id>]   Restaura o snapshot (padrão: o atual), com backup antes.
+  restore [--force] [--snapshot <id>]   Restaura o snapshot (padrão: o atual), com backup antes.
   status [--json]   Mostra o estado do sync.
   list [--json]     Lista os snapshots.
 
@@ -210,6 +210,13 @@ func Exec(args []string, out io.Writer, in io.Reader) (int, error) {
 	for _, p := range pending {
 		fmt.Fprintf(out, "Aviso: a operação \"%s\" de %s não terminou na última vez. Confira o save.\n", p.Op, p.Game)
 	}
+	if o.cmd == "backup" || o.cmd == "restore" || o.cmd == "run" {
+		release, err := core.GuardGame(eng.GameDir)
+		if err != nil {
+			return 0, err
+		}
+		defer release()
+	}
 	switch o.cmd {
 	case "status":
 		return status(eng, o, out)
@@ -259,6 +266,14 @@ func Exec(args []string, out io.Writer, in io.Reader) (int, error) {
 }
 
 func restore(eng core.Engine, o opts, jdir string, out io.Writer) (int, error) {
+	st, lock, err := core.LockState(eng.GameDir, eng.Device, eng.Now)
+	if err != nil {
+		return 0, err
+	}
+	if st == core.LockHeldByOther && !o.force {
+		fmt.Fprintf(out, "O jogo parece aberto em %s. Use --force para restaurar mesmo assim.\n", lock.Device)
+		return 3, nil
+	}
 	head, err := core.ReadHead(eng.GameDir)
 	if err != nil {
 		return 0, err
@@ -348,7 +363,11 @@ func run(eng core.Engine, o opts, jdir string, out io.Writer, in io.Reader) (int
 			pick(core.UseCloud)
 		case "abort":
 		default:
-			fmt.Fprintln(out, "Conflito: o save deste PC e o da nuvem mudaram. Usar o [l]ocal, o da [n]uvem ou [c]ancelar?")
+			if before.Local != nil && before.Local.Files == 0 {
+				fmt.Fprintln(out, "O save deste PC não existe mais, mas há uma versão na nuvem. Abrir sem save ([l]ocal), usar o da [n]uvem ou [c]ancelar?")
+			} else {
+				fmt.Fprintln(out, "Conflito: o save deste PC e o da nuvem mudaram. Usar o [l]ocal, o da [n]uvem ou [c]ancelar?")
+			}
 			line, _ := bufio.NewReader(in).ReadString('\n')
 			switch strings.TrimSpace(line) {
 			case "l":
@@ -391,6 +410,10 @@ func run(eng core.Engine, o opts, jdir string, out io.Writer, in io.Reader) (int
 	every := time.Duration(o.heartbeatSecs) * time.Second
 	code, err := core.RunProcess(o.program[0], o.program[1:], o.cwd, time.Duration(o.quietSecs)*time.Second, every, beat)
 	if err != nil {
+		var notStarted *core.StartError
+		if errors.As(err, &notStarted) {
+			_ = core.ReleaseLock(eng.GameDir, eng.Device)
+		}
 		// Uma falha de acompanhamento não comprova que todos os processos terminaram.
 		return 0, fmt.Errorf("não consegui acompanhar %s: %v", o.program[0], err)
 	}

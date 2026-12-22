@@ -8,6 +8,15 @@ import (
 	"time"
 )
 
+// StartError diz que o jogo nem chegou a abrir: nenhum processo dele ficou rodando.
+type StartError struct {
+	Prog string
+	Err  error
+}
+
+func (e *StartError) Error() string { return fmt.Sprintf("não consegui abrir %s: %v", e.Prog, e.Err) }
+func (e *StartError) Unwrap() error { return e.Err }
+
 // RunProcess abre o jogo e espera o processo, seus descendentes e o intervalo quieto.
 // tick renova a trava enquanto o jogo estiver aberto ou no intervalo de espera.
 func RunProcess(prog string, args []string, cwd string, quiet, every time.Duration, tick func()) (int, error) {
@@ -32,7 +41,7 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 	}
 	defer group.close()
 	if err := cmd.Start(); err != nil {
-		return 0, fmt.Errorf("não consegui abrir %s: %w", prog, err)
+		return 0, &StartError{prog, err}
 	}
 	if err := group.attach(cmd); err != nil {
 		return 0, fmt.Errorf("não foi possível acompanhar o jogo: %w", err)

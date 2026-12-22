@@ -9,6 +9,8 @@ import (
 
 const FreshSeconds uint64 = 600
 
+var errInvalidLock = errors.New("trava inválida")
+
 type Lock struct {
 	Device    string `json:"device"`
 	Started   uint64 `json:"started"`
@@ -36,16 +38,17 @@ func ReadLock(dir string) (*Lock, error) {
 		Started   *uint64 `json:"started"`
 		Heartbeat *uint64 `json:"heartbeat"`
 	}
-	if err := json.Unmarshal(b, &l); err != nil {
-		return nil, err
-	}
-	if l.Device == nil || l.Started == nil || l.Heartbeat == nil {
-		return nil, errors.New("trava inválida")
+	if json.Unmarshal(b, &l) != nil || l.Device == nil || l.Started == nil || l.Heartbeat == nil {
+		return nil, errInvalidLock
 	}
 	return &Lock{*l.Device, *l.Started, *l.Heartbeat}, nil
 }
 func LockState(dir, device string, now uint64) (LockStatus, *Lock, error) {
 	l, err := ReadLock(dir)
+	if errors.Is(err, errInvalidLock) {
+		// Uma trava ilegível (gravação interrompida) não diz quem joga; sem isso, o jogo nunca mais abriria.
+		return LockStale, &Lock{Device: "PC desconhecido"}, nil
+	}
 	if err != nil {
 		return LockFree, nil, err
 	}
@@ -69,11 +72,7 @@ func writeLock(dir string, l Lock) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, "lock.json.tmp")
-	if err := os.WriteFile(tmp, b, 0644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, "lock.json"))
+	return writeFileAtomic(filepath.Join(dir, "lock.json"), b)
 }
 func AcquireLock(dir, device string, now uint64) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -98,7 +97,7 @@ func ReleaseLock(dir, device string) error {
 		return err
 	}
 	if l != nil && l.Device == device {
-		return os.Remove(filepath.Join(dir, "lock.json"))
+		return retryFile(func() error { return os.Remove(filepath.Join(dir, "lock.json")) })
 	}
 	return nil
 }

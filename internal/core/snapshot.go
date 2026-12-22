@@ -40,6 +40,36 @@ func ReadHead(dir string) (*Head, error) {
 	}
 	return &Head{*v.Snapshot, *v.IndexDigest, *v.Device}, nil
 }
+
+// headCopies acha as cópias de conflito do head.json que o serviço de nuvem cria quando dois PCs
+// gravam sem se ver (ex.: head-PC-SALA.json no OneDrive, head.sync-conflict-….json no Syncthing).
+// Só devolve as que apontam para a versão digest.
+func headCopies(dir, digest string) []string {
+	var out []string
+	for path, head := range allHeadCopies(dir) {
+		if head.IndexDigest == digest {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+func allHeadCopies(dir string) map[string]Head {
+	out := map[string]Head{}
+	entries, _ := os.ReadDir(dir)
+	for _, entry := range entries {
+		name := strings.ToLower(entry.Name())
+		if entry.IsDir() || name == "head.json" || !strings.HasPrefix(name, "head") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		var head Head
+		if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &head) == nil && head.Snapshot != "" {
+			out[path] = head
+		}
+	}
+	return out
+}
 func safeKey(key string) bool {
 	if key == "" || strings.HasPrefix(key, "/") || (runtime.GOOS == "windows" && strings.Contains(key, `\`)) {
 		return false
@@ -73,7 +103,14 @@ func copyFileOnce(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	return closeErr
+	if closeErr != nil {
+		return closeErr
+	}
+	// Alguns jogos ordenam os saves pela data do arquivo. Perder a data não invalida a cópia.
+	if info, err := in.Stat(); err == nil {
+		_ = os.Chtimes(dst, info.ModTime(), info.ModTime())
+	}
+	return nil
 }
 func CreateSnapshot(dir string, roots []Root, id, device string, expected *Index) (*Head, error) {
 	return createSnapshot(dir, roots, id, device, expected, copyFile)
@@ -129,11 +166,7 @@ func createSnapshot(dir string, roots []Root, id, device string, expected *Index
 	if err != nil {
 		return nil, err
 	}
-	tmp := filepath.Join(dir, "head.json.tmp")
-	if err := os.WriteFile(tmp, b, 0644); err != nil {
-		return nil, err
-	}
-	if err := os.Rename(tmp, filepath.Join(dir, "head.json")); err != nil {
+	if err := writeFileAtomic(filepath.Join(dir, "head.json"), b); err != nil {
 		return nil, err
 	}
 	return head, nil
@@ -283,6 +316,8 @@ func ListSnapshots(dir string) ([]string, error) {
 	return ids, nil
 }
 
+// PruneSnapshots apaga as versões mais antigas e mantém as keep primeiras da lista. Nunca apaga a
+// versão atual nem uma apontada por cópia de conflito do head.json, que o usuário ainda vai resolver.
 func PruneSnapshots(dir string, keep int) ([]string, error) {
 	ids, err := ListSnapshots(dir)
 	if err != nil {
@@ -299,8 +334,15 @@ func PruneSnapshots(dir string, keep int) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	inUse := map[string]bool{}
+	if head != nil {
+		inUse[head.Snapshot] = true
+	}
+	for _, c := range allHeadCopies(dir) {
+		inUse[c.Snapshot] = true
+	}
 	for _, id := range ids[keep:] {
-		if head != nil && head.Snapshot == id {
+		if inUse[id] {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(dir, "snapshots", id)); err != nil {
