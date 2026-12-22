@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "build:dev": "tsc && vite build --mode development",
     "preview": "vite preview",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "e2e": "node e2e/run.cjs",
     "e2e:wails": "bun run build && go build -tags production,sgs_e2e -o bin/sync-game-save-e2e.exe . && node e2e/wails-smoke.cjs"
   },

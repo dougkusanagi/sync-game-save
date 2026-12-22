@@ -1,3 +1,6 @@
 # As fixtures geradas pela versão Rust têm hashes dos bytes exatos: o git não pode converter fins de linha.
 internal/core/testdata/rust/** -text
 internal/testdata/rust/** -text
+# Scripts de shell com CRLF não rodam no bash.
+.githooks/* text eol=lf
+*.sh text eol=lf

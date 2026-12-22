@@ -93,6 +93,17 @@ bun run e2e:wails          # Windows: app Wails real em WebView2, com a janela f
 
 `SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito`, `save-sumiu` e `preview` (com arte, usado na miniatura do README).
 
+### Validação antes do push
+
+O `bun install` ativa o hook `.githooks/pre-push`, que bloqueia o push quando uma validação falha. Para ativar à mão: `git config core.hooksPath .githooks`.
+
+```bash
+scripts/validate.sh --quick   # tipos, testes da interface e testes Go, para conferir durante o trabalho
+scripts/validate.sh --full    # também os testes E2E; no Windows, inclui o app real (é a que o hook roda)
+```
+
+O push também é bloqueado com alterações sem commit ou quando o commit enviado não é o que está em checkout. Um código já aprovado não é validado de novo. Em um clone novo, rode antes `wails3 task common:generate:bindings` e `bun run build`, que geram arquivos fora do git. O hook não cobre o merge feito no site do GitHub.
+
 Os arquivos de `internal/testdata/rust` foram gerados pela versão Rust (ver o README da pasta) e garantem que o app Go lê os dados de quem já usa a v1.x.
 
 ## CLI `sgs`

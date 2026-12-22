@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#
+# Bloqueia o push quando as validações locais falham.
+# Ativado por `bun install` (script prepare) ou: git config core.hooksPath .githooks
+
+set -uo pipefail
+
+zero_sha='0000000000000000000000000000000000000000'
+head_commit="$(git rev-parse HEAD)"
+has_commits=0
+# A validação completa leva menos de 3 minutos, então vale para todo push.
+mode=full
+
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+    [[ "$local_sha" == "$zero_sha" ]] && continue
+    has_commits=1
+
+    if [[ "$(git rev-parse "$local_sha^{commit}")" != "$head_commit" ]]; then
+        echo "Push bloqueado: ${remote_ref#refs/*/} não é o commit em checkout. Faça checkout dele para validar o código que será enviado." >&2
+        exit 1
+    fi
+done
+
+# Apagar um branch remoto não envia código.
+[[ "$has_commits" == 1 ]] || exit 0
+
+cd "$(git rev-parse --show-toplevel)"
+
+# O git exporta GIT_DIR e variáveis afins para o hook. Sem limpá-las, comandos
+# git dos testes, feitos em repositórios temporários, agiriam sobre este.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo 'Push bloqueado: há alterações sem commit, e a validação testaria um código diferente do enviado. Faça commit ou "git stash" e tente novamente.' >&2
+    exit 1
+fi
+
+validated_file="$(git rev-parse --git-dir)/validated-tree-$mode"
+
+if [[ -f "$validated_file" && "$(cat "$validated_file")" == "$(git rev-parse 'HEAD^{tree}')" ]]; then
+    echo 'Validação local já aprovada para este código.' >&2
+    exit 0
+fi
+
+echo "Rodando a validação local ($mode) antes do push..." >&2
+
+if ! scripts/validate.sh "--$mode" >&2; then
+    echo 'Push bloqueado: corrija as falhas acima e tente novamente.' >&2
+    exit 1
+fi
