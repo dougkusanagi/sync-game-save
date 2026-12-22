@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icone } from "./Icone";
 import * as focus from "./nav/focus.js";
 import { empilharVoltar } from "./voltar";
 
@@ -41,8 +42,8 @@ export function Dialog({ titulo, onClose, children, focoKey, largo }: Props) {
       <div ref={ref} className={`dialogo${largo ? " largo" : ""}`} role="dialog" aria-modal="true" aria-label={titulo}>
         <header className="dialogo-topo">
           <h2>{titulo}</h2>
-          <button className="btn fraco" data-f onClick={onClose} aria-label="Fechar">
-            Fechar
+          <button className="btn fraco btn-fechar" data-f onClick={onClose} aria-label="Fechar" title="Fechar">
+            <Icone nome="x" />
           </button>
         </header>
         <div className="dialogo-corpo">{children}</div>

@@ -1,5 +1,5 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | conflito | save-sumiu
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu
 import type { Conquista, Conquistas, ConquistasHub, Game, Estado, MarcoHub, Reconhecimento, Tema } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
@@ -180,19 +180,26 @@ let jogos: Game[] =
       ? [
           jogo(1, "Rogue Legacy", { playtime_secs: 41000 }),
           jogo(2, "Hollow Knight", { playtime_secs: 93000 }),
-          jogo(3, "Celeste", { playtime_secs: 25200, last_sync_at: Math.floor(Date.now() / 1000) - 86400 }),
+          jogo(3, "Celeste", { playtime_secs: 25200, last_sync_at: Math.floor(Date.now() / 1000) - 86400, last_played_at: Math.floor(Date.now() / 1000) - 86400 }),
           jogo(4, "Hades", { playtime_secs: 61200 }),
-          jogo(5, "Animal Well", { playtime_secs: 78700, last_played_at: Math.floor(Date.now() / 1000) - 600 }),
+          jogo(5, "Animal Well", { playtime_secs: 78700, last_sync_at: Math.floor(Date.now() / 1000) - 590, last_played_at: Math.floor(Date.now() / 1000) - 600 }),
           // Sea of Stars foi adicionado e nunca aberto pelo app: fica sem sync
           // e nunca jogado, para exercitar os filtros da biblioteca.
           jogo(6, "Sea of Stars", { playtime_secs: 0, last_sync_at: null, last_played_at: null }),
         ]
       : [
-        jogo(1, "Rogue Legacy", { playtime_secs: 41000 }),
+        // No cenário "pendente", o jogo fechou sem enviar o save.
+        jogo(1, "Rogue Legacy", { playtime_secs: 41000, ...(cenario === "pendente" && { last_played_at: Math.floor(Date.now() / 1000) - 600 }) }),
         jogo(2, "Hollow Knight: Edição Especial com um Nome Muito Longo para Testar a Quebra de Linha"),
         jogo(3, "Celeste", { last_sync_at: null, last_played_at: null, playtime_secs: 0 }),
         jogo(4, "SupercalifragilisticexpialidocioustextWithoutSpacesAtAllJustToBreakTheLayout", { playtime_secs: 59 }),
       ];
+
+/** Como no app: jogar atualiza a data do jogo; enviar o save, a do último sync. */
+function marcar(id: unknown, campos: Partial<Game>): void {
+  jogos = jogos.map((j) => (j.id === id ? { ...j, ...campos } : j));
+}
+const agoraUnix = () => Math.floor(Date.now() / 1000);
 
 const espera = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
@@ -274,7 +281,7 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       await espera(200);
       const g = jogos.find((j) => j.id === args.id);
       if (cenario === "backup-ocupado" && !backupLiberado) { backupLiberado = true; return r({ kind: "locked", pc: "PC-QUARTO" }); }
-      return r(g?.name === "Outro jogo" ? { kind: "needs_decision" } : { kind: "created" });
+      return r(g?.name === "Outro jogo" ? { kind: "needs_decision" } : (marcar(args.id, { last_sync_at: agoraUnix() }), { kind: "created" }));
     }
     case "adicionar_jogo": {
       const g = args.jogo as Game;
@@ -302,15 +309,15 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       const o = (args.opcoes ?? {}) as { conflito?: string; forcar?: boolean; sem_sincronizar?: boolean };
       if (o.sem_sincronizar) {
         await espera(300);
+        marcar(args.id, { last_played_at: agoraUnix() });
         return r({ kind: "finished", exit_code: 0, synced: false, notice: "Jogo fechado. O save não foi sincronizado." });
       }
       if (cenario === "nuvem-indisponivel") throw `A pasta de sincronização (${estado.pasta_sync}) não está disponível. Confira se o OneDrive ou o serviço de nuvem está ativo, ou jogue sem sincronizar.`;
       if ((cenario === "conflito" || cenario === "save-sumiu") && !o.conflito) {
-        const agoraUnix = Math.floor(Date.now() / 1000);
         return r({
           kind: "conflict",
-          local: cenario === "save-sumiu" ? { updated_at: null, files: 0, bytes: 0 } : { updated_at: agoraUnix - 1800, files: 4, bytes: 421888 },
-          cloud: { updated_at: agoraUnix - 7200, files: 3, bytes: 398336, device: "PC-QUARTO" },
+          local: cenario === "save-sumiu" ? { updated_at: null, files: 0, bytes: 0 } : { updated_at: agoraUnix() - 1800, files: 4, bytes: 421888 },
+          cloud: { updated_at: agoraUnix() - 7200, files: 3, bytes: 398336, device: "PC-QUARTO" },
         });
       }
       if (args.id === 2 && !o.forcar) return r({ kind: "locked", pc: "PC-QUARTO" });
@@ -318,6 +325,7 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
         window.dispatchEvent(new CustomEvent("sgs:mock-jogo", { detail: { id: args.id, estado: "jogando" } }));
         await new Promise<void>((resolve) => { terminarJogo = resolve; });
       } else await espera(600);
+      marcar(args.id, { last_played_at: agoraUnix(), last_sync_at: agoraUnix() });
       return r({ kind: "finished", exit_code: 0, synced: true, notice: "Save enviado para a pasta de sincronização." });
     }
     case "capa_do_jogo":

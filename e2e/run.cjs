@@ -82,7 +82,7 @@ teste("varredura: revisa resultados e adiciona apenas jogo com save", async (pag
   await page.getByRole("button", { name: /Escolher pasta e procurar/ }).click();
   await page.getByText("Acesso negado").waitFor();
   await page.getByRole("button", { name: "Usar Outro candidato" }).click();
-  await page.getByText("<base>/Saves").waitFor();
+  await page.getByText("Pasta do jogo/Saves").waitFor();
   await page.getByRole("button", { name: "Usar Jogo encontrado" }).click();
   await page.getByRole("checkbox", { name: "Adicionar Jogo encontrado" }).waitFor();
   assert.equal(await page.getByRole("checkbox", { name: "Adicionar Outro jogo" }).isDisabled(), true);
@@ -238,7 +238,7 @@ teste("adicionar jogo: mostra tamanho dos candidatos, avisa sobre Registro e per
   const dlg = page.getByRole("dialog", { name: "Adicionar jogo" });
   await dlg.getByRole("button", { name: /Escolher pasta do jogo/ }).click();
   await dlg.getByText(/Registro do Windows/).waitFor();
-  await dlg.getByText(/10 arquivo\(s\) · 15 KB/).waitFor();
+  await dlg.getByText(/10 arquivos · 15 KB/).waitFor();
   await dlg.getByRole("button", { name: /Adicionar arquivo de save/ }).click();
   await dlg.getByText("C:/Exemplo/save.sav").waitFor();
   await page.screenshot({ path: path.join(require("node:os").tmpdir(), "sgs-addgame-desktop.png") });
@@ -295,10 +295,10 @@ teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page)
   await dlg.getByText("Segredo da família").waitFor();
 });
 
-teste("conquistas do HUB: mostra marcos e o resumo do progresso", async (page) => {
+teste("meu progresso: mostra marcos e o resumo do progresso", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await page.getByRole("button", { name: "Meu progresso" }).click();
-  const dlg = page.getByRole("dialog", { name: "Conquistas do HUB" });
+  const dlg = page.getByRole("dialog", { name: "Meu progresso" });
   await dlg.getByRole("heading", { name: "Faltam 7 marcos para completar." }).waitFor();
   await dlg.getByText("Ritmo constante").waitFor();
   await dlg.getByText("Jogos completos").waitFor();
@@ -455,6 +455,67 @@ teste("central rápida: lista avisos e volta ao jogo aberto", async (page) => {
   await dialogo.waitFor({ state: "detached" });
 });
 
+teste("save não enviado: avisa, leva ao jogo e envia sem abrir", async (page) => {
+  await page.goto(`${BASE}?cenario=pendente`);
+  await page.getByRole("button", { name: "2 jogos precisam de atenção" }).click();
+  await page.getByRole("heading", { name: "Precisam de atenção" }).waitFor();
+  assert.equal(await page.locator(".cap[data-game]").count(), 2);
+  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await page.locator(".hero").getByText("Save não enviado").waitFor();
+  await page.getByRole("button", { name: "Enviar agora" }).click();
+  await page.getByText("Rogue Legacy: Save enviado.").waitFor();
+  await page.getByRole("button", { name: "1 jogo precisa de atenção" }).waitFor();
+});
+
+teste("jogar sem sincronizar deixa o jogo marcado depois que o aviso some", async (page) => {
+  await page.goto(`${BASE}?cenario=nuvem-indisponivel`);
+  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await page.locator(".hero").getByText("Sincronizado", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Jogar" }).first().click();
+  await page.getByRole("button", { name: "Jogar sem sincronizar" }).click();
+  await page.getByRole("button", { name: "Rogue Legacy. Save não enviado" }).waitFor();
+});
+
+teste("janela estreita: seções e central rápida têm botão, com área de toque de 40 px ou mais", async (page) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("tab", { name: /Precisam de atenção/ }).click();
+  await page.getByRole("heading", { name: "Precisam de atenção" }).waitFor();
+  const baixos = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetWidth > 0 && b.offsetHeight < 40).map((b) => b.textContent));
+  assert.deepEqual(baixos, []);
+  await page.getByRole("button", { name: "Central rápida" }).click();
+  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+});
+
+teste("tema: o botão do topo alterna entre claro e escuro", async (page) => {
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Mudar para o tema claro" }).click();
+  await page.getByRole("button", { name: "Mudar para o tema escuro" }).waitFor();
+  await page.waitForFunction(() => localStorage.getItem("sgs.mock.tema") === "claro");
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(242, 245, 251)");
+  await page.getByRole("button", { name: "Configurações" }).click();
+  assert.equal(await page.getByLabel("Aparência").inputValue(), "claro", "as Configurações acompanham o botão");
+});
+
+teste("som: cada efeito tem volume seguro, sem estourar nem ficar mudo", async (page) => {
+  await page.goto(`${BASE}?cenario=jogos`);
+  const medidas = await page.evaluate(async () => {
+    const { EFEITOS, agendar, montarMesa } = await import("/src/som.ts");
+    const saida = {};
+    for (const nome of Object.keys(EFEITOS)) {
+      const ctx = new OfflineAudioContext(2, 44100 * 2, 44100);
+      agendar(ctx, montarMesa(ctx, ctx.destination), nome, 0);
+      const dados = (await ctx.startRendering()).getChannelData(0);
+      saida[nome] = { pico: dados.reduce((m, v) => Math.max(m, Math.abs(v)), 0), fim: dados.slice(-4410).reduce((m, v) => Math.max(m, Math.abs(v)), 0) };
+    }
+    return saida;
+  });
+  for (const [nome, m] of Object.entries(medidas)) {
+    assert.ok(m.pico > 0.02 && m.pico < 0.95, `${nome}: pico ${m.pico}`);
+    assert.ok(m.fim < 0.005, `${nome}: ainda soa depois de 1,9 s (${m.fim})`);
+  }
+});
+
 teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (page) => {
   await page.addInitScript(() => { window._wails = { environment: { OS: "windows", Arch: "amd64", Debug: true } }; });
   const chamadas = [];
@@ -541,14 +602,6 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
   console.log(falhas ? `\n${falhas} teste(s) falharam` : `\n${testes.length} testes passaram`);
   process.exit(falhas ? 1 : 0);
 })();
-teste("tema rapido fica disponivel na barra superior", async (page) => {
-  await page.goto(`${BASE}?cenario=jogos`);
-  const seletor = page.getByLabel("Tema visual");
-  await seletor.waitFor();
-  await seletor.selectOption("claro");
-  await page.waitForFunction(() => localStorage.getItem("sgs.mock.tema") === "claro");
-  await seletor.selectOption("escuro");
-});
 teste("descobrir save: compara as pastas depois do jogo e marca a sugestão", async (page) => {
   await page.goto(`${BASE}?cenario=vazio`);
   await page.getByRole("button", { name: "Adicionar jogo" }).first().click();

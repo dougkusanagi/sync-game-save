@@ -53,7 +53,7 @@ export function ConquistasHub({ onClose }: { onClose: () => void }) {
   }, []);
 
   return (
-    <Dialog titulo="Conquistas do HUB" onClose={onClose} focoKey={dados?.desbloqueadas ?? -1} largo>
+    <Dialog titulo="Meu progresso" onClose={onClose} focoKey={dados?.desbloqueadas ?? -1} largo>
       {!dados && !erro && <p role="status">Somando o seu progresso…</p>}
       {erro && (
         <div className="coluna">

@@ -7,9 +7,10 @@ import * as focus from "./nav/focus.js";
 import { initInput } from "./nav/input.js";
 import { voltar } from "./voltar";
 import { som } from "./som";
-import { acharTema, aplicarTema } from "./temas";
+import { precisaDeAtencao, textoDoEnvio, type EstadoCard } from "./estadoSync";
+import { acharTema, aplicarTema, revelarTema } from "./temas";
 import { AddGame } from "./screens/AddGame";
-import { Biblioteca, type EstadoCard, type FiltroLib, type OrdemLib } from "./screens/Biblioteca";
+import { Biblioteca, type FiltroLib, type OrdemLib } from "./screens/Biblioteca";
 import { Central } from "./screens/Central";
 import { Conquistas } from "./screens/Conquistas";
 import { ConquistasHub } from "./screens/ConquistasHub";
@@ -44,7 +45,7 @@ export default function App() {
   const [jogos, setJogos] = useState<Game[]>([]);
   const [cards, setCards] = useState<Record<number, EstadoCard>>({});
   const [camadas, setCamadas] = useState<Camada[]>([]);
-  const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; tom: "ok" | "warn" | "danger" } | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [atualizacao, setAtualizacao] = useState<Atualizacao | null>(null);
   const [temas, setTemas] = useState<Temas | null>(null);
@@ -95,17 +96,18 @@ export default function App() {
       .catch(() => {});
   }, []);
 
-  const trocarTema = async (id: string) => {
-    if (!temas) return;
+  const trocarTema = async (id: string, origem?: Element) => {
+    if (!temas || id === temas.atual) return;
     const anterior = acharTema(temas);
-    aplicarTema(temas.temas.find((t) => t.id === id) ?? null);
+    revelarTema(temas.temas.find((t) => t.id === id) ?? null, origem);
+    setTemas({ ...temas, atual: id });
     try {
       const atualizado = await api.definirTema(id);
       setTemas(atualizado);
-      aplicarTema(acharTema(atualizado));
     } catch (erro) {
+      setTemas(temas);
       aplicarTema(anterior);
-      setAviso({ texto: textoDoErro(erro), erro: true });
+      mostrar(textoDoErro(erro), "danger");
     }
   };
 
@@ -120,7 +122,10 @@ export default function App() {
     som.tocar("painel");
     setCamadas((l) => [...l, c]);
   };
-  const fechar = useCallback(() => setCamadas((l) => l.slice(0, -1)), []);
+  const fechar = useCallback(() => {
+    som.tocar("voltar");
+    setCamadas((l) => l.slice(0, -1));
+  }, []);
   const fecharTodas = () => setCamadas([]);
 
   // Foco, teclado e controle.
@@ -129,7 +134,9 @@ export default function App() {
     entradaIniciada = true;
     focus.init(raiz.current);
     const tratar = (acao: string) => {
-      if (acao === "up" || acao === "down" || acao === "left" || acao === "right") focus.move(acao);
+      if (acao === "up" || acao === "down" || acao === "left" || acao === "right") {
+        if (!focus.move(acao)) som.tocar("limite", focus.current() as Element | null);
+      }
       else if (acao === "confirm") (focus.current() as HTMLElement | null)?.click();
       else if (acao === "back") {
         if (voltar()) som.tocar("voltar");
@@ -142,9 +149,16 @@ export default function App() {
       setDispositivo(/ps|playstation|dualsense|dualshock/i.test(d) ? "ps" : "xbox");
       tratar(acao);
     });
-    document.addEventListener("sgs:focus", () => som.tocar("foco"));
+    document.addEventListener("sgs:focus", (e) => som.tocar("foco", (e as CustomEvent<Element>).detail));
+    // Som genérico do clique. As ações com som próprio tocam antes e têm preferência.
     document.addEventListener("click", (e) => {
-      if ((e.target as HTMLElement).closest?.(".btn:not(:disabled)")) som.tocar("confirmar");
+      const el = (e.target as HTMLElement).closest?.<HTMLElement>("button:not(:disabled), summary");
+      if (el) som.tocar(el.dataset.som === "voltar" ? "voltar" : el.matches("[role=tab], [aria-pressed]") ? "aba" : "confirmar", el);
+    });
+    document.addEventListener("change", (e) => {
+      const el = e.target as HTMLInputElement;
+      if (el.type === "checkbox") som.tocar(el.checked ? "ligar" : "desligar", el);
+      else if (el.matches("select")) som.tocar("aba", el);
     });
   }, []);
 
@@ -173,31 +187,64 @@ export default function App() {
     return () => tirar();
   }, []);
 
-  function mostrar(texto: string, erro = false) {
-    som.tocar(erro ? "erro" : "sucesso");
-    setAviso({ texto, erro });
+  function mostrar(texto: string, tom: "ok" | "warn" | "danger" = "ok") {
+    som.tocar(tom === "danger" ? "erro" : tom === "warn" ? "aviso" : "sucesso");
+    setAviso({ texto, tom });
     window.setTimeout(() => setAviso((a) => (a?.texto === texto ? null : a)), 9000);
   }
 
   async function jogar(jogo: Game, opcoes?: OpcoesJogar) {
     // Jogo já aberto (ou abrindo): Jogar de novo não faz nada.
     if (cards[jogo.id] && !opcoes) return;
+    som.tocar("jogar");
     setCards((c) => ({ ...c, [jogo.id]: "sincronizando" }));
     try {
       const r = await api.jogar(jogo.id, opcoes);
       if (r.kind === "conflict") abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud });
       else if (r.kind === "locked") abrir({ tipo: "travado", jogo, pc: r.pc });
       // Deu tudo certo: nenhum aviso. Só avisa quando o save não foi sincronizado.
-      else if (!r.synced) mostrar(`${jogo.name}: ${r.notice}`);
+      else if (!r.synced) mostrar(`${jogo.name}: ${r.notice}`, "warn");
+      // O som volta a ser permitido só depois que o estado "jogando" sai da tela.
+      else window.setTimeout(() => som.tocar("sincronizado"), 200);
     } catch (err) {
       const msg = textoDoErro(err);
       // Pasta de sync fora do ar: oferece jogar mesmo assim, sem tocar nos saves.
       if (msg.includes("não está disponível")) abrir({ tipo: "semsync", jogo, mensagem: msg });
-      else mostrar(`${jogo.name}: ${msg}`, true);
+      else mostrar(`${jogo.name}: ${msg}`, "danger");
     } finally {
       setCards((c) => ({ ...c, [jogo.id]: undefined }));
       void carregar();
     }
+  }
+
+  /** Envia o save deste PC sem abrir o jogo. Nunca troca uma versão que já esteja na nuvem. */
+  async function enviar(jogo: Game) {
+    if (cards[jogo.id]) return;
+    setCards((c) => ({ ...c, [jogo.id]: "salvando" }));
+    try {
+      const r = await api.primeiroBackup(jogo.id);
+      const ok = r.kind === "created" || r.kind === "already_synced";
+      mostrar(`${jogo.name}: ${textoDoEnvio(r)}`, ok ? "ok" : "warn");
+    } catch (err) {
+      mostrar(`${jogo.name}: ${textoDoErro(err)}`, "danger");
+    } finally {
+      setCards((c) => ({ ...c, [jogo.id]: undefined }));
+      void carregar();
+    }
+  }
+
+  function trocarSecao(n: number) {
+    som.tocar("aba");
+    setSecao(n);
+    const primeiro = jogosDaSecao(n, jogos)[0];
+    if (primeiro) setDestaque(primeiro);
+    window.requestAnimationFrame(() => {
+      const faixa = raiz.current?.querySelector<HTMLElement>(".shelf");
+      if (faixa) {
+        faixa.scrollLeft = 0;
+        focus.focusFirst(faixa);
+      }
+    });
   }
 
   function parar(jogo: Game) {
@@ -211,6 +258,7 @@ export default function App() {
     const idFocado = Number(atual?.closest<HTMLElement>("[data-game], [data-game-ctx]")?.dataset.game ?? atual?.closest<HTMLElement>("[data-game-ctx]")?.dataset.gameCtx);
     const jogo = jogos.find((j) => j.id === idFocado) ?? destaque;
     const irPara = (t: "inicio" | "biblioteca") => {
+      som.tocar(t === "inicio" && tela === "biblioteca" ? "voltar" : "aba");
       setTela(t);
       window.requestAnimationFrame(() => {
         const alvo = raiz.current?.querySelector("main");
@@ -267,17 +315,7 @@ export default function App() {
       case "prevTab":
       case "nextTab":
         if (tela === "inicio" && jogos.length > 0) {
-          const n = (secao + (acao === "nextTab" ? 1 : -1) + SECOES.length) % SECOES.length;
-          setSecao(n);
-          const primeiro = jogosDaSecao(n, jogos)[0];
-          if (primeiro) setDestaque(primeiro);
-          window.requestAnimationFrame(() => {
-            const faixa = raiz.current?.querySelector<HTMLElement>(".shelf");
-            if (faixa) {
-              faixa.scrollLeft = 0;
-              focus.focusFirst(faixa);
-            }
-          });
+          trocarSecao((secao + (acao === "nextTab" ? 1 : -1) + SECOES.length) % SECOES.length);
         }
         break;
     }
@@ -318,20 +356,31 @@ export default function App() {
   }
 
   const hora = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const nomeFundo = destaque?.name ?? "Sync Game Save";
-  const estiloFundo = { "--ph": corDoNome(nomeFundo) } as CSSProperties;
-  const semSave = jogos.filter((j) => j.save_paths.length > 0 && j.last_sync_at === null).length;
+  const estiloFundo = { "--ph": destaque ? corDoNome(destaque.name) : "var(--sgs-accent-default)" } as CSSProperties;
+  const pendentes = jogos.filter(precisaDeAtencao).length;
   const ocupados = Object.values(cards).filter(Boolean).length;
   const [icoNuvem, tomNuvem, textoNuvem] = !estado.pasta_sync
     ? ["cloudOff", "warn", "Sem pasta de sincronização"]
     : ocupados
       ? ["cloudSync", "info", "Sincronizando saves"]
-      : semSave
-        ? ["cloudSync", "warn", semSave === 1 ? "1 jogo ainda não sincronizado" : `${semSave} jogos ainda não sincronizados`]
-        : ["cloudCheck", "ok", "Nuvem: tudo em dia"];
+      : jogos.length === 0
+        ? ["cloudOff", "dim", "Nenhum jogo ainda"]
+        : pendentes
+          ? ["cloudUp", "warn", pendentes === 1 ? "1 jogo precisa de atenção" : `${pendentes} jogos precisam de atenção`]
+          : ["cloudCheck", "ok", "Saves em dia"];
+  // Leva ao que resolve: o jogo com problema, a central ou o cadastro do primeiro jogo.
+  const abrirNuvem = () => {
+    if (jogos.length === 0) return abrir({ tipo: "adicionar" });
+    if (!pendentes || ocupados) return abrir({ tipo: "central" });
+    setTela("inicio");
+    trocarSecao(SECOES.findIndex((s) => s.id === "atencao"));
+  };
+  const proximoTema = temas && (temas.atual === "claro" ? "escuro" : "claro");
   const g = GLYPHS[dispositivo] as Record<string, string>;
   const legenda: [string, string][] =
-    jogos.length === 0
+    camadas.length > 0
+      ? [["confirm", "Selecionar"], ["back", "Voltar"]]
+      : jogos.length === 0
       ? [["addGame", "Adicionar jogo"]]
       : tela === "inicio"
       ? [["confirm", "Jogar"], ["options", "Opções"], ["details", "Versões"], ["nextTab", "Seção"], ["library", "Biblioteca"], ["quick", "Central"]]
@@ -368,6 +417,10 @@ export default function App() {
             <Icone nome="plus" />
             <span className="rail-rotulo">Adicionar jogo</span>
           </button>
+          <button className="rail-btn" data-f aria-label="Central rápida" onClick={() => abrir({ tipo: "central" })}>
+            <Icone nome="bolt" />
+            <span className="rail-rotulo">Central rápida</span>
+          </button>
         </nav>
         <div className="rail-bottom" data-group="rail-rodape" aria-label="Ajuda e configurações">
           <button className="rail-btn" data-f aria-label="Sobre" onClick={() => abrir({ tipo: "sobre" })}>
@@ -386,7 +439,7 @@ export default function App() {
           <span className="relogio" aria-hidden="true">
             {hora}
           </span>
-          <button className="nuvem" data-f aria-label={textoNuvem} title="Abrir as configurações" onClick={() => abrir({ tipo: "config" })}>
+          <button className="nuvem" data-f aria-label={textoNuvem} onClick={abrirNuvem}>
             <span className={`tone-${tomNuvem}`}>
               <Icone nome={icoNuvem} />
             </span>
@@ -394,12 +447,11 @@ export default function App() {
           </button>
         </div>
         <div className="topbar-dir" data-group="topbar">
-          {temas && <label className="tema-rapido">
-            <span className="sr-only">Tema visual</span>
-            <select data-f aria-label="Tema visual" value={temas.atual} onChange={(e) => void trocarTema(e.target.value)}>
-              {temas.temas.map((tema) => <option key={tema.id} value={tema.id}>{tema.name}</option>)}
-            </select>
-          </label>}
+          {proximoTema && (
+            <button className="btn fraco btn-redondo" data-f aria-label={`Mudar para o tema ${proximoTema}`} title={`Mudar para o tema ${proximoTema}`} onClick={(e) => void trocarTema(proximoTema, e.currentTarget)}>
+              <Icone nome={proximoTema === "claro" ? "sun" : "moon"} />
+            </button>
+          )}
           {atualizacao && (
             <button
               className="btn fraco btn-pequeno"
@@ -432,10 +484,11 @@ export default function App() {
             estados={cards}
             destaque={destaque}
             secao={secao}
-            onSecao={setSecao}
+            onSecao={trocarSecao}
             onDestacar={setDestaque}
             onJogar={(j) => void jogar(j)}
             onParar={(j) => void parar(j)}
+            onEnviar={(j) => void enviar(j)}
             onVersoes={(j) => abrir({ tipo: "versoes", jogo: j })}
             onConquistas={(j) => abrir({ tipo: "conquistas", jogo: j })}
             onOpcoes={(j) => abrir({ tipo: "opcoes", jogo: j })}
@@ -460,24 +513,25 @@ export default function App() {
         )}
       </main>
 
-      {camadas.length === 0 && (
-        <footer className="legend" aria-label="Comandos disponíveis">
+      <footer className={`legend${camadas.length > 0 ? " em-dialogo" : ""}`} aria-label="Comandos disponíveis" aria-hidden={camadas.length > 0 || undefined}>
           {legenda
             .filter(([a]) => g[a])
             .map(([a, rotulo]) => (
-              <button key={a} className="legend-item" tabIndex={-1} onClick={() => acoes.current(a === "confirm" ? "confirmar" : a)}>
+              <button key={a} className="legend-item" tabIndex={-1} data-som={a === "back" ? "voltar" : undefined} onClick={() => (camadas.length > 0 ? (a === "back" ? voltar() : (focus.current() as HTMLElement | null)?.click()) : acoes.current(a === "confirm" ? "confirmar" : a))}>
                 {a === "nextTab" && g.prevTab && <kbd className="glyph g-prevTab">{g.prevTab}</kbd>}
                 <kbd className={`glyph g-${a}${["confirm", "back", "options"].includes(a) && dispositivo !== "keyboard" ? " face" : ""}`}>{g[a]}</kbd>
                 <span>{rotulo}</span>
               </button>
             ))}
-        </footer>
-      )}
+      </footer>
 
       {aviso && (
-        <p className={`toast${aviso.erro ? " erro" : ""}`} role={aviso.erro ? "alert" : "status"}>
-          {aviso.texto}
-        </p>
+        <div className={`toast ${aviso.tom}`} role={aviso.tom === "danger" ? "alert" : "status"}>
+          <span className={`tone-${aviso.tom}`}>
+            <Icone nome={aviso.tom === "ok" ? "check" : "alert"} />
+          </span>
+          <span>{aviso.texto}</span>
+        </div>
       )}
 
       {camadas.map((c, i) => {
@@ -492,6 +546,7 @@ export default function App() {
                 onClose={fechar}
                 onAdicionado={() => {
                   fecharTodas();
+                  som.tocar("sucesso");
                   void carregar();
                 }}
               />
@@ -499,7 +554,7 @@ export default function App() {
           case "central":
             return <Central key={i} jogos={jogos} estados={cards} onClose={fechar} onMudou={() => void carregar()} />;
           case "config":
-            return <Configuracoes key={i} estado={estado} onClose={fechar} onMudou={carregar} onSobre={() => abrir({ tipo: "sobre" })} />;
+            return <Configuracoes key={i} estado={estado} temas={temas} onTema={(id) => void trocarTema(id)} onClose={fechar} onMudou={carregar} onSobre={() => abrir({ tipo: "sobre" })} />;
           case "sobre":
             return <Sobre key={i} onClose={fechar} />;
           case "conquistas":
@@ -536,9 +591,10 @@ export default function App() {
                   fecharTodas();
                   try {
                     await api.removerJogo(c.jogo.id);
+                    som.tocar("remover");
                     mostrar(`${c.jogo.name} saiu da biblioteca. Os saves continuam onde estavam.`);
                   } catch (err) {
-                    mostrar(textoDoErro(err), true);
+                    mostrar(textoDoErro(err), "danger");
                   }
                   void carregar();
                 }}

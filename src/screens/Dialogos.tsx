@@ -15,9 +15,11 @@ import {
   type ResumoLadoConflito,
   type Temas,
 } from "../api";
-import { dataHoraLegivel, tamanhoLegivel, versaoLegivel } from "../format";
+import { dataHoraLegivel, tamanhoLegivel, versaoLegivel, haQuanto } from "../format";
 import { som, type ConfigSom } from "../som";
-import { acharTema, aplicarTema } from "../temas";
+import { caminhoLegivel } from "../caminhos";
+import { Icone } from "../Icone";
+import { acharTema } from "../temas";
 
 export function PararJogo({ jogo, onClose }: { jogo: Game; onClose: () => void }) {
   const [estado, setEstado] = useState<"esperando" | "forcar" | "fechado" | "ausente" | "erro" | "forcando">("esperando");
@@ -89,11 +91,11 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
         {lista?.map((v, i) => {
           const { quando, pc } = versaoLegivel(v);
           return (
-            <li key={v} className="item-versao">
+            <li key={v} className="item-versao" data-atual={i === 0 || undefined}>
               <span>
                 <strong>{quando}</strong>
                 <small>
-                  {pc}
+                  {haQuanto(Number(v.split("_")[0]) || null)} · {pc}
                   {i === 0 && " · mais recente"}
                 </small>
               </span>
@@ -274,20 +276,23 @@ export function Opcoes({
   return (
     <Dialog titulo={jogo.name} onClose={onClose}>
       <div className="coluna opcoes-jogo">
-        <button className="btn primario" data-f data-autofocus onClick={onJogar}>
-          Jogar
-        </button>
-        <button className="btn fraco" data-f onClick={onVersoes}>
-          Versões do save
-        </button>
-        <button className="btn fraco" data-f onClick={onConquistas}>
-          Conquistas
-        </button>
-        <button className="btn fraco" data-f onClick={onEditar}>
-          Editar jogo
-        </button>
-        <button className="btn fraco" data-f onClick={onRemover}>
-          Remover da biblioteca
+        {(
+          [
+            ["play", "Jogar", onJogar],
+            ["history", "Versões do save", onVersoes],
+            ["trophy", "Conquistas", onConquistas],
+            ["edit", "Editar jogo", onEditar],
+          ] as const
+        ).map(([icone, rotulo, acao], i) => (
+          <button key={icone} className={`btn ${i === 0 ? "primario" : "fraco"}`} data-f data-autofocus={i === 0 || undefined} onClick={acao}>
+            <Icone nome={icone} />
+            <span>{rotulo}</span>
+          </button>
+        ))}
+        <hr />
+        <button className="btn fraco sair" data-f onClick={onRemover}>
+          <Icone nome="trash" />
+          <span>Remover da biblioteca</span>
         </button>
       </div>
     </Dialog>
@@ -334,7 +339,7 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
       <label className="campo">Nome do jogo<input data-f data-autofocus value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
       <div className="campo">Executável<div className="linha"><code className="caminho">{exe}</code><button type="button" className="btn fraco" data-f onClick={async () => { const p = await escolherArquivoExe("Escolha o executável do jogo"); if (p) setExe(p); }}>Trocar…</button></div></div>
       <fieldset className="campo"><legend>Caminhos de save</legend>
-        {paths.map((p) => <label className="opcao" key={p}><input type="checkbox" data-f checked onChange={() => setPaths((atual) => atual.filter((x) => x !== p))} /><code className="caminho">{p}</code></label>)}
+        {paths.map((p) => <label className="opcao" key={p}><input type="checkbox" data-f checked onChange={() => setPaths((atual) => atual.filter((x) => x !== p))} /><code className="caminho">{caminhoLegivel(p)}</code></label>)}
         {paths.length === 0 && <p className="dica">Sem caminhos de save; o jogo não será sincronizado.</p>}
         <button type="button" className="btn fraco" data-f onClick={() => void adicionarPasta()}>Adicionar pasta de save…</button>
         <button type="button" className="btn fraco" data-f onClick={() => void adicionarArquivo()}>Adicionar arquivo de save…</button>
@@ -433,47 +438,15 @@ function SteamConfig({
   );
 }
 
-function TemaConfig() {
-  const [lista, setLista] = useState<Temas | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .temas()
-      .then((t) => {
-        setLista(t);
-        aplicarTema(acharTema(t));
-      })
-      .catch((e) => setErro(textoDoErro(e)));
-  }, []);
-
-  async function trocar(id: string) {
-    if (!lista || id === lista.atual) return;
-    const anterior = acharTema(lista);
-    const novo = lista.temas.find((t) => t.id === id) ?? null;
-    aplicarTema(novo);
-    setLista({ ...lista, atual: id });
-    setErro(null);
-    try {
-      const atualizada = await api.definirTema(id);
-      setLista(atualizada);
-      aplicarTema(acharTema(atualizada));
-    } catch (e) {
-      aplicarTema(anterior);
-      setLista(lista);
-      setErro(textoDoErro(e));
-    }
-  }
-
-  const atual = acharTema(lista);
+function TemaConfig({ temas, onTrocar }: { temas: Temas | null; onTrocar: (id: string) => void }) {
+  const atual = acharTema(temas);
   return (
-    <fieldset className="campo">
-      <legend>Tema</legend>
+    <div className="campo">
       <label className="campo">
         Aparência
-        <select data-f value={lista?.atual ?? ""} disabled={!lista} onChange={(e) => void trocar(e.target.value)}>
-          {!lista && <option value="">Carregando…</option>}
-          {lista?.temas.map((t) => (
+        <select data-f value={temas?.atual ?? ""} disabled={!temas} onChange={(e) => onTrocar(e.target.value)}>
+          {!temas && <option value="">Carregando…</option>}
+          {temas?.temas.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
               {t.builtin ? "" : " (instalado)"}
@@ -481,18 +454,12 @@ function TemaConfig() {
           ))}
         </select>
       </label>
-      {atual && (
+      {atual && !atual.builtin && (
         <small className="dica">
           {atual.author} · versão {atual.version}
         </small>
       )}
-      <small className="dica">Os temas trocam cores e medidas. Nenhum código do tema é executado.</small>
-      {erro && (
-        <p className="erro" role="alert">
-          {erro}
-        </p>
-      )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -505,17 +472,17 @@ export function SomConfig() {
   return (
     <fieldset className="campo">
       <legend>Som</legend>
-      <label className="opcao">
+      <label className="opcao chave">
         <input type="checkbox" data-f checked={c.efeitos} onChange={(e) => mudar({ efeitos: e.target.checked })} />
-        <span>Sons da interface (ao mover, confirmar e voltar)</span>
+        <span>Sons da interface</span>
       </label>
       <Volume nome="dos sons da interface" valor={c.volEfeitos} desligado={!c.efeitos} onMudar={(v) => mudar({ volEfeitos: v })} />
-      <label className="opcao">
+      <label className="opcao chave">
         <input type="checkbox" data-f checked={c.fundo} onChange={(e) => mudar({ fundo: e.target.checked })} />
         <span>Música ambiente</span>
       </label>
       <Volume nome="da música ambiente" valor={c.volFundo} desligado={!c.fundo} onMudar={(v) => mudar({ volFundo: v })} />
-      <small className="dica">O som para sozinho enquanto um jogo está aberto ou a janela está escondida.</small>
+      <small className="dica">Sons que se repetem ficam mais baixos. O som para sozinho enquanto um jogo está aberto ou a janela está escondida.</small>
     </fieldset>
   );
 }
@@ -590,7 +557,7 @@ function SteamGridDBConfig({
   );
 }
 
-export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: Estado; onClose: () => void; onMudou: () => Promise<void>; onSobre: () => void }) {
+export function Configuracoes({ estado, temas, onTema, onClose, onMudou, onSobre }: { estado: Estado; temas: Temas | null; onTema: (id: string) => void; onClose: () => void; onMudou: () => Promise<void>; onSobre: () => void }) {
   const [nome, setNome] = useState(estado.nome_pc);
   const [msg, setMsg] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -613,8 +580,10 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
   }
 
   return (
-    <Dialog titulo="Configurações" onClose={onClose}>
-      <div className="coluna">
+    <Dialog titulo="Configurações" onClose={onClose} largo>
+      <div className="config-grade">
+        <section className="config-grupo">
+          <h3><Icone nome="cloudSync" /> Sincronização</h3>
         <div className="campo">
           Pasta de sincronização
           <div className="linha">
@@ -661,7 +630,38 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
             Com um limite, as versões mais antigas de um jogo, inclusive as de outros PCs, são apagadas da pasta de sincronização depois do próximo envio dele. A versão atual nunca é apagada.
           </small>
         </label>
-        <label className="opcao">
+        <div className="campo">
+          Catálogo de jogos
+          <div className="linha">
+            <span>{estado.catalogo_pronto ? "Baixado" : "Ainda não baixado"}</span>
+            <button className="btn fraco" data-f disabled={ocupado} onClick={() => rodar(async () => `Catálogo atualizado: ${await api.atualizarCatalogo()} jogos.`)}>
+              {ocupado ? "Atualizando…" : estado.catalogo_pronto ? "Atualizar" : "Baixar"}
+            </button>
+          </div>
+        </div>
+        </section>
+        <section className="config-grupo">
+          <h3><Icone nome="sun" /> Aparência e som</h3>
+          <TemaConfig temas={temas} onTrocar={onTema} />
+          <SomConfig />
+        </section>
+        <section className="config-grupo">
+          <h3><Icone nome="trophy" /> Contas e capas</h3>
+          <SteamConfig estado={estado} rodar={rodar} ocupado={ocupado} />
+          <SteamGridDBConfig estado={estado} rodar={rodar} ocupado={ocupado} />
+        </section>
+        <section className="config-grupo">
+          <h3><Icone nome="monitor" /> Aplicativo</h3>
+        <label className="campo">
+          Nome deste PC
+          <div className="linha">
+            <input data-f value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} />
+            <button className="btn fraco" data-f disabled={ocupado || nome.trim() === "" || nome === estado.nome_pc} onClick={() => rodar(async () => { await api.definirNomePc(nome); return "Nome atualizado."; })}>
+              Salvar
+            </button>
+          </div>
+        </label>
+        <label className="opcao chave">
           <input
             type="checkbox"
             data-f
@@ -676,28 +676,6 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
           />
           <span>Abrir junto com o sistema, só na bandeja</span>
         </label>
-        <label className="campo">
-          Nome deste PC
-          <div className="linha">
-            <input data-f value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} />
-            <button className="btn fraco" data-f disabled={ocupado || nome.trim() === "" || nome === estado.nome_pc} onClick={() => rodar(async () => { await api.definirNomePc(nome); return "Nome atualizado."; })}>
-              Salvar
-            </button>
-          </div>
-        </label>
-        <div className="campo">
-          Catálogo de jogos
-          <div className="linha">
-            <span>{estado.catalogo_pronto ? "Baixado" : "Ainda não baixado"}</span>
-            <button className="btn fraco" data-f disabled={ocupado} onClick={() => rodar(async () => `Catálogo atualizado: ${await api.atualizarCatalogo()} jogos.`)}>
-              {ocupado ? "Atualizando…" : estado.catalogo_pronto ? "Atualizar" : "Baixar"}
-            </button>
-          </div>
-        </div>
-        <SteamConfig estado={estado} rodar={rodar} ocupado={ocupado} />
-        <SteamGridDBConfig estado={estado} rodar={rodar} ocupado={ocupado} />
-        <TemaConfig />
-        <SomConfig />
         <div className="campo">
           Registros de sincronização
           <div className="linha">
@@ -711,6 +689,13 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
             </button>
           </div>
         </div>
+          <button className="btn fraco" data-f onClick={onSobre}>
+            Sobre
+          </button>
+        </section>
+      </div>
+      {(msg || erro) && (
+        <div className="config-aviso">
         {msg && (
           <p className="caixa ok" role="status">
             {msg}
@@ -721,12 +706,8 @@ export function Configuracoes({ estado, onClose, onMudou, onSobre }: { estado: E
             {erro}
           </p>
         )}
-        <div className="acoes">
-          <button className="btn fraco" data-f onClick={onSobre}>
-            Sobre
-          </button>
         </div>
-      </div>
+      )}
     </Dialog>
   );
 }
@@ -823,11 +804,6 @@ export function Sobre({ onClose }: { onClose: () => void }) {
       <p className="dica">
         O catálogo de caminhos de save vem do manifesto do projeto Ludusavi (licença MIT), de Matthew T. Kennerly.
       </p>
-      <div className="acoes">
-        <button className="btn primario" data-f data-autofocus onClick={onClose}>
-          Fechar
-        </button>
-      </div>
     </Dialog>
   );
 }

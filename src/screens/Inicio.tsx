@@ -1,29 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Game } from "../api";
+import { infoSync, precisaDeAtencao, type EstadoCard } from "../estadoSync";
 import { duracao, haQuanto } from "../format";
 import { Icone } from "../Icone";
 import { useArte } from "../useCapa";
-import type { EstadoCard } from "./Biblioteca";
-
-export type Tom = "ok" | "info" | "warn" | "danger" | "dim";
-export type InfoSync = { tom: Tom; icone: string; rotulo: string; detalhe: string };
-
-const andamento: Record<string, string> = {
-  sincronizando: "Sincronizando…",
-  jogando: "Jogando",
-  salvando: "Enviando o save…",
-  ocupado: "Aguarde…",
-};
-
-/** Estado do save do jogo, em texto curto e em detalhe. */
-export function infoSync(j: Game, st?: EstadoCard): InfoSync {
-  if (st) return { tom: "info", icone: "cloudSync", rotulo: andamento[st], detalhe: "Não feche o app enquanto isso acontece." };
-  if (j.save_paths.length === 0)
-    return { tom: "dim", icone: "cloudOff", rotulo: "Sem sincronização", detalhe: "O jogo abre, mas o app não sabe onde fica o save." };
-  if (j.last_sync_at === null)
-    return { tom: "warn", icone: "cloudSync", rotulo: "Ainda não sincronizado", detalhe: "O save vai para a nuvem quando você fechar o jogo." };
-  return { tom: "ok", icone: "cloudCheck", rotulo: "Sincronizado", detalhe: `Última versão salva na nuvem ${haQuanto(j.last_sync_at)}.` };
-}
 
 export function corDoNome(nome: string): string {
   let h = 0;
@@ -41,15 +21,16 @@ export function iniciais(nome: string): string {
   return r || nome.trim().charAt(0).toUpperCase() || "?";
 }
 
-/** Arte do jogo com espaço reservado (cor e iniciais) quando não há imagem. */
+/** Arte do jogo. A cor e as iniciais aparecem na hora e ficam quando não há imagem. */
 export function Arte({ jogo, tipo }: { jogo: Game; tipo: "header" | "cover" }) {
   const src = useArte(jogo, tipo);
-  const [falhou, setFalhou] = useState(false);
-  useEffect(() => setFalhou(false), [src]);
-  if (src && !falhou) return <img src={src} alt="" decoding="async" onError={() => setFalhou(true)} />;
+  const [pronta, setPronta] = useState<string | null>(null);
   return (
-    <span className="ph" style={{ "--ph": corDoNome(jogo.name) } as CSSProperties}>
-      <span>{iniciais(jogo.name)}</span>
+    <span className="arte">
+      <span className="ph" style={{ "--ph": corDoNome(jogo.name) } as CSSProperties}>
+        <span>{iniciais(jogo.name)}</span>
+      </span>
+      {src && <img src={src} alt="" decoding="async" data-pronta={pronta === src || undefined} onLoad={() => setPronta(src)} onError={() => setPronta(null)} />}
     </span>
   );
 }
@@ -63,7 +44,7 @@ export const SECOES = [
 export function jogosDaSecao(secao: number, jogos: Game[]): Game[] {
   const id = SECOES[secao].id;
   if (id === "adicionados") return [...jogos].sort((a, b) => b.id - a.id);
-  if (id === "atencao") return jogos.filter((j) => j.save_paths.length === 0 || j.last_sync_at === null);
+  if (id === "atencao") return jogos.filter(precisaDeAtencao);
   return [...jogos].sort((a, b) => (b.last_played_at ?? -1) - (a.last_played_at ?? -1) || b.id - a.id);
 }
 
@@ -72,6 +53,7 @@ function Heroi({
   st,
   onJogar,
   onParar,
+  onEnviar,
   onVersoes,
   onConquistas,
   onOpcoes,
@@ -81,14 +63,14 @@ function Heroi({
   st?: EstadoCard;
   onJogar: () => void;
   onParar: () => void;
+  onEnviar: () => void;
   onVersoes: () => void;
   onConquistas: () => void;
   onOpcoes: () => void;
   onAdicionar: () => void;
 }) {
   const logo = useArte(jogo, "logo");
-  const [logoFalhou, setLogoFalhou] = useState(false);
-  useEffect(() => setLogoFalhou(false), [logo]);
+  const [logoPronto, setLogoPronto] = useState<string | null>(null);
 
   if (!jogo) {
     return (
@@ -108,11 +90,12 @@ function Heroi({
   }
 
   const s = infoSync(jogo, st);
-  const comLogo = !!logo && !logoFalhou;
+  // O nome em texto fica até o logo carregar de fato.
+  const comLogo = !!logo && logoPronto === logo;
   return (
     <div className="hero" key={jogo.id} data-game-ctx={jogo.id}>
       <div className="hero-logo">
-        {comLogo && <img src={logo} alt="" onError={() => setLogoFalhou(true)} />}
+        {logo && <img src={logo} alt="" hidden={!comLogo} onLoad={() => setLogoPronto(logo)} onError={() => setLogoPronto(null)} />}
         <h1 className={`hero-title${comLogo ? " sr-only" : ""}`}>{jogo.name}</h1>
       </div>
       <div className="hero-meta">
@@ -151,12 +134,20 @@ function Heroi({
           <Icone nome="more" />
         </button>
       </div>
-      <div className="hero-status" role="status">
-        <span className={`tone-${s.tom}`}>
-          <Icone nome={s.icone} />
-        </span>
-        <strong className={`tone-${s.tom}`}>{s.rotulo}</strong>
-        <span className="hero-status-detail">{s.detalhe}</span>
+      <div className="hero-sync">
+        <div className="hero-status" role="status">
+          <span className={`tone-${s.tom}`}>
+            <Icone nome={s.icone} />
+          </span>
+          <strong className={`tone-${s.tom}`}>{s.rotulo}</strong>
+          <span className="hero-status-detail">{s.detalhe}</span>
+        </div>
+        {s.tom === "warn" && (
+          <button className="btn fraco btn-pequeno" data-f onClick={onEnviar}>
+            <Icone nome="cloudUp" />
+            <span>Enviar agora</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -204,6 +195,7 @@ type Props = {
   onDestacar: (j: Game) => void;
   onJogar: (j: Game) => void;
   onParar: (j: Game) => void;
+  onEnviar: (j: Game) => void;
   onVersoes: (j: Game) => void;
   onConquistas: (j: Game) => void;
   onOpcoes: (j: Game) => void;
@@ -211,10 +203,11 @@ type Props = {
   onBiblioteca: () => void;
 };
 
-export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, onJogar, onParar, onVersoes, onConquistas, onOpcoes, onAdicionar, onBiblioteca }: Props) {
+export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, onJogar, onParar, onEnviar, onVersoes, onConquistas, onOpcoes, onAdicionar, onBiblioteca }: Props) {
   const faixa = useRef<HTMLDivElement>(null);
   const lista = jogosDaSecao(secao, jogos);
   const sec = SECOES[secao];
+  const pendentes = jogos.filter(precisaDeAtencao).length;
 
   // Rolagem vertical do mouse anda pela faixa.
   useEffect(() => {
@@ -237,6 +230,7 @@ export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, o
         st={destaque ? estados[destaque.id] : undefined}
         onJogar={() => destaque && onJogar(destaque)}
         onParar={() => destaque && onParar(destaque)}
+        onEnviar={() => destaque && onEnviar(destaque)}
         onVersoes={() => destaque && onVersoes(destaque)}
         onConquistas={() => destaque && onConquistas(destaque)}
         onOpcoes={() => destaque && onOpcoes(destaque)}
@@ -245,11 +239,12 @@ export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, o
       {jogos.length > 0 && (
         <>
           <div className="shelf-head">
-            <h2 className="shelf-title">{sec.titulo}</h2>
+            <h2 className="sr-only">{sec.titulo}</h2>
             <div className="shelf-tabs" role="tablist" aria-label="Seções do início">
               {SECOES.map((s, i) => (
                 <button key={s.id} className="shelf-tab" role="tab" aria-selected={i === secao} tabIndex={-1} onClick={() => onSecao(i)}>
                   {s.titulo}
+                  {s.id === "atencao" && pendentes > 0 && <span className="contador">{pendentes}</span>}
                 </button>
               ))}
             </div>

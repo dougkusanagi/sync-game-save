@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Varredura } from "./Varredura";
 import { Dialog } from "../Dialog";
 import { api, escolherArquivoExe, escolherArquivoSave, escolherPasta, textoDoErro, type Reconhecimento, type SaveCandidate, type SaveDescoberto } from "../api";
-import { tamanhoLegivel } from "../format";
+import { caminhoLegivel } from "../caminhos";
+import { Icone } from "../Icone";
+import { contagemDeArquivos } from "../format";
 
 type Props = { catalogoPronto: boolean; onClose: () => void; onAdicionado: () => void };
 
@@ -190,14 +192,23 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
     <Dialog titulo="Adicionar jogo" onClose={onClose} largo focoKey={rec ? "form" : "inicio"}>
       {!rec ? (
         <div className="coluna">
-          <p>Escolha a pasta onde o jogo está instalado. O app tenta descobrir o nome, o executável e onde ele guarda o save.</p>
-          <button className="btn primario" data-f data-autofocus onClick={escolherJogo} disabled={ocupado}>
-            {ocupado ? "Procurando…" : "Escolher pasta do jogo…"}
-          </button>
-          <button className="btn fraco" data-f onClick={() => setVarredura(true)} disabled={ocupado}>Procurar jogos em uma pasta…</button>
-          <button className="btn fraco" data-f onClick={escolherExecutavel} disabled={ocupado}>
-            Escolher executável…
-          </button>
+          <p className="dica">O app tenta descobrir o nome, o executável e onde o jogo guarda o save. Você confere tudo antes de adicionar.</p>
+          <div className="escolhas">
+            {(
+              [
+                ["folder", "Escolher pasta do jogo…", "Para um jogo já instalado.", escolherJogo],
+                ["search", "Procurar jogos em uma pasta…", "Encontra vários de uma vez.", () => setVarredura(true)],
+                ["file", "Escolher executável…", "Quando o app não acha o arquivo certo.", escolherExecutavel],
+              ] as const
+            ).map(([icone, titulo, detalhe, acao], i) => (
+              <button key={icone} className="btn escolha" data-f data-autofocus={i === 0 || undefined} onClick={acao} disabled={ocupado}>
+                <Icone nome={icone} />
+                <strong>{titulo}</strong>
+                <small>{detalhe}</small>
+              </button>
+            ))}
+          </div>
+          {ocupado && <p role="status">Procurando os dados do jogo…</p>}
         </div>
       ) : (
         <form
@@ -256,11 +267,11 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
                   <label key={i.logical} className="opcao">
                     <input type="checkbox" data-f checked={i.marcado} onChange={(e) => setItens((l) => l.map((x) => (x.logical === i.logical ? { ...x, marcado: e.target.checked } : x)))} />
                     <span>
-                      <code className="caminho">{i.logical}</code>
+                      <code className="caminho" title={i.resolved}>{caminhoLegivel(i.logical)}</code>
                       <small>
                         {i.exists
                           ? i.files > 0
-                            ? `Encontrada: ${i.files} arquivo(s)${i.bytes !== undefined && i.bytes > 0 ? ` · ${tamanhoLegivel(i.bytes)}` : ""}`
+                            ? `Encontrada: ${contagemDeArquivos(i.files, i.bytes)}`
                             : "Encontrada"
                           : "Ainda não existe neste PC"}
                       </small>

@@ -47,6 +47,11 @@ export function Wizard({ nomePc, onPronto }: Props) {
 
   return (
     <main className="wizard" aria-labelledby="wiz-titulo">
+      <div className="passos" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <span key={n} data-feito={n <= passo || undefined} />
+        ))}
+      </div>
       <p className="passo">Passo {passo} de 3</p>
       {passo === 1 && (
         <section>
@@ -87,7 +92,7 @@ export function Wizard({ nomePc, onPronto }: Props) {
             </p>
           )}
           <div className="acoes">
-            <button className="btn fraco" data-f onClick={() => setPasso(1)}>
+            <button className="btn fraco" data-f data-som="voltar" onClick={() => setPasso(1)}>
               Voltar
             </button>
             <button className="btn primario" data-f disabled={!pasta || !!check?.message} onClick={() => setPasso(3)}>
@@ -110,7 +115,7 @@ export function Wizard({ nomePc, onPronto }: Props) {
             </p>
           )}
           <div className="acoes">
-            <button className="btn fraco" data-f onClick={() => setPasso(2)}>
+            <button className="btn fraco" data-f data-som="voltar" onClick={() => setPasso(2)}>
               Voltar
             </button>
             <button className="btn primario" data-f disabled={ocupado || nome.trim() === ""} onClick={concluir}>

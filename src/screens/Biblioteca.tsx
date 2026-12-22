@@ -1,8 +1,7 @@
 import type { Game } from "../api";
 import { Icone } from "../Icone";
-import { Arte, infoSync } from "./Inicio";
-
-export type EstadoCard = "sincronizando" | "jogando" | "salvando" | "ocupado" | undefined;
+import { infoSync, type EstadoCard } from "../estadoSync";
+import { Arte } from "./Inicio";
 
 export type FiltroLib = "todos" | "sincronizados" | "sem-sync" | "nunca-jogados";
 export type OrdemLib = "nome" | "recentes" | "tempo";
@@ -36,8 +35,8 @@ const nomeRecente = (j: Game) => j.last_played_at ?? Number.NEGATIVE_INFINITY;
 function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, ordem: OrdemLib): Game[] {
   let lista = jogos;
   if (busca.trim() !== "") lista = lista.filter((j) => limpa(j.name).includes(limpa(busca.trim())));
-  if (filtro === "sincronizados") lista = lista.filter((j) => j.last_sync_at !== null);
-  else if (filtro === "sem-sync") lista = lista.filter((j) => j.last_sync_at === null);
+  if (filtro === "sincronizados") lista = lista.filter((j) => infoSync(j).tom === "ok");
+  else if (filtro === "sem-sync") lista = lista.filter((j) => infoSync(j).tom !== "ok");
   else if (filtro === "nunca-jogados") lista = lista.filter((j) => j.last_played_at === null);
   switch (ordem) {
     case "recentes":

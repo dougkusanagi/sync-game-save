@@ -1,21 +1,13 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "../Dialog";
 import { api, textoDoErro, type Game } from "../api";
+import { Icone } from "../Icone";
+import { infoSync, textoDoEnvio, type EstadoCard } from "../estadoSync";
 import { haQuanto } from "../format";
+import { som } from "../som";
 import { SomConfig } from "./Dialogos";
-import type { EstadoCard } from "./Biblioteca";
 
 type Props = { jogos: Game[]; estados: Record<number, EstadoCard>; onClose: () => void; onMudou: () => void };
-
-const ROTULO_ESTADO: Record<string, string> = { jogando: "Jogando agora", sincronizando: "Sincronizando", salvando: "Enviando o save" };
-
-const RESULTADO: Record<string, string> = {
-  created: "Save enviado.",
-  already_synced: "Já estava em dia.",
-  nothing_to_backup: "Sem arquivos de save neste PC.",
-  needs_decision: "A pasta de sincronização tem outra versão. Abra o jogo para escolher qual manter.",
-  in_use: "Jogo aberto ou sincronizando. Tente depois que fechar.",
-};
 
 /** Central rápida: estado real de cada jogo, envio dos saves deste PC, volume e saída do app. */
 export function Central({ jogos, estados, onClose, onMudou }: Props) {
@@ -31,15 +23,18 @@ export function Central({ jogos, estados, onClose, onMudou }: Props) {
   async function sincronizarTudo() {
     setOcupado(true);
     setResultados({});
+    let tudoCerto = true;
     for (const j of comSave) {
-      if (estados[j.id]) { setResultados((r) => ({ ...r, [j.id]: RESULTADO.in_use })); continue; }
+      if (estados[j.id]) { setResultados((r) => ({ ...r, [j.id]: textoDoEnvio({ kind: "in_use" }) })); continue; }
       setResultados((r) => ({ ...r, [j.id]: "Enviando…" }));
       try {
         const r = await api.primeiroBackup(j.id);
-        setResultados((m) => ({ ...m, [j.id]: r.kind === "locked" ? `${r.pc} está jogando agora. Tente depois que fechar.` : RESULTADO[r.kind] }));
-      } catch (e) { setResultados((m) => ({ ...m, [j.id]: textoDoErro(e) })); }
+        if (r.kind !== "created" && r.kind !== "already_synced") tudoCerto = false;
+        setResultados((m) => ({ ...m, [j.id]: textoDoEnvio(r) }));
+      } catch (e) { tudoCerto = false; setResultados((m) => ({ ...m, [j.id]: textoDoErro(e) })); }
     }
     setOcupado(false);
+    som.tocar(tudoCerto ? "sincronizado" : "aviso");
     onMudou();
   }
 
@@ -62,16 +57,22 @@ export function Central({ jogos, estados, onClose, onMudou }: Props) {
       <section className="coluna" aria-label="Estado dos jogos">
         <h3>Jogos</h3>
         {comSave.length === 0 && <p>Nenhum jogo com caminho de save ainda.</p>}
-        <ul className="lista-central">
-          {comSave.map((j) => <li key={j.id}>
-            <strong>{j.name}</strong>
-            <small>{estados[j.id] ? ROTULO_ESTADO[estados[j.id] as string] ?? "Ocupado" : j.last_sync_at === null ? "Ainda não sincronizado" : `Sincronizado ${haQuanto(j.last_sync_at)}`}</small>
-            {estados[j.id] === "jogando" && <button className="btn fraco" data-f onClick={() => void voltar(j.id)}>Voltar ao jogo</button>}
-            {resultados[j.id] && <small role="status">{resultados[j.id]}</small>}
-          </li>)}
+        <ul className="lista-central lista-jogos">
+          {comSave.map((j) => {
+            const s = infoSync(j, estados[j.id]);
+            return <li key={j.id}>
+              <span className={`tone-${s.tom}`}><Icone nome={s.icone} /></span>
+              <span className="central-jogo">
+                <strong>{j.name}</strong>
+                <small>{s.tom === "ok" ? `Sincronizado ${haQuanto(j.last_sync_at)}` : s.rotulo}</small>
+                {resultados[j.id] && <small role="status">{resultados[j.id]}</small>}
+              </span>
+              {estados[j.id] === "jogando" && <button className="btn fraco btn-pequeno" data-f onClick={() => void voltar(j.id)}>Voltar ao jogo</button>}
+            </li>;
+          })}
         </ul>
         <button className="btn primario" data-f data-autofocus disabled={ocupado || comSave.length === 0} onClick={() => void sincronizarTudo()}>{ocupado ? "Sincronizando…" : "Sincronizar tudo agora"}</button>
-        <small>Envia para a pasta de sincronização os saves que mudaram neste PC. Versões de outros PCs são recebidas ao abrir cada jogo. Nunca troca um save sozinho: se os dois lados mudaram, a escolha é sua.</small>
+        <small className="dica">Envia para a pasta de sincronização os saves que mudaram neste PC. Versões de outros PCs são recebidas ao abrir cada jogo. Nunca troca um save sozinho: se os dois lados mudaram, a escolha é sua.</small>
       </section>
       {aviso && <p className="erro" role="status">{aviso}</p>}
       <section className="coluna" aria-label="Avisos recentes">

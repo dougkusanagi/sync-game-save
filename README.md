@@ -6,15 +6,17 @@ Launcher/HUB de jogos para PC que sincroniza o save com uma pasta de nuvem (OneD
 
 ## Estado
 
-As funções planejadas para a primeira geração do app estão prontas. O app usa Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa de jogos por seção), Biblioteca em grade de capas com busca, filtros e ordenação, adicionar jogo, conquistas do jogo e do HUB, versões, conflito, configurações e Sobre. Os sons da interface são sintetizados em `src/som.ts`.
+As funções planejadas para a primeira geração do app estão prontas. O app usa Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa de jogos por seção), Biblioteca em grade de capas com busca, filtros e ordenação, adicionar jogo, conquistas do jogo, Meu progresso, versões, conflito, configurações e Sobre. Os sons da interface são sintetizados em `src/som.ts`, sem arquivos de áudio: cada ação tem o seu som, com pequenas variações, e os que se repetem em sequência ficam mais baixos. O volume e o liga/desliga ficam em Configurações e na Central rápida.
 
-As artes de cada jogo (capa, fundo, logo e capa vertical) vêm da Steam CDN. Quando o catálogo não conhece o jogo, o app procura o nome na loja da Steam. Sem arte, o app mostra as iniciais do jogo sobre uma cor. As conquistas da Steam usam a conta da Steam instalada neste PC e o perfil público, sem chave de API; o perfil precisa mostrar os detalhes dos jogos como públicos. Os temas trocam as cores e medidas da interface; o app traz o escuro (padrão) e o claro. A tela de adicionar jogo permite procurar jogos em uma pasta, revisar os resultados e selecionar os caminhos de save antes de adicioná-los. Depois de adicionar cada jogo, o app guarda a primeira cópia do save na pasta de sincronização, sem abrir o jogo. Ele recusa se o jogo estiver aberto ou se outro PC estiver jogando, e nunca restaura nem troca uma versão que já exista: nesse caso, a escolha fica para quando você abrir o jogo.
+As artes de cada jogo (capa, fundo, logo e capa vertical) vêm da Steam CDN. Quando o catálogo não conhece o jogo, o app procura o nome na loja da Steam. Sem arte, o app mostra as iniciais do jogo sobre uma cor. As conquistas da Steam usam a conta da Steam instalada neste PC e o perfil público, sem chave de API; o perfil precisa mostrar os detalhes dos jogos como públicos. Os temas trocam as cores e medidas da interface; o app traz o escuro (padrão) e o claro, e o botão de sol ou lua no topo alterna entre os dois. A tela de adicionar jogo permite procurar jogos em uma pasta, revisar os resultados e selecionar os caminhos de save antes de adicioná-los. Depois de adicionar cada jogo, o app guarda a primeira cópia do save na pasta de sincronização, sem abrir o jogo. Ele recusa se o jogo estiver aberto ou se outro PC estiver jogando, e nunca restaura nem troca uma versão que já exista: nesse caso, a escolha fica para quando você abrir o jogo.
 
 A Central rápida (tecla F1 ou R3 no controle) mostra o estado real de cada jogo, envia os saves que mudaram neste PC (“Sincronizar tudo agora”, sem restaurar nem trocar versões), ajusta o volume e fecha o app, só quando nenhum jogo está aberto ou sincronizando.
 
 Na tela de adicionar jogo, além de escolher pastas ou arquivos individuais de save, o app exibe o tamanho encontrado em cada caminho e avisa quando o catálogo indica dados no Registro do Windows (ainda não sincronizados). Quando o catálogo não indica onde o jogo salva, o botão “Descobrir onde o jogo salva” abre o jogo, espera ele fechar e lista as pastas com arquivos novos ou alterados, ignorando caches e logs. O caminho só entra no jogo após a sua confirmação; nada é salvo por conta própria.
 
 Quando o save mudou neste PC e também na pasta de sincronização, o diálogo de conflito mostra a data de alteração, a quantidade de arquivos, o tamanho e o PC de origem de cada lado, mantendo o outro guardado em backup. O app também pergunta quando o save sumiu deste PC e quando o serviço de nuvem criou uma cópia de conflito ([ADR 0012](docs/adr/0012-base-ligada-a-pasta-e-conflitos-do-servico-de-nuvem.md)). Renomear um jogo não muda a pasta dele na nuvem.
+
+Quando o último save não chegou à pasta de sincronização, o jogo aparece como "Save não enviado" e entra na seção "Precisam de atenção"; o botão "Enviar agora" faz o envio sem abrir o jogo.
 
 Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
 
@@ -26,7 +28,7 @@ No Windows, ao parar um jogo o app pede que ele feche normalmente. Se continuar 
 - Emuladores e Steam Deck não são suportados.
 - Ainda não foram validados: controle físico (Xbox e PlayStation), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
 
-## Conquistas do HUB
+## Meu progresso
 
 Em **Meu progresso**, o app mostra marcos válidos para qualquer jogo: horas jogadas, jogos na biblioteca, sequência de sincronizações concluídas sem erro e jogos com todas as conquistas da Steam desbloqueadas. O progresso é calculado da biblioteca local e do cache de conquistas; a sequência atual zera quando uma sincronização falha, e o melhor resultado fica guardado.
 
@@ -36,7 +38,7 @@ As capas são baixadas uma vez e ficam no cache local (`art` na pasta de dados d
 
 ## Temas
 
-Para instalar um tema, crie `themes/<id>/theme.json` na pasta de dados do app (`%APPDATA%\com.syncgamesave.app\themes` no Windows; `SGS_DATA_DIR` troca a pasta) e escolha o tema em Configurações → Tema:
+Para instalar um tema, crie `themes/<id>/theme.json` na pasta de dados do app (`%APPDATA%\com.syncgamesave.app\themes` no Windows; `SGS_DATA_DIR` troca a pasta) e escolha o tema em Configurações → Aparência e som:
 
 ```json
 {
@@ -91,7 +93,7 @@ bun run e2e                # testes E2E da interface (dados simulados)
 bun run e2e:wails          # Windows: app Wails real em WebView2, com a janela fora da tela (SGS_E2E_VISIVEL=1 mostra)
 ```
 
-`SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito`, `save-sumiu` e `preview` (com arte, usado na miniatura do README).
+`SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito`, `save-sumiu`, `pendente` (save que ainda não foi enviado), `nuvem-indisponivel` e `preview` (com arte, usado na miniatura do README).
 
 ### Validação antes do push
 

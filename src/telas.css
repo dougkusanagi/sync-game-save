@@ -57,7 +57,7 @@
 }
 
 .btn-glass.is-focused:not(:disabled) {
-	background: rgb(255 255 255 / 0.2);
+	background: color-mix(in srgb, var(--sgs-text) 16%, transparent);
 }
 
 /* Início ----------------------------------------------------------------- */
@@ -65,14 +65,21 @@
 	height: 100%;
 	display: flex;
 	flex-direction: column;
-	justify-content: flex-end;
+	overflow-y: auto;
+	scrollbar-width: none;
 	padding-bottom: 4.75rem;
 }
 
 .hero {
+	margin-top: auto;
 	padding-left: var(--pad);
 	max-width: 58rem;
 	animation: rise var(--sgs-dur-slow) var(--sgs-ease);
+}
+
+/* Tela vazia: sem a faixa abaixo, o brilho do botão focado precisa de espaço. */
+.hero:last-child {
+	padding-bottom: 1.6rem;
 }
 
 @keyframes rise {
@@ -83,14 +90,14 @@
 }
 
 .hero-logo {
-	min-height: 9rem;
+	min-height: 6.5rem;
 	display: flex;
 	align-items: flex-end;
 }
 
 .hero-logo img {
 	max-width: 30rem;
-	max-height: 11rem;
+	max-height: 8.5rem;
 	object-fit: contain;
 	object-position: left bottom;
 	filter: drop-shadow(0 0.5rem 2rem rgb(0 0 0 / 0.6));
@@ -116,11 +123,13 @@
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
-	text-shadow: 0 0.3rem 2rem rgb(0 0 0 / 0.5);
+	/* text-shadow seria cortada na borda da caixa; o filtro não é, e usa a cor do tema. */
+	filter: drop-shadow(0 0.15rem 0.8rem rgb(var(--sgs-bg-rgb) / 0.6));
+	animation: aparecer var(--sgs-dur) ease 90ms both;
 }
 
 .hero-meta {
-	margin-top: 1.4rem;
+	margin-top: 1.1rem;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -171,14 +180,23 @@
 }
 
 .hero-actions {
-	margin-top: 1.8rem;
+	margin-top: 1.4rem;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.9rem;
 }
 
+.hero-sync {
+	margin-top: 1rem;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.6rem 1.2rem;
+	min-height: 2.3rem;
+}
+
 .hero-status {
-	margin-top: 1.25rem;
+	min-width: 0;
 	display: flex;
 	align-items: center;
 	gap: 0.6rem;
@@ -193,34 +211,40 @@
 }
 
 .shelf-head {
-	margin-top: 2.4rem;
+	margin-top: 1.4rem;
 	padding: 0 3rem 0 var(--pad);
 	display: flex;
 	align-items: baseline;
 	gap: 2rem;
 }
 
-.shelf-title {
-	font-size: 2.2rem;
-	font-weight: 300;
-	letter-spacing: 0.32em;
-	text-transform: uppercase;
-	white-space: nowrap;
-}
-
 .shelf-tabs {
 	display: flex;
-	gap: 0.3rem;
-	overflow: hidden;
+	gap: 0.25rem;
+	min-width: 0;
+	padding: 0.3rem;
+	border: 1px solid var(--sgs-border);
+	border-radius: 999px;
+	background: var(--sgs-surface);
+	backdrop-filter: blur(var(--sgs-blur));
+	overflow-x: auto;
+	scrollbar-width: none;
 }
 
 .shelf-tab {
-	padding: 0.3rem 0.8rem;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.45rem 1.1rem;
 	border: 0;
 	border-radius: 999px;
 	background: none;
-	font-size: 0.95rem;
-	color: var(--sgs-text-faint);
+	font-size: 1.05rem;
+	font-weight: 500;
+	color: var(--sgs-text-dim);
+	transition:
+		background var(--sgs-dur),
+		color var(--sgs-dur);
 	white-space: nowrap;
 	cursor: pointer;
 }
@@ -230,8 +254,20 @@
 }
 
 .shelf-tab[aria-selected="true"] {
-	color: var(--sgs-text);
-	background: rgb(255 255 255 / 0.12);
+	color: var(--sgs-bg);
+	background: var(--sgs-text);
+}
+
+.contador {
+	min-width: 1.4rem;
+	padding: 0 0.4rem;
+	border-radius: 999px;
+	background: var(--sgs-warn);
+	color: var(--sgs-bg);
+	font-size: 0.88rem;
+	font-weight: 700;
+	line-height: 1.4rem;
+	text-align: center;
 }
 
 .shelf {
@@ -240,7 +276,7 @@
 	gap: 1rem;
 	overflow-x: auto;
 	scrollbar-width: none;
-	padding: 1.2rem 3rem 1.4rem var(--pad);
+	padding: 1.3rem 3rem 1.4rem var(--pad);
 }
 
 .shelf::-webkit-scrollbar {
@@ -259,7 +295,7 @@
 	background: var(--sgs-surface-solid);
 	text-align: left;
 	cursor: pointer;
-	box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 0.45);
+	box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 0.3);
 	transform-origin: center bottom;
 	transition:
 		transform var(--sgs-dur) var(--sgs-ease),
@@ -340,7 +376,7 @@
 	width: 2.1rem;
 	height: 2.1rem;
 	border-radius: 50%;
-	background: rgb(0 0 0 / 0.72);
+	background: var(--sgs-surface-strong);
 }
 
 .cap-flag .ico {
@@ -359,6 +395,28 @@
 	color: var(--sgs-text-dim);
 	font-size: 1.05rem;
 	line-height: 1.4;
+}
+
+/* A imagem aparece por cima da cor e das iniciais quando termina de carregar. */
+.arte {
+	display: grid;
+	width: 100%;
+	height: 100%;
+}
+
+.arte > * {
+	grid-area: 1 / 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.arte > img {
+	opacity: 0;
+	transition: opacity var(--sgs-dur-slow) ease;
+}
+
+.arte > img[data-pronta] {
+	opacity: 1;
 }
 
 /* Espaço reservado para jogos sem arte */
@@ -390,6 +448,18 @@
 	color: var(--sgs-text-dim);
 }
 
+/* Com um diálogo aberto, a legenda sobe para mostrar como escolher e voltar. */
+.legend.em-dialogo {
+	z-index: 55;
+	right: 1.5rem;
+	max-width: 14rem;
+	color: rgb(255 255 255 / 0.85);
+}
+
+.legend.em-dialogo .legend-item {
+	color: inherit;
+}
+
 .legend-item {
 	display: inline-flex;
 	align-items: center;
@@ -404,7 +474,7 @@
 
 .legend-item:hover {
 	color: var(--sgs-text);
-	background: rgb(255 255 255 / 0.08);
+	background: var(--sgs-surface-hover);
 }
 
 .glyph {
@@ -478,10 +548,9 @@
 
 .lib-head h1,
 .set-nav h1 {
-	font-size: 2.2rem;
-	font-weight: 300;
-	letter-spacing: 0.32em;
-	text-transform: uppercase;
+	font-size: 2.4rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
 }
 
 .lib-count {
@@ -498,6 +567,7 @@
 }
 
 .lib-busca {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 0.55rem;
@@ -509,11 +579,15 @@
 .lib-busca .ico {
 	width: 1.15rem;
 	height: 1.15rem;
-	flex: none;
+	position: absolute;
+	left: 0.9rem;
+	pointer-events: none;
 }
 
-.lib-busca input {
+.lib-busca input[type="text"] {
 	flex: 1;
+	padding-left: 2.6rem;
+	border-radius: 999px;
 	min-width: 0;
 }
 
@@ -528,7 +602,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
-	font-size: 0.85rem;
+	font-size: 0.95rem;
 	color: var(--sgs-text-dim);
 }
 
@@ -733,8 +807,35 @@
 	color: inherit;
 }
 
+.coluna.opcoes-jogo {
+	gap: 0.6rem;
+}
+
 .opcoes-jogo .btn {
+	justify-content: flex-start;
+	gap: 0.9rem;
 	width: 100%;
+	min-height: 3.2rem;
+	border-radius: var(--sgs-radius-m);
+	font-size: 1.05rem;
+}
+
+.opcoes-jogo hr {
+	width: 100%;
+	margin: 0.3rem 0;
+	border: 0;
+	border-top: 1px solid var(--sgs-border);
+}
+
+.opcoes-jogo .sair {
+	border-color: transparent;
+	background: none;
+	color: var(--sgs-danger);
+}
+
+.conteudo > .home,
+.conteudo > .lib {
+	animation: aparecer var(--sgs-dur) ease;
 }
 
 @media (max-aspect-ratio: 4/3) {
@@ -754,9 +855,21 @@
 		--pad: 1rem;
 	}
 
-	.legend,
-	.shelf-tabs {
+	.legend {
 		display: none;
+	}
+
+	.shelf-tab {
+		min-height: 2.5rem;
+		white-space: nowrap;
+	}
+
+	.hero-status {
+		flex-wrap: wrap;
+	}
+
+	.hero-status-detail {
+		white-space: normal;
 	}
 
 	.home {
@@ -789,11 +902,6 @@
 		padding-right: 1rem;
 	}
 
-	.shelf-title {
-		font-size: 1.5rem;
-		letter-spacing: 0.2em;
-	}
-
 	.shelf {
 		padding-right: 1rem;
 	}
@@ -807,8 +915,12 @@
 	}
 
 	.lib-head h1 {
-		font-size: 1.55rem;
-		letter-spacing: 0.2em;
+		font-size: 1.8rem;
+	}
+
+	.lib-grid {
+		grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+		gap: 1.2rem 1rem;
 	}
 
 	.lib-bar {
@@ -847,6 +959,37 @@
 
 	.nuvem > span[class^="tone-"] {
 		display: inline-flex;
+	}
+}
+
+/* Janela baixa: o destaque encolhe para a faixa de jogos caber inteira. */
+@media (max-height: 43rem) and (min-width: 30rem) {
+	.hero-logo {
+		min-height: 0;
+	}
+
+	.hero-logo img {
+		max-height: 4.5rem;
+	}
+
+	.hero-title {
+		font-size: 2.2rem;
+	}
+
+	.hero-meta,
+	.hero-actions,
+	.hero-sync,
+	.shelf-head {
+		margin-top: 0.6rem;
+	}
+
+	.hero-sync {
+		min-height: 0;
+	}
+
+	.shelf {
+		padding-top: 1rem;
+		padding-bottom: 1.4rem;
 	}
 }
 

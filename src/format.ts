@@ -12,7 +12,8 @@ export function haQuanto(unix: number | null, agora = Date.now() / 1000): string
   if (d < 60) return "agora há pouco";
   if (d < 3600) return `há ${Math.floor(d / 60)} min`;
   if (d < 86400) return `há ${Math.floor(d / 3600)} h`;
-  return `há ${Math.floor(d / 86400)} dia(s)`;
+  const dias = Math.floor(d / 86400);
+  return `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
 }
 
 /** Formata bytes em B, KB ou MB (padrão pt-BR). */
@@ -23,6 +24,11 @@ export function tamanhoLegivel(bytes: number): string {
   if (bytes < 1048576) return `${nf.format(bytes / 1024)} KB`;
   if (bytes < 1073741824) return `${nf.format(bytes / 1048576)} MB`;
   return `${nf.format(bytes / 1073741824)} GB`;
+}
+
+/** "10 arquivos · 15 KB"; sem tamanho conhecido, só a contagem. */
+export function contagemDeArquivos(n: number, bytes = 0): string {
+  return `${n} ${n === 1 ? "arquivo" : "arquivos"}${bytes > 0 ? ` · ${tamanhoLegivel(bytes)}` : ""}`;
 }
 
 /** "1793920203_PC-SALA" vira data e nome do PC. */

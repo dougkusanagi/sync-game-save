@@ -1,7 +1,8 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Dialog } from "../Dialog";
 import { api, escolherArquivoExe, escolherArquivoSave, escolherPasta, textoDoErro, type Reconhecimento } from "../api";
-import { tamanhoLegivel } from "../format";
+import { caminhoLegivel } from "../caminhos";
+import { contagemDeArquivos } from "../format";
 
 type Item = { pasta: string; rec: Reconhecimento; candidatos: { id: number; name: string }[]; grupo: string; marcado: boolean; saves: string[]; adicionado: boolean; erro?: string; id?: number; backup?: string; backupRepetir?: boolean };
 const TEXTO_BACKUP: Record<string, string> = {
@@ -106,9 +107,9 @@ export function Varredura({ onClose, onVoltar, onAdicionado }: Props) {
     <div className="coluna varredura">
       {!itens ? <>
         <p>Escolha uma pasta que contém jogos instalados. Confira cada resultado antes de adicionar.</p>
-        <label className="campo">Níveis de pastas a procurar <select data-f value={profundidade} onChange={(e) => setProfundidade(Number(e.target.value))}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option></select></label>
+        <label className="campo">Onde procurar <select data-f value={profundidade} onChange={(e) => setProfundidade(Number(e.target.value))}><option value={1}>Só na pasta escolhida</option><option value={2}>Também nas subpastas</option><option value={3}>Mais fundo (demora mais)</option></select></label>
         <button className="btn primario" data-f data-autofocus disabled={ocupado} onClick={procurar}>{ocupado ? "Procurando…" : "Escolher pasta e procurar…"}</button>
-        <button className="btn fraco" data-f disabled={ocupado} onClick={onVoltar}>Voltar</button>
+        <button className="btn fraco" data-f data-som="voltar" disabled={ocupado} onClick={onVoltar}>Voltar</button>
       </> : <>
         <p>Marque os jogos que quer adicionar e confira os caminhos de save. Jogos sem executável ou caminho de save não podem ser adicionados aqui. Depois de adicionar, o app guarda a primeira cópia do save na pasta de sincronização, sem abrir o jogo e sem trocar versões que já existam.</p>
         {itens.length === 0 && <p>Nenhum jogo encontrado nesta pasta.</p>}
@@ -121,7 +122,7 @@ export function Varredura({ onClose, onVoltar, onAdicionado }: Props) {
           <small>Executável: {i.rec.exe ?? "não encontrado"}</small><button type="button" className="btn fraco" data-f onClick={() => void trocarExecutavel(i)}>Trocar executável…</button>
           {i.rec.has_registry && <small className="aviso">Este jogo também usa o Registro do Windows (ainda não sincronizado).</small>}
           {i.rec.save_candidates.length === 0 && <small>Nenhum caminho de save encontrado. Adicione a pasta ou arquivo de save abaixo.</small>}
-          {i.rec.save_candidates.map((c) => <label className="opcao" key={c.logical}><input type="checkbox" data-f checked={i.saves.includes(c.logical)} onChange={(e) => { const marcado = e.target.checked; mudar(i.pasta, (x) => { const saves = marcado ? [...x.saves, c.logical] : x.saves.filter((s) => s !== c.logical); return { ...x, saves, marcado: saves.length ? x.marcado : false }; }); }} /><span><code className="caminho">{c.logical}</code><small>{c.exists ? `Encontrado: ${c.files} arquivo(s)${c.bytes !== undefined && c.bytes > 0 ? ` · ${tamanhoLegivel(c.bytes)}` : ""}` : "Ainda não existe neste PC"}</small></span></label>)}
+          {i.rec.save_candidates.map((c) => <label className="opcao" key={c.logical}><input type="checkbox" data-f checked={i.saves.includes(c.logical)} onChange={(e) => { const marcado = e.target.checked; mudar(i.pasta, (x) => { const saves = marcado ? [...x.saves, c.logical] : x.saves.filter((s) => s !== c.logical); return { ...x, saves, marcado: saves.length ? x.marcado : false }; }); }} /><span><code className="caminho" title={c.resolved}>{caminhoLegivel(c.logical)}</code><small>{c.exists ? `Encontrado: ${contagemDeArquivos(c.files, c.bytes)}` : "Ainda não existe neste PC"}</small></span></label>)}
           <button type="button" className="btn fraco" data-f onClick={() => void adicionarPasta(i)}>Adicionar pasta de save…</button>
           <button type="button" className="btn fraco" data-f onClick={() => void adicionarArquivo(i)}>Adicionar arquivo de save…</button>
           {i.adicionado && <p>Adicionado à biblioteca.</p>}{i.erro && <p className="erro" role="alert">{i.erro}</p>}
