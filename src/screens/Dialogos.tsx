@@ -801,7 +801,7 @@ export function Configuracoes({ estado, temas, onTema, onClose, onMudou, onSobre
               const ligar = e.target.checked;
               void rodar(async () => {
                 await api.definirAbrirEmTelaCheia(ligar);
-                return ligar ? "O app vai abrir em tela cheia." : "O app vai abrir em janela.";
+                return ligar ? "O app vai abrir em tela cheia." : "O app vai abrir em janela maximizada.";
               });
             }}
           />

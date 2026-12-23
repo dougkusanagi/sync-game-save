@@ -72,7 +72,14 @@ func main() {
 
 	naBandeja := slices.Contains(os.Args[1:], argBandeja)
 	escondidaNaBandeja.Store(naBandeja)
-	estadoInicial := application.WindowStateNormal
+	estadoInicial := application.WindowStateMaximised
+	if posicaoInicialTeste() != application.WindowCentered {
+		estadoInicial = application.WindowStateNormal // No E2E, maximizar traria a janela para a tela.
+	} else if naBandeja {
+		// Maximizar mostraria a janela: fica para quando ela sair da bandeja.
+		estadoInicial = application.WindowStateNormal
+		maximizarAoMostrar.Store(true)
+	}
 	if querTelaCheia() {
 		if naBandeja {
 			telaCheiaAoMostrar.Store(true)

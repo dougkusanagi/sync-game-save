@@ -16,6 +16,8 @@ var (
 	janela *application.WebviewWindow
 	// telaCheiaAoMostrar vale quando o app nasce na bandeja: a tela cheia espera a janela aparecer.
 	telaCheiaAoMostrar atomic.Bool
+	// maximizarAoMostrar faz o mesmo com a janela maximizada, que é como o app abre.
+	maximizarAoMostrar atomic.Bool
 	// escondidaNaBandeja existe porque o WebView pode se dizer visível mesmo com a janela escondida.
 	escondidaNaBandeja atomic.Bool
 )
@@ -88,6 +90,9 @@ func mudarBandeja(escondida bool) {
 func mostrarJanela(win *application.WebviewWindow) {
 	win.Show()
 	win.UnMinimise()
+	if maximizarAoMostrar.Swap(false) {
+		win.Maximise()
+	}
 	if telaCheiaAoMostrar.Swap(false) {
 		win.Fullscreen()
 	}
