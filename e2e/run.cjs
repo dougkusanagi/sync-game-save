@@ -456,20 +456,25 @@ teste("som: desligar e mudar o volume fica guardado depois de recarregar", async
 
 teste("música: toca depois do primeiro clique e silencia ao ser desligada", async (page) => {
   // Mede o que chega à saída de áudio, sem depender de alto-falante.
+  // A música e os efeitos têm contextos separados: há um medidor em cada um, e vale o mais alto.
   await page.addInitScript(() => {
+    const medidores = new Map();
     const conectar = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (destino, ...resto) {
       if (destino instanceof AudioDestinationNode) {
-        window.__medidor ??= new AnalyserNode(this.context, { fftSize: 4096 });
-        conectar.call(this, window.__medidor);
+        if (!medidores.has(this.context)) medidores.set(this.context, new AnalyserNode(this.context, { fftSize: 4096 }));
+        conectar.call(this, medidores.get(this.context));
       }
       return conectar.call(this, destino, ...resto);
     };
     window.__pico = () => {
-      if (!window.__medidor) return 0;
-      const d = new Float32Array(4096);
-      window.__medidor.getFloatTimeDomainData(d);
-      return d.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      let pico = 0;
+      for (const medidor of medidores.values()) {
+        const d = new Float32Array(4096);
+        medidor.getFloatTimeDomainData(d);
+        pico = d.reduce((m, x) => Math.max(m, Math.abs(x)), pico);
+      }
+      return pico;
     };
   });
   await page.goto(`${BASE}?cenario=jogos`);

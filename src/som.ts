@@ -222,10 +222,14 @@ export function panDoElemento(el: Element | null | undefined): number {
 }
 
 const CHAVE = "sgs.som";
+/** Folga da música, em segundos: com o PC ocupado, um buffer curto falha e a música estala e engasga. */
+const FOLGA_FUNDO = 0.2;
 
 class Som {
   private config: ConfigSom = { ...PADRAO };
   private ctx: AudioContext | null = null;
+  /** A música tem contexto próprio: ela precisa de folga, e os efeitos, de resposta imediata. */
+  private ctxFundo: AudioContext | null = null;
   private gEfeitos: GainNode | null = null;
   private gFundo: GainNode | null = null;
   private gDestaque: GainNode | null = null;
@@ -330,9 +334,9 @@ class Som {
     // Anda uma ou duas variações por vez: nunca repete a mesma em seguida.
     const variante = ((this.vez[nome] ?? -1) + (total > 2 && Math.random() < 0.35 ? 2 : 1)) % total;
     this.vez[nome] = variante;
-    if (EFEITOS[nome].destaque && this.gDestaque) {
+    if (EFEITOS[nome].destaque && this.gDestaque && this.ctxFundo) {
       const g = this.gDestaque.gain;
-      const t = ctx.currentTime;
+      const t = this.ctxFundo.currentTime;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(0.5, t, 0.05);
       g.setTargetAtTime(1, t + EFEITOS[nome].dur + 0.2, 0.5);
@@ -349,21 +353,24 @@ class Som {
     if (this.ctx || typeof AudioContext === "undefined") return;
     try {
       this.ctx = new AudioContext({ sampleRate: TAXA });
+      this.ctxFundo = new AudioContext({ sampleRate: TAXA, latencyHint: FOLGA_FUNDO });
     } catch {
       return;
     }
     this.gEfeitos = this.ctx.createGain();
     this.gEfeitos.connect(this.ctx.destination);
     this.mesa = montarMesa(this.ctx, this.gEfeitos);
-    this.gFundo = this.ctx.createGain();
+    this.gFundo = this.ctxFundo.createGain();
     this.gFundo.gain.value = 0;
-    this.gDestaque = this.ctx.createGain();
+    this.gFundo.connect(this.ctxFundo.destination);
+    this.gDestaque = this.ctxFundo.createGain();
     this.gDestaque.connect(this.gFundo);
   }
 
   private aplicar(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.gEfeitos || !this.gFundo) return;
+    const fundo = this.ctxFundo;
+    if (!ctx || !fundo || !this.gEfeitos || !this.gFundo) return;
     const silencio = this.jogando || this.foraDaTela();
     // Ao abrir o jogo, o som de abertura some aos poucos em vez de ser cortado no meio.
     this.gEfeitos.gain.cancelScheduledValues(ctx.currentTime);
@@ -373,21 +380,21 @@ class Som {
     // Sobe e desce devagar para não dar estalo.
     // Parte do volume deste instante: sem esse ponto, a rampa contaria desde a mudança anterior e saltaria.
     const volumeAtual = this.gFundo.gain.value;
-    this.gFundo.gain.cancelScheduledValues(ctx.currentTime);
-    this.gFundo.gain.setValueAtTime(volumeAtual, ctx.currentTime);
-    this.gFundo.gain.linearRampToValueAtTime(querFundo ? this.config.volFundo : 0, ctx.currentTime + 1.5);
+    this.gFundo.gain.cancelScheduledValues(fundo.currentTime);
+    this.gFundo.gain.setValueAtTime(volumeAtual, fundo.currentTime);
+    this.gFundo.gain.linearRampToValueAtTime(querFundo ? this.config.volFundo : 0, fundo.currentTime + 1.5);
     if (querFundo && this.gDestaque) {
-      this.gFundo.connect(ctx.destination);
-      this.musica ??= new Musica(ctx, this.gDestaque);
+      this.musica ??= new Musica(fundo, this.gDestaque);
       this.musica.tocar();
     } else this.musica?.parar();
-    if (this.deveTocar()) void ctx.resume();
+    if (this.deveTocarEfeitos()) void ctx.resume();
+    if (querFundo) void fundo.resume();
     // Depois que o volume baixa, desliga o que não deve tocar, para não gastar CPU. Cada mudança recomeça a
     // espera: a de uma mudança anterior cortaria a descida no meio.
     window.clearTimeout(this.desligar);
     this.desligar = window.setTimeout(() => {
-      if (!this.deveTocar()) void ctx.suspend();
-      if (!this.deveTocarFundo()) this.gFundo?.disconnect();
+      if (!this.deveTocarEfeitos()) void ctx.suspend();
+      if (!this.deveTocarFundo()) void fundo.suspend();
     }, 1800);
   }
 
@@ -395,8 +402,8 @@ class Som {
     return this.config.fundo && !this.jogando && !this.foraDaTela();
   }
 
-  private deveTocar(): boolean {
-    return !this.jogando && !this.foraDaTela() && (this.config.efeitos || this.config.fundo);
+  private deveTocarEfeitos(): boolean {
+    return !this.jogando && !this.foraDaTela() && this.config.efeitos;
   }
 }
 

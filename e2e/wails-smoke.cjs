@@ -58,8 +58,11 @@ async function aguardarDepurador(url, app) {
       window.__audios = [];
       window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); window.__audios.push(this); } };
     });
+    // Recarregar com a primeira abertura ainda em curso faria uma navegação cancelar a outra.
+    const boasVindas = page.getByRole("heading", { name: "Vamos guardar seus saves com segurança" });
+    await boasVindas.waitFor({ state: "attached", timeout: 15000 });
     await page.reload();
-    await page.getByRole("heading", { name: "Vamos guardar seus saves com segurança" }).waitFor({ state: "attached", timeout: 15000 });
+    await boasVindas.waitFor({ state: "attached", timeout: 15000 });
     const audio = () => page.evaluate(() => ({ escondida: document.hidden, estados: window.__audios.map((a) => a.state) }));
     await page.waitForTimeout(1500);
     const naBandeja = await audio();
@@ -78,7 +81,9 @@ async function aguardarDepurador(url, app) {
     console.log("ok   abrir de novo mostra o app que estava na bandeja, sem criar outro");
     const esperarSom = async (tocando, falha) => {
       const prazo = Date.now() + 5000;
-      while ((await audio()).estados.includes("running") !== tocando) {
+      // São dois áudios, o da música e o dos efeitos: os dois tocam ou os dois param.
+      const pronto = ({ estados }) => estados.length === 2 && estados.every((e) => (e === "running") === tocando);
+      while (!pronto(await audio())) {
         if (Date.now() > prazo) throw new Error(`${falha}: ${JSON.stringify(await audio())}`);
         await page.waitForTimeout(100);
       }
