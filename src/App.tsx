@@ -17,6 +17,8 @@ import { Conquistas } from "./screens/Conquistas";
 import { ConquistasHub } from "./screens/ConquistasHub";
 import { Conflito, Configuracoes, EditarJogo, Opcoes, PararJogo, Remover, SemSync, Sobre, Travado, Versoes } from "./screens/Dialogos";
 import { corDoNome, Inicio, jogosDaSecao, SECOES } from "./screens/Inicio";
+import { EscolherOpcao, TecladoNaTela } from "./screens/Entrada";
+import { Comandos } from "./screens/Imersivo";
 import { Wizard } from "./screens/Wizard";
 
 // Os ouvintes de teclado e controle são globais e só podem ser registrados uma vez
@@ -37,6 +39,7 @@ type Camada =
   | { tipo: "remover"; jogo: Game }
   | { tipo: "parar"; jogo: Game }
   | { tipo: "conflito"; jogo: Game; local?: ResumoLadoConflito; nuvem?: ResumoLadoConflito; semAbrir?: boolean }
+  | { tipo: "comandos" }
   | { tipo: "travado"; jogo: Game; pc: string }
   | { tipo: "semsync"; jogo: Game; mensagem: string };
 
@@ -67,6 +70,8 @@ export default function App() {
   const arteFundo = heroFundo ?? capaFundo;
   const acoes = useRef<(acao: string) => void>(() => {});
 
+  // Campo que o controle quer preencher: uma lista ou um texto.
+  const [campo, setCampo] = useState<HTMLSelectElement | HTMLInputElement | null>(null);
 
   const pedido = useRef(0);
   const carregar = useCallback(async () => {
@@ -147,11 +152,19 @@ export default function App() {
     if (!raiz.current || entradaIniciada) return;
     entradaIniciada = true;
     focus.init(raiz.current);
-    const tratar = (acao: string) => {
+    const tratar = (acao: string, { controle = false }: { controle?: boolean } = {}) => {
       if (acao === "up" || acao === "down" || acao === "left" || acao === "right") {
         if (!focus.move(acao)) som.tocar("limite", focus.current() as Element | null);
       }
-      else if (acao === "confirm") (focus.current() as HTMLElement | null)?.click();
+      else if (acao === "pageUp" || acao === "pageDown") {
+        if (!focus.page(acao === "pageUp" ? -1 : 1)) som.tocar("limite", focus.current() as Element | null);
+      } else if (acao === "confirm") {
+        const el = focus.current() as HTMLElement | null;
+        if (el instanceof HTMLSelectElement || (controle && el instanceof HTMLInputElement && el.type !== "checkbox")) {
+          som.tocar("painel");
+          setCampo(el);
+        } else el?.click();
+      }
       else if (acao === "back") {
         if (voltar()) som.tocar("voltar");
         else acoes.current("back");
@@ -161,7 +174,7 @@ export default function App() {
     initInput({ onDevice: (d: "keyboard" | "xbox" | "ps") => setDispositivo(d), onAction: tratar, gamepad: emMock });
     void aoUsarControle((acao, d) => {
       setDispositivo(/ps|playstation|dualsense|dualshock/i.test(d) ? "ps" : "xbox");
-      tratar(acao);
+      tratar(acao, { controle: true });
     });
     document.addEventListener("sgs:focus", (e) => som.tocar("foco", (e as CustomEvent<Element>).detail));
     // Som genérico do clique. As ações com som próprio tocam antes e têm preferência.
@@ -290,7 +303,7 @@ export default function App() {
 
   // Atalhos de tela (teclado, controle e cliques na legenda). Só valem sem diálogo aberto.
   acoes.current = (acao: string) => {
-    if (camadas.length > 0 || !estado || estado.pasta_sync === null) return;
+    if (camadas.length > 0 || campo || !estado || estado.pasta_sync === null) return;
     const atual = focus.current() as HTMLElement | null;
     const idFocado = Number(atual?.closest<HTMLElement>("[data-game], [data-game-ctx]")?.dataset.game ?? atual?.closest<HTMLElement>("[data-game-ctx]")?.dataset.gameCtx);
     const jogo = jogos.find((j) => j.id === idFocado) ?? destaque;
@@ -319,7 +332,8 @@ export default function App() {
         abrir({ tipo: "adicionar" });
         break;
       case "search":
-        if (tela === "biblioteca") {
+        if (jogos.length > 0) {
+          setTela("biblioteca");
           window.requestAnimationFrame(() => {
             const campo = raiz.current?.querySelector<HTMLInputElement>("input[aria-label='Buscar jogo pelo nome']");
             if (campo) focus.focus(campo);
@@ -339,6 +353,9 @@ export default function App() {
         break;
       case "quick":
         abrir({ tipo: "central" });
+        break;
+      case "help":
+        abrir({ tipo: "comandos" });
         break;
       case "settings":
         abrir({ tipo: "config" });
@@ -660,6 +677,8 @@ export default function App() {
                 }}
               />
             );
+          case "comandos":
+            return <Comandos key={i} dispositivo={dispositivo} onClose={fechar} />;
           case "travado":
             return (
               <Travado
@@ -687,6 +706,9 @@ export default function App() {
             );
         }
       })}
+
+      {campo instanceof HTMLSelectElement && <EscolherOpcao lista={campo} onClose={() => setCampo(null)} />}
+      {campo instanceof HTMLInputElement && <TecladoNaTela campo={campo} onClose={() => setCampo(null)} />}
     </div>
   );
 }

@@ -1009,3 +1009,70 @@
 	background: var(--sgs-surface);
 	color: var(--sgs-text);
 }
+
+/* Escolha de opção e teclado na tela, para o controle. */
+.opcao-marca {
+	display: inline-grid;
+	width: 1.35rem;
+}
+
+.teclado-texto {
+	display: block;
+	min-height: 3rem;
+	margin-bottom: 1rem;
+	padding: 0.65rem 1rem;
+	border: 1px solid var(--sgs-border-strong);
+	border-radius: var(--sgs-radius-m);
+	font-size: 1.2rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.teclado,
+.teclado-linha {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.teclado {
+	flex-direction: column;
+}
+
+.teclado-linha .btn {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 0 0.2rem;
+	border-radius: 0.6rem;
+}
+
+/* A última linha tem palavras: cada botão cresce a partir do próprio texto. */
+.teclado-linha:last-child .btn {
+	flex-basis: auto;
+	padding: 0 0.5rem;
+}
+
+.teclado-linha .btn[aria-pressed="true"] {
+	border-color: var(--sgs-accent);
+}
+
+.comandos {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+	gap: 0.8rem 1.5rem;
+	margin: 0.5rem 0 1.5rem;
+}
+
+.comandos > div {
+	display: flex;
+	align-items: center;
+	gap: 0.8rem;
+}
+
+.comandos dt {
+	flex: none;
+	min-width: 5.2rem;
+}
+
+.comandos dd {
+	margin: 0;
+}

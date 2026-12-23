@@ -150,6 +150,24 @@ export function move(dir) {
 	return true;
 }
 
+/** Anda vários itens de uma vez: na horizontal dentro de uma faixa, na vertical no resto. */
+export function page(sentido) {
+	const faixa = cur?.closest('[data-scroll="x"]');
+	const dir = faixa ? (sentido < 0 ? "left" : "right") : sentido < 0 ? "up" : "down";
+	let andou = false;
+	for (let i = 0; i < 4; i++) {
+		// Na faixa, o salto para na ponta dela em vez de pular para outra parte da tela.
+		const antes = cur;
+		if (!move(dir)) break;
+		if (faixa && !faixa.contains(cur)) {
+			focus(antes);
+			break;
+		}
+		andou = true;
+	}
+	return andou;
+}
+
 // Seletor que reencontra o "mesmo" elemento depois que a tela for redesenhada.
 const KEY_ATTRS = ["game", "rail", "section", "libtab", "action", "click", "toggle"];
 function keyOf(el) {

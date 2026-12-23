@@ -778,6 +778,70 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   assert.equal(await page.locator(".card").count(), 1);
 });
 
+// Controle simulado: o app lê navigator.getGamepads a cada quadro quando roda no navegador.
+async function comControle(page) {
+  await page.addInitScript(() => {
+    const botoes = Array.from({ length: 17 }, () => ({ pressed: false }));
+    navigator.getGamepads = () => [{ id: "Xbox", buttons: botoes, axes: [0, 0] }];
+    // Espera quadros, não tempo: o app só vê o botão quando desenha, e um quadro lento perderia o toque.
+    window.__botao = (i, v) => new Promise((ok) => {
+      botoes[i].pressed = v;
+      requestAnimationFrame(() => requestAnimationFrame(() => ok()));
+    });
+  });
+  return async (i) => {
+    await page.evaluate((n) => window.__botao(n, true), i);
+    await page.evaluate((n) => window.__botao(n, false), i);
+  };
+}
+
+teste("listas: teclado e controle escolhem uma opção", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("Control+,");
+  const lista = page.getByLabel("Versões guardadas por jogo");
+  await lista.focus();
+  await page.keyboard.press("Enter");
+  const opcoes = page.getByRole("dialog", { name: "Versões guardadas por jogo" });
+  await opcoes.getByRole("button", { name: "As 20 mais recentes" }).click();
+  await page.getByText(/20 versões mais recentes/).waitFor();
+  assert.equal(await lista.inputValue(), "20");
+  await lista.focus();
+  await apertar(0);
+  await opcoes.waitFor();
+  await apertar(13);
+  await apertar(0);
+  await opcoes.waitFor({ state: "detached" });
+  await page.waitForFunction((el) => el.value === "10", await lista.elementHandle());
+  await lista.focus();
+  await apertar(0);
+  await opcoes.waitFor();
+  await apertar(1);
+  await opcoes.waitFor({ state: "detached" });
+  assert.equal(await lista.inputValue(), "10", "voltar não muda a escolha");
+});
+
+teste("controle: busca com o teclado na tela, salta itens e mostra os comandos", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  await apertar(7);
+  assert.notEqual(await page.evaluate(() => document.activeElement.dataset.game), "5", "RT anda pela faixa");
+  await apertar(10);
+  await page.getByRole("dialog", { name: "Comandos" }).waitFor();
+  await apertar(1);
+  await apertar(8);
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Buscar jogo pelo nome");
+  await apertar(0);
+  const teclado = page.getByRole("dialog", { name: "Buscar jogo pelo nome" });
+  for (const c of "had") await teclado.getByRole("button", { name: c, exact: true }).click();
+  await teclado.getByRole("button", { name: "Pronto" }).click();
+  assert.equal(await page.locator(".card").count(), 1);
+  assert.equal(await page.getByLabel("Buscar jogo pelo nome").inputValue(), "had");
+});
+
 teste("conflito achado fora do jogo: avisa e resolve sem abrir", async (page) => {
   await page.goto(`${BASE}?cenario=conflito-fora`);
   await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();

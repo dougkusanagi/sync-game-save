@@ -88,10 +88,10 @@ export function initInput({ onAction, onDevice, gamepad = true }) {
 		if (!h) {
 			held.set(action, { next: t + FIRST_DELAY });
 			onDevice(kind);
-			onAction(action, { repeat: false });
+			onAction(action, { repeat: false, controle: true });
 		} else if (REPEATS.has(action) && t >= h.next) {
 			h.next = t + REPEAT_EVERY;
-			onAction(action, { repeat: true });
+			onAction(action, { repeat: true, controle: true });
 		}
 	}
 
