@@ -368,6 +368,34 @@ teste("som: desligar e mudar o volume fica guardado depois de recarregar", async
   assert.equal(await page.getByRole("checkbox", { name: "Música ambiente" }).isChecked(), false);
 });
 
+teste("música: toca depois do primeiro clique e silencia ao ser desligada", async (page) => {
+  // Mede o que chega à saída de áudio, sem depender de alto-falante.
+  await page.addInitScript(() => {
+    const conectar = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destino, ...resto) {
+      if (destino instanceof AudioDestinationNode) {
+        window.__medidor ??= new AnalyserNode(this.context, { fftSize: 4096 });
+        conectar.call(this, window.__medidor);
+      }
+      return conectar.call(this, destino, ...resto);
+    };
+    window.__pico = () => {
+      if (!window.__medidor) return 0;
+      const d = new Float32Array(4096);
+      window.__medidor.getFloatTimeDomainData(d);
+      return d.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+    };
+  });
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.waitForFunction(() => window.__pico() > 0.01);
+  await page.getByRole("checkbox", { name: "Sons da interface" }).uncheck();
+  await page.getByRole("checkbox", { name: "Música ambiente" }).uncheck();
+  await page.waitForFunction(() => window.__pico() < 0.0001);
+  await page.getByRole("checkbox", { name: "Música ambiente" }).check();
+  await page.waitForFunction(() => window.__pico() > 0.01);
+});
+
 teste("teclado: Esc fecha o diálogo e devolve o foco ao botão de origem", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   const botao = page.getByRole("button", { name: "Configurações" });

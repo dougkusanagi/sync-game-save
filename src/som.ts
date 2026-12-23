@@ -2,8 +2,10 @@
 // - Efeitos: notas de marimba e vidro, todas na escala do fundo. Os frequentes são curtos e baixos;
 //   só os raros (abrir o jogo, save enviado) têm mais presença.
 // - Contra o cansaço: variações, posição na tela e volume menor quando o som se repete.
-// - Fundo: acorde contínuo que troca uma nota por vez, com sinos esparsos, sem batida.
+// - Fundo: música composta na hora, em src/musica.ts.
 // - Volume baixo por padrão, controles separados, e silêncio com o jogo aberto ou a janela escondida.
+
+import { Musica, TAXA } from "./musica";
 
 export type ConfigSom = { efeitos: boolean; volEfeitos: number; fundo: boolean; volFundo: number };
 
@@ -188,7 +190,8 @@ class Som {
   private ctx: AudioContext | null = null;
   private gEfeitos: GainNode | null = null;
   private gFundo: GainNode | null = null;
-  private fundoIniciado = false;
+  private musica: Musica | null = null;
+  private desligar: number | undefined;
   private jogando = false;
   private escondida = false;
   private mesa: Mesa | null = null;
@@ -285,7 +288,7 @@ class Som {
   private garantirContexto(): void {
     if (this.ctx || typeof AudioContext === "undefined") return;
     try {
-      this.ctx = new AudioContext();
+      this.ctx = new AudioContext({ sampleRate: TAXA });
     } catch {
       return;
     }
@@ -294,7 +297,6 @@ class Som {
     this.mesa = montarMesa(this.ctx, this.gEfeitos);
     this.gFundo = this.ctx.createGain();
     this.gFundo.gain.value = 0;
-    this.gFundo.connect(this.ctx.destination);
   }
 
   private aplicar(): void {
@@ -302,83 +304,34 @@ class Som {
     if (!ctx || !this.gEfeitos || !this.gFundo) return;
     const silencio = this.jogando || this.escondida;
     this.gEfeitos.gain.value = this.config.efeitos && !silencio ? this.config.volEfeitos : 0;
-    const querFundo = this.config.fundo && !silencio;
+    const querFundo = this.deveTocarFundo();
     // Sobe e desce devagar para não dar estalo.
     // Parte do volume deste instante: sem esse ponto, a rampa contaria desde a mudança anterior e saltaria.
     const volumeAtual = this.gFundo.gain.value;
     this.gFundo.gain.cancelScheduledValues(ctx.currentTime);
     this.gFundo.gain.setValueAtTime(volumeAtual, ctx.currentTime);
     this.gFundo.gain.linearRampToValueAtTime(querFundo ? this.config.volFundo : 0, ctx.currentTime + 1.5);
-    if (querFundo) this.iniciarFundo();
+    if (querFundo) {
+      this.gFundo.connect(ctx.destination);
+      this.musica ??= new Musica(ctx, this.gFundo);
+      this.musica.tocar();
+    } else this.musica?.parar();
     if (this.deveTocar()) void ctx.resume();
-    else {
-      // Suspende só quando nada deve tocar, para não gastar CPU. O estado pode mudar na espera.
-      window.setTimeout(() => {
-        if (!this.deveTocar()) void ctx.suspend();
-      }, 1800);
-    }
+    // Depois que o volume baixa, desliga o que não deve tocar, para não gastar CPU. Cada mudança recomeça a
+    // espera: a de uma mudança anterior cortaria a descida no meio.
+    window.clearTimeout(this.desligar);
+    this.desligar = window.setTimeout(() => {
+      if (!this.deveTocar()) void ctx.suspend();
+      if (!this.deveTocarFundo()) this.gFundo?.disconnect();
+    }, 1800);
+  }
+
+  private deveTocarFundo(): boolean {
+    return this.config.fundo && !this.jogando && !this.escondida;
   }
 
   private deveTocar(): boolean {
     return !this.jogando && !this.escondida && (this.config.efeitos || this.config.fundo);
-  }
-
-  /** Acorde de 4 vozes graves. A cada 16–30 s, uma voz some, troca de nota e volta. */
-  private iniciarFundo(): void {
-    if (this.fundoIniciado || !this.ctx || !this.gFundo) return;
-    this.fundoIniciado = true;
-    const ctx = this.ctx;
-    const filtro = ctx.createBiquadFilter();
-    filtro.type = "lowpass";
-    filtro.frequency.value = 900;
-    filtro.connect(this.gFundo);
-    const vozes = [
-      { notas: [110, 98], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
-      { notas: [N.mi3, 146.83, N.sol3], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
-      { notas: [N.la3, N.do4, N.sol3], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
-      { notas: [N.mi4, N.re4, N.do4], g: ctx.createGain(), oscs: [] as OscillatorNode[] },
-    ];
-    for (const v of vozes) {
-      v.g.connect(filtro);
-      for (const desafino of [-4, 4]) {
-        const osc = ctx.createOscillator();
-        osc.frequency.value = v.notas[0];
-        osc.detune.value = desafino;
-        const g = ctx.createGain();
-        g.gain.value = 0.05;
-        // Respiração lenta do volume (um ciclo a cada 12–30 s).
-        const lfo = ctx.createOscillator();
-        lfo.frequency.value = 1 / (12 + Math.random() * 18);
-        const prof = ctx.createGain();
-        prof.gain.value = 0.035;
-        lfo.connect(prof).connect(g.gain);
-        osc.connect(g).connect(v.g);
-        osc.start();
-        lfo.start();
-        v.oscs.push(osc);
-      }
-    }
-    const trocar = () => {
-      if (ctx.state === "running") {
-        const v = vozes[Math.floor(Math.random() * vozes.length)];
-        const nota = v.notas[Math.floor(Math.random() * v.notas.length)];
-        const t = ctx.currentTime;
-        v.g.gain.cancelScheduledValues(t);
-        v.g.gain.setValueAtTime(v.g.gain.value, t);
-        v.g.gain.linearRampToValueAtTime(0, t + 5);
-        for (const o of v.oscs) o.frequency.setValueAtTime(nota, t + 5);
-        v.g.gain.linearRampToValueAtTime(1, t + 11);
-      }
-      window.setTimeout(trocar, 16000 + Math.random() * 14000);
-    };
-    window.setTimeout(trocar, 16000);
-    // Sinos bem baixos e esparsos, para o acorde não parecer parado.
-    const sinos = montarMesa(ctx, this.gFundo);
-    const sino = () => {
-      if (ctx.state === "running") agendar(ctx, sinos, "aba", ctx.currentTime + 0.02, { variante: Math.floor(Math.random() * 3), ganho: 0.5, afinacao: 0.5, pan: Math.random() - 0.5 });
-      window.setTimeout(sino, 14000 + Math.random() * 22000);
-    };
-    window.setTimeout(sino, 12000);
   }
 }
 
