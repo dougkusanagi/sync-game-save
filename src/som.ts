@@ -304,7 +304,10 @@ class Som {
     this.gEfeitos.gain.value = this.config.efeitos && !silencio ? this.config.volEfeitos : 0;
     const querFundo = this.config.fundo && !silencio;
     // Sobe e desce devagar para não dar estalo.
+    // Parte do volume deste instante: sem esse ponto, a rampa contaria desde a mudança anterior e saltaria.
+    const volumeAtual = this.gFundo.gain.value;
     this.gFundo.gain.cancelScheduledValues(ctx.currentTime);
+    this.gFundo.gain.setValueAtTime(volumeAtual, ctx.currentTime);
     this.gFundo.gain.linearRampToValueAtTime(querFundo ? this.config.volFundo : 0, ctx.currentTime + 1.5);
     if (querFundo) this.iniciarFundo();
     if (this.deveTocar()) void ctx.resume();
