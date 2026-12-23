@@ -683,6 +683,21 @@ export function Configuracoes({ estado, temas, onTema, onClose, onMudou, onSobre
           />
           <span>Abrir junto com o sistema, só na bandeja</span>
         </label>
+        <label className="opcao chave">
+          <input
+            type="checkbox"
+            data-f
+            checked={estado.abrir_em_tela_cheia}
+            onChange={(e) => {
+              const ligar = e.target.checked;
+              void rodar(async () => {
+                await api.definirAbrirEmTelaCheia(ligar);
+                return ligar ? "O app vai abrir em tela cheia." : "O app vai abrir em janela.";
+              });
+            }}
+          />
+          <span>Abrir em tela cheia (F11 ou Start no controle alterna)</span>
+        </label>
         <div className="campo">
           Registros de sincronização
           <div className="linha">

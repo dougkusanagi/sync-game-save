@@ -5,7 +5,7 @@ O Sync Game Save é um app de desktop (Windows; Linux a definir) que guarda e si
 ```mermaid
 flowchart LR
   usuario[Usuário] --> ui[Interface React + Vite<br/>src/]
-  ui -- "bindings Wails e eventos<br/>jogo-estado, controle-acao,<br/>saves-estado" --> app[App Wails em Go<br/>main.go e app_*.go]
+  ui -- "bindings Wails e eventos<br/>jogo-estado, controle-acao,<br/>saves-estado, tela-cheia" --> app[App Wails em Go<br/>main.go e app_*.go]
   cli[CLI sgs<br/>cmd/sgs] --> cli_pkg[internal/cli]
   cli_pkg --> core
   app --> core[Núcleo de sync<br/>internal/core]

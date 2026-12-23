@@ -1076,3 +1076,92 @@
 .comandos dd {
 	margin: 0;
 }
+
+/* Modo imersivo: o menu lateral só aparece com foco ou com o mouse na borda. */
+[data-sem-mouse],
+[data-sem-mouse] * {
+	cursor: none !important;
+}
+
+@media (min-width: 52.01rem) {
+	.app[data-imersivo] {
+		grid-template-columns: 0 minmax(0, 1fr);
+	}
+
+	[data-imersivo] .rail {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: var(--pad);
+		opacity: 0;
+		transform: translateX(-1rem);
+		transition:
+			opacity var(--sgs-dur),
+			transform var(--sgs-dur) var(--sgs-ease);
+	}
+
+	[data-imersivo] .rail:hover,
+	[data-imersivo] .rail:focus-within {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+[data-imersivo] .pc-nome {
+	display: none;
+}
+
+.app > :is(.rail, .topbar, .conteudo, .legend) {
+	transition: opacity var(--sgs-dur-slow);
+}
+
+.app[data-descanso] > :is(.rail, .topbar, .conteudo, .legend) {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.descanso {
+	position: fixed;
+	inset: 0;
+	z-index: 70;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 2rem;
+	padding: 4rem clamp(2rem, 6vw, 5rem);
+	background: linear-gradient(0deg, rgb(0 0 0 / 0.6), transparent 55%);
+	color: #fff;
+	animation: aparecer calc(var(--sgs-dur-slow) * 3) ease;
+}
+
+.descanso-hora {
+	order: 1;
+	display: flex;
+	flex-direction: column;
+}
+
+.descanso-hora strong {
+	font-size: 5.5rem;
+	font-weight: 300;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+
+.descanso-hora span {
+	margin-top: 0.6rem;
+	font-size: 1.3rem;
+}
+
+.descanso img {
+	max-width: 22rem;
+	max-height: 7rem;
+	object-fit: contain;
+	object-position: left bottom;
+	filter: drop-shadow(0 0.5rem 2rem rgb(0 0 0 / 0.6));
+}
+
+.descanso p {
+	margin: 0;
+	max-width: 40rem;
+	font-size: 2.2rem;
+	font-weight: 700;
+}

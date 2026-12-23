@@ -64,13 +64,24 @@ func (App) Jogar(id int64, opcoes *OpcoesJogar) (ResultadoJogar, error) {
 	if opcoes != nil {
 		o = *opcoes
 	}
-	emit := func(estado string) { emitirEstado(JogoEstado{ID: id, Estado: estado}) }
+	voltar := sync.OnceFunc(trazerDeVolta)
+	jogou := false
+	emit := func(estado string) {
+		emitirEstado(JogoEstado{ID: id, Estado: estado})
+		jogou = jogou || estado == "jogando"
+		if estado == "salvando" {
+			voltar()
+		}
+	}
 	// Jogos da Steam fecham e voltam pela Steam: a espera cobre esse intervalo.
 	r, err := jogar(pastaDados(), id, o, 15*time.Second, 2*time.Minute, emit)
 	if err != nil {
 		emit("erro")
 	} else {
 		emit("pronto")
+	}
+	if jogou {
+		voltar()
 	}
 	if err == nil && r.Kind == "finished" {
 		// Depois de jogar, as conquistas mudam: atualiza o cache sem travar a resposta.

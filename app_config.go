@@ -24,6 +24,9 @@ type EstadoApp struct {
 	// ManterVersoes é quantas versões guardar por jogo; 0 guarda todas.
 	ManterVersoes     int  `json:"manter_versoes"`
 	IniciarComSistema bool `json:"iniciar_com_sistema"`
+	// TelaCheia é o estado da janela agora; AbrirEmTelaCheia, a preferência para a próxima abertura.
+	TelaCheia        bool `json:"tela_cheia"`
+	AbrirEmTelaCheia bool `json:"abrir_em_tela_cheia"`
 }
 
 type VerificacaoPasta struct {
@@ -96,6 +99,10 @@ func (App) Estado() (EstadoApp, error) {
 		return state, err
 	}
 	state.IniciarComSistema = iniciaComSistema()
+	state.TelaCheia = janela != nil && janela.IsFullscreen()
+	if state.AbrirEmTelaCheia, err = abreEmTelaCheia(lib); err != nil {
+		return state, err
+	}
 	if _, err := os.Stat(filepath.Join(pastaDados(), "catalog.db")); err == nil {
 		state.CatalogoPronto = true
 	} else if !errors.Is(err, os.ErrNotExist) {

@@ -37,6 +37,8 @@ export type Estado = {
   /** Versões guardadas por jogo na pasta de sincronização; 0 guarda todas. */
   manter_versoes: number;
   iniciar_com_sistema: boolean;
+  tela_cheia: boolean;
+  abrir_em_tela_cheia: boolean;
 };
 
 export type Nivel = "Common" | "Uncommon" | "Rare" | "UltraRare";
@@ -183,6 +185,8 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       definir_chave_steamgriddb: { metodo: "DefinirChaveSteamGridDB", argumentos: [args?.chave] },
       definir_manter_versoes: { metodo: "DefinirManterVersoes", argumentos: [args?.quantidade] },
       definir_iniciar_com_sistema: { metodo: "DefinirIniciarComSistema", argumentos: [args?.ligar] },
+      definir_tela_cheia: { metodo: "DefinirTelaCheia", argumentos: [args?.ligar] },
+      definir_abrir_em_tela_cheia: { metodo: "DefinirAbrirEmTelaCheia", argumentos: [args?.ligar] },
       estados_dos_saves: { metodo: "EstadosDosSaves", argumentos: [] },
       lados_do_conflito: { metodo: "LadosDoConflito", argumentos: [args?.id] },
       resolver_conflito: { metodo: "ResolverConflito", argumentos: [args?.id, args?.escolha] },
@@ -255,6 +259,8 @@ export const api = {
   definirChaveSteamGridDB: (chave: string) => call<void>("definir_chave_steamgriddb", { chave }),
   definirManterVersoes: (quantidade: number) => call<void>("definir_manter_versoes", { quantidade }),
   definirIniciarComSistema: (ligar: boolean) => call<void>("definir_iniciar_com_sistema", { ligar }),
+  definirTelaCheia: (ligar: boolean) => call<void>("definir_tela_cheia", { ligar }),
+  definirAbrirEmTelaCheia: (ligar: boolean) => call<void>("definir_abrir_em_tela_cheia", { ligar }),
   estadosDosSaves: () => call<EstadoSave[]>("estados_dos_saves"),
   ladosDoConflito: (id: number) => call<{ local: ResumoLadoConflito; cloud: ResumoLadoConflito }>("lados_do_conflito", { id }),
   resolverConflito: (id: number, escolha: "local" | "nuvem") => call<void>("resolver_conflito", { id, escolha }),
@@ -335,6 +341,7 @@ function aoReceber<T>(nome: string, fn: (dados: T) => void): Promise<() => void>
 
 /** O app percebeu que algum save mudou ou enviou um sozinho. */
 export const aoMudarSaves = (fn: () => void) => aoReceber<unknown>("saves-estado", () => fn());
+export const aoMudarTelaCheia = (fn: (ligada: boolean) => void) => aoReceber<boolean>("tela-cheia", fn);
 
 /** Mensagem de erro em português, venha do Go (texto) ou do navegador. */
 export function textoDoErro(e: unknown): string {

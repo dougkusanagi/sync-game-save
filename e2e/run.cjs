@@ -842,6 +842,46 @@ teste("controle: busca com o teclado na tela, salta itens e mostra os comandos",
   assert.equal(await page.getByLabel("Buscar jogo pelo nome").inputValue(), "had");
 });
 
+teste("tela cheia: F11, Start e botão alternam, e o menu lateral aparece com o foco", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  const app = page.locator(".app");
+  await page.keyboard.press("F11");
+  await page.locator(".app[data-imersivo]").waitFor();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".rail")).opacity === "0");
+  await page.getByRole("button", { name: "Biblioteca", exact: true }).first().focus();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".rail")).opacity === "1");
+  await apertar(9);
+  await page.locator(".app:not([data-imersivo])").waitFor();
+  await page.getByRole("button", { name: "Tela cheia" }).click();
+  await page.getByRole("button", { name: "Sair da tela cheia" }).waitFor();
+  // Em tela cheia, o fim do jogo é confirmado na tela.
+  await page.getByRole("button", { name: /^Hades/ }).hover();
+  await page.locator(".hero").getByRole("button", { name: "Jogar" }).click();
+  await page.locator(".toast").getByText("Hades: Save enviado para a pasta de sincronização.").waitFor();
+  assert.equal(await app.getAttribute("data-imersivo"), "true");
+});
+
+teste("tela cheia: descansa sem uso e o primeiro botão só acorda", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=preview&descanso=900`);
+  await page.waitForSelector(".cap");
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator(".descanso").count(), 0, "em janela não há tela de descanso");
+  await apertar(9);
+  await page.locator(".descanso").waitFor();
+  await page.evaluate(contarPartidas);
+  await apertar(0);
+  await page.locator(".descanso").waitFor({ state: "detached" });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".hero").getByRole("button", { name: "Jogar" }).isEnabled(), true, "o botão que acorda não abre o jogo");
+  await page.keyboard.press("F1");
+  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator(".descanso").count(), 0, "um diálogo aberto impede o descanso");
+});
+
 teste("conflito achado fora do jogo: avisa e resolve sem abrir", async (page) => {
   await page.goto(`${BASE}?cenario=conflito-fora`);
   await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();

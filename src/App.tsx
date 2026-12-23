@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { api, aoMudarEstadoDoJogo, aoMudarSaves, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
+import { api, aoMudarEstadoDoJogo, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { Marca } from "./Marca";
 import { useArte } from "./useCapa";
@@ -18,7 +18,7 @@ import { ConquistasHub } from "./screens/ConquistasHub";
 import { Conflito, Configuracoes, EditarJogo, Opcoes, PararJogo, Remover, SemSync, Sobre, Travado, Versoes } from "./screens/Dialogos";
 import { corDoNome, Inicio, jogosDaSecao, SECOES } from "./screens/Inicio";
 import { EscolherOpcao, TecladoNaTela } from "./screens/Entrada";
-import { Comandos } from "./screens/Imersivo";
+import { Comandos, Descanso, useDescanso } from "./screens/Imersivo";
 import { Wizard } from "./screens/Wizard";
 
 // Os ouvintes de teclado e controle são globais e só podem ser registrados uma vez
@@ -70,8 +70,15 @@ export default function App() {
   const arteFundo = heroFundo ?? capaFundo;
   const acoes = useRef<(acao: string) => void>(() => {});
 
+  const [imersivo, setImersivo] = useState(false);
+  // Sem o mouse, o cursor parado sobre a arte só atrapalha.
+  const [semMouse, setSemMouse] = useState(false);
   // Campo que o controle quer preencher: uma lista ou um texto.
   const [campo, setCampo] = useState<HTMLSelectElement | HTMLInputElement | null>(null);
+  const emUso = Object.values(cards).some(Boolean);
+  const [descansando, acordar] = useDescanso(imersivo && !emUso && camadas.length === 0 && campo === null);
+  const acordarRef = useRef(acordar);
+  acordarRef.current = acordar;
 
   const pedido = useRef(0);
   const carregar = useCallback(async () => {
@@ -80,6 +87,7 @@ export default function App() {
       const [e, j] = await Promise.all([api.estado(), api.listarJogos()]);
       if (n !== pedido.current) return;
       setEstado(e);
+      setImersivo(e.tela_cheia);
       // Mantém a última comparação até a nova chegar: conferir os arquivos pode demorar.
       setJogos((antes) => j.map((g) => ({ ...g, save: antes.find((a) => a.id === g.id && a.last_sync_at === g.last_sync_at && a.last_played_at === g.last_played_at)?.save })));
       setFalha(null);
@@ -92,9 +100,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const tirar = aoMudarSaves(() => void carregar());
-    return () => void tirar.then((f) => f());
+    const tirar = [aoMudarSaves(() => void carregar()), aoMudarTelaCheia(setImersivo)];
+    return () => tirar.forEach((p) => void p.then((f) => f()));
   }, [carregar]);
+
+  useEffect(() => {
+    const mexer = (e: PointerEvent) => {
+      if (e.movementX || e.movementY) setSemMouse(false);
+    };
+    window.addEventListener("pointermove", mexer, { passive: true });
+    return () => window.removeEventListener("pointermove", mexer);
+  }, []);
 
   useEffect(() => {
     void carregar();
@@ -153,6 +169,9 @@ export default function App() {
     entradaIniciada = true;
     focus.init(raiz.current);
     const tratar = (acao: string, { controle = false }: { controle?: boolean } = {}) => {
+      setSemMouse(true);
+      // Na tela de descanso, o primeiro botão só acorda o app.
+      if (acordarRef.current()) return;
       if (acao === "up" || acao === "down" || acao === "left" || acao === "right") {
         if (!focus.move(acao)) som.tocar("limite", focus.current() as Element | null);
       }
@@ -214,6 +233,9 @@ export default function App() {
     return () => tirar();
   }, []);
 
+  const imersivoRef = useRef(imersivo);
+  imersivoRef.current = imersivo;
+
   async function escolherSave(jogo: Game) {
     try {
       const lados = await api.ladosDoConflito(jogo.id);
@@ -236,8 +258,8 @@ export default function App() {
     }
   }
 
-  function mostrar(texto: string, tom: "ok" | "warn" | "danger" = "ok") {
-    som.tocar(tom === "danger" ? "erro" : tom === "warn" ? "aviso" : "sucesso");
+  function mostrar(texto: string, tom: "ok" | "warn" | "danger" = "ok", efeito?: "sincronizado") {
+    som.tocar(efeito ?? (tom === "danger" ? "erro" : tom === "warn" ? "aviso" : "sucesso"));
     setAviso({ texto, tom });
     window.setTimeout(() => setAviso((a) => (a?.texto === texto ? null : a)), 9000);
   }
@@ -252,10 +274,14 @@ export default function App() {
       if (r.kind === "conflict") abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud });
       else if (r.kind === "locked") abrir({ tipo: "travado", jogo, pc: r.pc });
       else if (r.local && r.cloud) abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud, semAbrir: true });
-      // Deu tudo certo: nenhum aviso. Só avisa quando o save não foi sincronizado.
+      // Deu tudo certo: em janela, nenhum aviso. Em tela cheia, o app volta à frente e confirma.
       else if (!r.synced) mostrar(`${jogo.name}: ${r.notice}`, "warn");
       // O som volta a ser permitido só depois que o estado "jogando" sai da tela.
-      else window.setTimeout(() => som.tocar("sincronizado"), 200);
+      else
+        window.setTimeout(() => {
+          if (imersivoRef.current) mostrar(`${jogo.name}: ${r.notice}`, "ok", "sincronizado");
+          else som.tocar("sincronizado");
+        }, 200);
     } catch (err) {
       const msg = textoDoErro(err);
       // Pasta de sync fora do ar: oferece jogar mesmo assim, sem tocar nos saves.
@@ -303,6 +329,10 @@ export default function App() {
 
   // Atalhos de tela (teclado, controle e cliques na legenda). Só valem sem diálogo aberto.
   acoes.current = (acao: string) => {
+    if (acao === "menu") {
+      void api.definirTelaCheia(!imersivo).catch((err) => mostrar(textoDoErro(err), "danger"));
+      return;
+    }
     if (camadas.length > 0 || campo || !estado || estado.pasta_sync === null) return;
     const atual = focus.current() as HTMLElement | null;
     const idFocado = Number(atual?.closest<HTMLElement>("[data-game], [data-game-ctx]")?.dataset.game ?? atual?.closest<HTMLElement>("[data-game-ctx]")?.dataset.gameCtx);
@@ -430,7 +460,7 @@ export default function App() {
     trocarSecao(SECOES.findIndex((s) => s.id === "atencao"));
   };
   const proximoTema = temas && (temas.atual === "claro" ? "escuro" : "claro");
-  const g = GLYPHS[dispositivo] as Record<string, string>;
+  const g: Record<string, string> = GLYPHS[dispositivo] as Record<string, string>;
   const legenda: [string, string][] =
     camadas.length > 0
       ? [["confirm", "Selecionar"], ["back", "Voltar"]]
@@ -442,7 +472,7 @@ export default function App() {
   const irPara = (t: "inicio" | "biblioteca") => acoes.current(t === "inicio" ? "home" : "library");
 
   return (
-    <div ref={raiz} className="app" data-tela={tela} data-input={dispositivo}>
+    <div ref={raiz} className="app" data-tela={tela} data-input={dispositivo} data-imersivo={imersivo || undefined} data-descanso={descansando || undefined} data-sem-mouse={(imersivo && semMouse) || undefined}>
       <div className="fundo" aria-hidden="true" style={estiloFundo}>
         <div
           key={arteFundo ?? "sem-arte"}
@@ -511,6 +541,9 @@ export default function App() {
               <Icone nome={proximoTema === "claro" ? "sun" : "moon"} />
             </button>
           )}
+          <button className="btn fraco btn-redondo" data-f aria-label={imersivo ? "Sair da tela cheia" : "Tela cheia"} title={`${imersivo ? "Sair da tela cheia" : "Tela cheia"} (${g.menu})`} onClick={() => acoes.current("menu")}>
+            <Icone nome={imersivo ? "janela" : "telaCheia"} />
+          </button>
           {atualizacao && (
             <button
               className="btn fraco btn-pequeno"
@@ -709,6 +742,7 @@ export default function App() {
 
       {campo instanceof HTMLSelectElement && <EscolherOpcao lista={campo} onClose={() => setCampo(null)} />}
       {campo instanceof HTMLInputElement && <TecladoNaTela campo={campo} onClose={() => setCampo(null)} />}
+      {descansando && <Descanso jogo={destaque} agora={agora} />}
     </div>
   );
 }

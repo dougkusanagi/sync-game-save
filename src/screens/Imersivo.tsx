@@ -1,5 +1,60 @@
+import { useEffect, useState } from "react";
+import type { Game } from "../api";
 import { Dialog } from "../Dialog";
 import { GLYPHS } from "../nav/input.js";
+import { useArte } from "../useCapa";
+
+/** Tempo sem uso até a tela de descanso. `?descanso=` encurta nos testes do navegador. */
+export const ESPERA_DESCANSO = Number(new URLSearchParams(location.search).get("descanso")) || 90_000;
+
+/** Verdadeiro depois de um tempo sem teclado, mouse ou controle. O controle chama `acordar`. */
+export function useDescanso(ativo: boolean): [boolean, () => boolean] {
+  const [parado, setParado] = useState(false);
+  const [mexeu, setMexeu] = useState(0);
+  useEffect(() => {
+    setParado(false);
+    if (!ativo) return;
+    const t = window.setTimeout(() => setParado(true), ESPERA_DESCANSO);
+    return () => window.clearTimeout(t);
+  }, [ativo, mexeu]);
+  useEffect(() => {
+    if (!ativo) return;
+    let ultimo = 0;
+    const usar = (e: Event) => {
+      // Um navegador pode mandar movimento sem o mouse sair do lugar quando a tela muda.
+      if (e instanceof PointerEvent && e.type === "pointermove" && !e.movementX && !e.movementY) return;
+      if (e.timeStamp - ultimo < 1000 && !parado) return;
+      ultimo = e.timeStamp;
+      setMexeu((n) => n + 1);
+    };
+    const eventos = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
+    for (const n of eventos) window.addEventListener(n, usar, { passive: true });
+    return () => {
+      for (const n of eventos) window.removeEventListener(n, usar);
+    };
+  }, [ativo, parado]);
+  return [
+    ativo && parado,
+    () => {
+      setMexeu((n) => n + 1);
+      return ativo && parado;
+    },
+  ];
+}
+
+/** Só a arte, o jogo em destaque e o relógio. Qualquer botão volta ao app, sem acionar nada. */
+export function Descanso({ jogo, agora }: { jogo: Game | null; agora: Date }) {
+  const logo = useArte(jogo, "logo");
+  return (
+    <div className="descanso" role="status" aria-label="Tela de descanso. Pressione qualquer botão para voltar.">
+      <div className="descanso-hora">
+        <strong>{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</strong>
+        <span>{agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>
+      </div>
+      {jogo && (logo ? <img src={logo} alt={jogo.name} /> : <p>{jogo.name}</p>)}
+    </div>
+  );
+}
 
 const COMANDOS: [string, string][] = [
   ["confirm", "Escolher"],
@@ -12,6 +67,7 @@ const COMANDOS: [string, string][] = [
   ["search", "Buscar jogo"],
   ["filter", "Filtros da biblioteca"],
   ["quick", "Central rápida"],
+  ["menu", "Entrar ou sair da tela cheia"],
   ["help", "Comandos"],
 ];
 

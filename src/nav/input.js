@@ -13,7 +13,7 @@ const KEYS = {
 	Backspace: "back",
 	f: "filter",
 	"/": "search",
-	m: "menu",
+	F11: "menu",
 	q: "prevTab",
 	e: "nextTab",
 	o: "options",
@@ -61,7 +61,7 @@ export function initInput({ onAction, onDevice, gamepad = true }) {
 		else if ((e.ctrlKey || e.metaKey) && e.key === ",") action = "settings";
 		else if (e.ctrlKey || e.metaKey || e.altKey) return;
 		else if (inInput) {
-			if (["Escape", "ArrowUp", "ArrowDown", "Enter", "F1"].includes(e.key)) action = KEYS[e.key];
+			if (["Escape", "ArrowUp", "ArrowDown", "Enter", "F1", "F11"].includes(e.key)) action = KEYS[e.key];
 		} else {
 			action = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
 		}
@@ -132,7 +132,7 @@ export const GLYPHS = {
 		filter: "F",
 		options: "O",
 		search: "/",
-		menu: "M",
+		menu: "F11",
 		prevTab: "Q",
 		nextTab: "E",
 		quick: "F1",

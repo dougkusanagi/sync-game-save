@@ -35,6 +35,7 @@ func init() {
 	application.RegisterEvent[JogoEstado]("jogo-estado")
 	application.RegisterEvent[gamepad.Output]("controle-acao")
 	application.RegisterEvent[[]EstadoSave]("saves-estado")
+	application.RegisterEvent[bool]("tela-cheia")
 }
 
 func main() {
@@ -60,9 +61,19 @@ func main() {
 		OnShutdown: func() { saindo = true },
 	})
 
+	naBandeja := slices.Contains(os.Args[1:], argBandeja)
+	estadoInicial := application.WindowStateNormal
+	if querTelaCheia() {
+		if naBandeja {
+			telaCheiaAoMostrar.Store(true)
+		} else {
+			estadoInicial = application.WindowStateFullscreen
+		}
+	}
 	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Sync Game Save", Width: 1280, Height: 720, URL: "/", X: posicaoJanelaTeste(), Y: posicaoJanelaTeste(), InitialPosition: posicaoInicialTeste(), Hidden: slices.Contains(os.Args[1:], argBandeja),
+		Title: "Sync Game Save", Width: 1280, Height: 720, URL: "/", X: posicaoJanelaTeste(), Y: posicaoJanelaTeste(), InitialPosition: posicaoInicialTeste(), Hidden: naBandeja, StartState: estadoInicial,
 	})
+	iniciarTela(app, win)
 	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if !saindo {
 			e.Cancel()
@@ -100,10 +111,4 @@ func iniciarControle(app *application.App, win *application.WebviewWindow) {
 	}
 	emitir := func(o gamepad.Output) { app.Event.Emit("controle-acao", o) }
 	go gamepad.Loop(src, pronta, emitir, time.Now, make(chan struct{}), 8*time.Millisecond)
-}
-
-func mostrarJanela(win *application.WebviewWindow) {
-	win.Show()
-	win.UnMinimise()
-	win.Focus()
 }

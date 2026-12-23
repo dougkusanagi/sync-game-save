@@ -22,7 +22,7 @@ Quando o último save não chegou à pasta de sincronização, o jogo aparece co
 
 Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
 
-L3 no controle, ou `?` no teclado, mostra todos os comandos; nos campos de texto, o controle abre um teclado na tela.
+O modo imersivo (F11, o botão no topo ou Start no controle) usa a tela cheia, esconde o menu lateral e o cursor, traz o app de volta quando o jogo fecha e, depois de 90 segundos sem uso, deixa só a arte, o relógio e a música. O menu lateral volta ao mover o foco ou o mouse para a esquerda. Em Configurações, é possível abrir o app sempre em tela cheia. L3 no controle, ou `?` no teclado, mostra todos os comandos; nos campos de texto, o controle abre um teclado na tela.
 
 No Windows, ao parar um jogo o app pede que ele feche normalmente. Se continuar aberto após 10 segundos, é possível confirmar o fechamento forçado, que pode danificar o save. O sync espera o grupo de processos terminar e verifica se os arquivos pararam de mudar antes de criar uma nova versão.
 
@@ -42,7 +42,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 - O app não percebe se você desligou o Steam Cloud de um jogo; nesse caso, escolha "Sync Game Save" em Editar jogo.
 - Partidas abertas fora do app só são enviadas enquanto ele estiver aberto, mesmo que na bandeja.
 - A leitura da Epic foi testada só com arquivos simulados, e a abertura real por uma loja ainda não foi validada.
-- Ainda não foram validados: controle físico (Xbox e PlayStation), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
+- Ainda não foram validados: controle físico (Xbox e PlayStation), a tela cheia da janela real no Windows (só a interface foi testada, no navegador), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
 
 ## Meu progresso
 

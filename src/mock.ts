@@ -32,6 +32,8 @@ let estado: Estado = {
   steamgriddb_configurada: false,
   manter_versoes: 0,
   iniciar_com_sistema: false,
+  tela_cheia: false,
+  abrir_em_tela_cheia: false,
 };
 
 const temas: Tema[] = [
@@ -320,6 +322,13 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       return r(undefined);
     case "definir_iniciar_com_sistema":
       estado = { ...estado, iniciar_com_sistema: Boolean(args.ligar) };
+      return r(undefined);
+    case "definir_tela_cheia":
+      estado = { ...estado, tela_cheia: Boolean(args.ligar) };
+      window.dispatchEvent(new CustomEvent("sgs:tela-cheia", { detail: estado.tela_cheia }));
+      return r(undefined);
+    case "definir_abrir_em_tela_cheia":
+      estado = { ...estado, abrir_em_tela_cheia: Boolean(args.ligar) };
       return r(undefined);
     case "estados_dos_saves":
       return r(estadosDosSaves());
