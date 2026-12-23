@@ -191,6 +191,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       definir_iniciar_com_sistema: { metodo: "DefinirIniciarComSistema", argumentos: [args?.ligar] },
       definir_tela_cheia: { metodo: "DefinirTelaCheia", argumentos: [args?.ligar] },
       definir_abrir_em_tela_cheia: { metodo: "DefinirAbrirEmTelaCheia", argumentos: [args?.ligar] },
+      na_bandeja: { metodo: "NaBandeja", argumentos: [] },
       estados_dos_saves: { metodo: "EstadosDosSaves", argumentos: [] },
       lados_do_conflito: { metodo: "LadosDoConflito", argumentos: [args?.id] },
       resolver_conflito: { metodo: "ResolverConflito", argumentos: [args?.id, args?.escolha] },
@@ -264,6 +265,7 @@ export const api = {
   definirChaveSteamGridDB: (chave: string) => call<void>("definir_chave_steamgriddb", { chave }),
   definirManterVersoes: (quantidade: number) => call<void>("definir_manter_versoes", { quantidade }),
   definirIniciarComSistema: (ligar: boolean) => call<void>("definir_iniciar_com_sistema", { ligar }),
+  naBandeja: () => call<boolean>("na_bandeja"),
   definirTelaCheia: (ligar: boolean) => call<void>("definir_tela_cheia", { ligar }),
   definirAbrirEmTelaCheia: (ligar: boolean) => call<void>("definir_abrir_em_tela_cheia", { ligar }),
   estadosDosSaves: () => call<EstadoSave[]>("estados_dos_saves"),
@@ -347,6 +349,8 @@ function aoReceber<T>(nome: string, fn: (dados: T) => void): Promise<() => void>
 /** O app percebeu que algum save mudou ou enviou um sozinho. */
 export const aoMudarSaves = (fn: () => void) => aoReceber<unknown>("saves-estado", () => fn());
 export const aoMudarTelaCheia = (fn: (ligada: boolean) => void) => aoReceber<boolean>("tela-cheia", fn);
+/** A janela foi escondida na bandeja (`true`) ou voltou. */
+export const aoMudarBandeja = (fn: (escondida: boolean) => void) => aoReceber<boolean>("na-bandeja", fn);
 
 /** Mensagem de erro em português, venha do Go (texto) ou do navegador. */
 export function textoDoErro(e: unknown): string {

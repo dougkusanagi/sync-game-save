@@ -233,6 +233,8 @@ class Som {
   private desligar: number | undefined;
   private jogando = false;
   private escondida = false;
+  /** Em silêncio até o app dizer que a janela está na tela: iniciado na bandeja, o WebView se diz visível. */
+  private naBandeja = true;
   private mesa: Mesa | null = null;
   private ultimo: Partial<Record<NomeEfeito, number>> = {};
   private ultimoForte = Number.NEGATIVE_INFINITY;
@@ -246,7 +248,8 @@ class Som {
     } catch {
       this.config = { ...PADRAO };
     }
-    // O navegador só libera áudio depois de um gesto do usuário.
+    this.escondida = document.hidden;
+    // No Windows, o app libera o som ao abrir. Onde o navegador exige um gesto, o primeiro clique ou tecla libera.
     const liberar = () => {
       this.garantirContexto();
       this.aplicar();
@@ -258,6 +261,17 @@ class Som {
       this.escondida = document.hidden;
       this.aplicar();
     });
+  }
+
+  /** Com a janela na bandeja, tudo fica em silêncio. Ao aparecer, a música começa sem esperar um clique. */
+  definirNaBandeja(v: boolean): void {
+    this.naBandeja = v;
+    if (!v) this.garantirContexto();
+    this.aplicar();
+  }
+
+  private foraDaTela(): boolean {
+    return this.escondida || this.naBandeja;
   }
 
   obter(): ConfigSom {
@@ -288,7 +302,7 @@ class Som {
 
   tocar(nome: NomeEfeito, el?: Element | null): void {
     const ctx = this.ctx;
-    if (!this.config.efeitos || this.jogando || this.escondida || !ctx || !this.mesa) return;
+    if (!this.config.efeitos || this.jogando || this.foraDaTela() || !ctx || !this.mesa) return;
     const agora = performance.now();
     if (ctx.state !== "running") {
       // Volta da suspensão (por exemplo, ao fechar o jogo): toca se for logo em seguida.
@@ -350,7 +364,7 @@ class Som {
   private aplicar(): void {
     const ctx = this.ctx;
     if (!ctx || !this.gEfeitos || !this.gFundo) return;
-    const silencio = this.jogando || this.escondida;
+    const silencio = this.jogando || this.foraDaTela();
     // Ao abrir o jogo, o som de abertura some aos poucos em vez de ser cortado no meio.
     this.gEfeitos.gain.cancelScheduledValues(ctx.currentTime);
     if (silencio) this.gEfeitos.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
@@ -378,11 +392,11 @@ class Som {
   }
 
   private deveTocarFundo(): boolean {
-    return this.config.fundo && !this.jogando && !this.escondida;
+    return this.config.fundo && !this.jogando && !this.foraDaTela();
   }
 
   private deveTocar(): boolean {
-    return !this.jogando && !this.escondida && (this.config.efeitos || this.config.fundo);
+    return !this.jogando && !this.foraDaTela() && (this.config.efeitos || this.config.fundo);
   }
 }
 

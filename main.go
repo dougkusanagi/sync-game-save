@@ -26,6 +26,14 @@ const versaoApp = "2.3.0"
 
 func (App) Versao() string { return versaoApp }
 
+// opcoesWindows deixa a música começar sozinha: o WebView2 só liberaria o som depois de um clique ou
+// tecla na janela, e as ações do controle não contam como gesto.
+func opcoesWindows() application.WindowsOptions {
+	o := opcoesWindowsTeste()
+	o.AdditionalBrowserArgs = append(o.AdditionalBrowserArgs, "--autoplay-policy=no-user-gesture-required")
+	return o
+}
+
 type JogoEstado struct {
 	ID     int64  `json:"id"`
 	Estado string `json:"estado"`
@@ -36,6 +44,7 @@ func init() {
 	application.RegisterEvent[gamepad.Output]("controle-acao")
 	application.RegisterEvent[[]EstadoSave]("saves-estado")
 	application.RegisterEvent[bool]("tela-cheia")
+	application.RegisterEvent[bool]("na-bandeja")
 }
 
 func main() {
@@ -52,7 +61,7 @@ func main() {
 			}
 		}),
 		Name:     "Sync Game Save",
-		Windows:  opcoesWindowsTeste(),
+		Windows:  opcoesWindows(),
 		Services: []application.Service{application.NewService(&App{}), application.NewService(notificador)},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
@@ -62,6 +71,7 @@ func main() {
 	})
 
 	naBandeja := slices.Contains(os.Args[1:], argBandeja)
+	escondidaNaBandeja.Store(naBandeja)
 	estadoInicial := application.WindowStateNormal
 	if querTelaCheia() {
 		if naBandeja {
@@ -78,6 +88,7 @@ func main() {
 		if !saindo {
 			e.Cancel()
 			win.Hide()
+			mudarBandeja(true)
 		}
 	})
 

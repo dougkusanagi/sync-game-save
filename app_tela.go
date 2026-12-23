@@ -16,6 +16,8 @@ var (
 	janela *application.WebviewWindow
 	// telaCheiaAoMostrar vale quando o app nasce na bandeja: a tela cheia espera a janela aparecer.
 	telaCheiaAoMostrar atomic.Bool
+	// escondidaNaBandeja existe porque o WebView pode se dizer visível mesmo com a janela escondida.
+	escondidaNaBandeja atomic.Bool
 )
 
 func abreEmTelaCheia(lib *library.Library) (bool, error) {
@@ -72,6 +74,17 @@ func trazerDeVolta() {
 	}
 }
 
+// NaBandeja diz à interface, que acabou de carregar, se a janela está escondida.
+func (App) NaBandeja() bool { return escondidaNaBandeja.Load() }
+
+// mudarBandeja avisa a interface quando a janela some na bandeja ou volta, para o som acompanhar.
+func mudarBandeja(escondida bool) {
+	escondidaNaBandeja.Store(escondida)
+	if app := application.Get(); app != nil {
+		app.Event.Emit("na-bandeja", escondida)
+	}
+}
+
 func mostrarJanela(win *application.WebviewWindow) {
 	win.Show()
 	win.UnMinimise()
@@ -79,4 +92,5 @@ func mostrarJanela(win *application.WebviewWindow) {
 		win.Fullscreen()
 	}
 	win.Focus()
+	mudarBandeja(false)
 }

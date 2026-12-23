@@ -338,6 +338,8 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
     case "definir_abrir_em_tela_cheia":
       estado = { ...estado, abrir_em_tela_cheia: Boolean(args.ligar) };
       return r(undefined);
+    case "na_bandeja":
+      return r(false);
     case "estados_dos_saves":
       return r(estadosDosSaves());
     case "lados_do_conflito":

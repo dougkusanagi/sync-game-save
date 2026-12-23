@@ -49,18 +49,49 @@ async function aguardarDepurador(url, app) {
   let browser;
   try {
     await aguardarDepurador(`${url}/json/version`, app);
-    // Abrir o atalho de novo não cria outro app: mostra a janela do que já está aberto e sai.
-    const segundo = spawn(exe, [], opcoes);
-    const saida = await new Promise((resolve) => {
-      const prazo = setTimeout(() => { segundo.kill(); resolve("continuou aberto"); }, 15000);
-      segundo.once("exit", (codigo) => { clearTimeout(prazo); resolve(codigo); });
-    });
-    if (saida !== 0 || app.exitCode !== null) throw new Error(`Segunda abertura: ${saida}; primeiro app: ${app.exitCode}`);
-    console.log("ok   abrir de novo mostra o app que estava na bandeja, sem criar outro");
     browser = await chromium.connectOverCDP(url);
     const context = browser.contexts()[0];
     let page = context.pages()[0];
     if (!page) page = await context.waitForEvent("page", { timeout: 10000 });
+    // Guarda o áudio do app para conferir se ele toca. Nada aqui clica nem digita: o som não pode depender disso.
+    await context.addInitScript(() => {
+      window.__audios = [];
+      window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); window.__audios.push(this); } };
+    });
+    await page.reload();
+    await page.getByRole("heading", { name: "Vamos guardar seus saves com segurança" }).waitFor({ state: "attached", timeout: 15000 });
+    const audio = () => page.evaluate(() => ({ escondida: document.hidden, estados: window.__audios.map((a) => a.state) }));
+    await page.waitForTimeout(1500);
+    const naBandeja = await audio();
+    if (naBandeja.estados.includes("running")) throw new Error(`O som toca com o app na bandeja: ${JSON.stringify(naBandeja)}`);
+    console.log("ok   o app na bandeja fica em silêncio");
+    // Abrir o atalho de novo não cria outro app: mostra a janela do que já está aberto e sai.
+    const abrirDeNovo = () => {
+      const segundo = spawn(exe, [], opcoes);
+      return new Promise((resolve) => {
+        const prazo = setTimeout(() => { segundo.kill(); resolve("continuou aberto"); }, 15000);
+        segundo.once("exit", (codigo) => { clearTimeout(prazo); resolve(codigo); });
+      });
+    };
+    const saida = await abrirDeNovo();
+    if (saida !== 0 || app.exitCode !== null) throw new Error(`Segunda abertura: ${saida}; primeiro app: ${app.exitCode}`);
+    console.log("ok   abrir de novo mostra o app que estava na bandeja, sem criar outro");
+    const esperarSom = async (tocando, falha) => {
+      const prazo = Date.now() + 5000;
+      while ((await audio()).estados.includes("running") !== tocando) {
+        if (Date.now() > prazo) throw new Error(`${falha}: ${JSON.stringify(await audio())}`);
+        await page.waitForTimeout(100);
+      }
+    };
+    await esperarSom(true, "A música não começou sem clique");
+    console.log("ok   a música começa ao mostrar a janela, sem clique nem tecla");
+    // Pede o fechamento da janela (objeto 6, método 2), como o X. Importar /wails/runtime.js aqui desligaria os
+    // eventos da interface do app.
+    await page.evaluate(() => fetch("/wails/runtime", { method: "POST", headers: { "Content-Type": "application/json", "x-wails-client-id": "e2e" }, body: JSON.stringify({ object: 6, method: 2 }) }));
+    await esperarSom(false, "A música continuou com a janela fechada na bandeja");
+    await abrirDeNovo();
+    await esperarSom(true, "A música não voltou com a janela");
+    console.log("ok   a música para ao fechar para a bandeja e volta com a janela");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.getByRole("heading", { name: "Vamos guardar seus saves com segurança" }).waitFor({ timeout: 15000 });
     for (const [nome, width, height] of [["mobile", 390, 844], ["desktop", 1280, 720]]) {
