@@ -30,7 +30,7 @@ func primeiroBackup(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 	if err != nil {
 		return ResultadoPrimeiroBackup{}, err
 	}
-	if core.ProcessRunning(game.Exe) {
+	if jogoAberto(game) {
 		return ResultadoPrimeiroBackup{Kind: "in_use"}, nil
 	}
 	soltar, err := core.GuardGame(eng.GameDir)
@@ -83,6 +83,10 @@ func primeiroBackup(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 		if manter, err := versoesAManter(lib); err == nil && resultado.Status == core.FirstBackupCreated {
 			limparVersoesAntigas(dados, id, eng.GameDir, manter)
 		}
+	}
+	// A loja é que traz o progresso do outro PC; aqui não há o que o usuário escolher.
+	if out.Kind == "needs_decision" && game.Store != nil && game.Store.Cloud == library.CloudStore {
+		out.Kind = "store_decides"
 	}
 	return out, nil
 }

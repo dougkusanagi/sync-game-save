@@ -23,6 +23,8 @@ type manifestGame struct {
 	Steam      struct {
 		ID *uint64 `yaml:"id"`
 	} `yaml:"steam"`
+	// Cloud diz quais lojas guardam o save do jogo na nuvem delas. Os valores nem sempre são booleanos.
+	Cloud map[string]any `yaml:"cloud"`
 }
 
 type registryRule struct {
@@ -75,6 +77,7 @@ CREATE TABLE install_dirs(game_id INTEGER NOT NULL, dir TEXT NOT NULL, dir_norm 
 CREATE TABLE save_paths(game_id INTEGER NOT NULL, path TEXT NOT NULL, tags TEXT NOT NULL, os TEXT, store TEXT);
 CREATE TABLE registry_paths(game_id INTEGER NOT NULL, path TEXT NOT NULL, tags TEXT NOT NULL, os TEXT);
 CREATE TABLE launch(game_id INTEGER NOT NULL, path TEXT NOT NULL);
+CREATE TABLE cloud(game_id INTEGER NOT NULL, store TEXT NOT NULL);
 CREATE VIRTUAL TABLE search USING fts5(name, dirs, tokenize='trigram');
 `
 
@@ -84,6 +87,8 @@ CREATE INDEX install_dirs_norm ON install_dirs(dir_norm);
 CREATE INDEX save_paths_game ON save_paths(game_id);
 CREATE INDEX registry_paths_game ON registry_paths(game_id);
 CREATE INDEX launch_game ON launch(game_id);
+CREATE INDEX cloud_game ON cloud(game_id);
+CREATE INDEX games_steam ON games(steam_id);
 `
 
 func sortedKeys[V any](m map[string]V) []string {
@@ -183,6 +188,14 @@ func Build(manifest, dbPath string) (Stats, error) {
 		}
 		for _, path := range sortedKeys(game.Launch) {
 			if _, err := tx.Exec("INSERT INTO launch VALUES(?,?)", id, path); err != nil {
+				return Stats{}, err
+			}
+		}
+		for _, store := range sortedKeys(game.Cloud) {
+			if game.Cloud[store] != true {
+				continue
+			}
+			if _, err := tx.Exec("INSERT INTO cloud VALUES(?,?)", id, store); err != nil {
 				return Stats{}, err
 			}
 		}
@@ -321,6 +334,20 @@ func (c *Catalog) SteamID(gameID int64) (*uint64, error) {
 	}
 	v := uint64(id.Int64)
 	return &v, nil
+}
+
+// HasCloudInfo informa se este catálogo sabe quais lojas têm save na nuvem. Os montados por versões
+// antigas do app não sabem.
+func (c *Catalog) HasCloudInfo() bool {
+	var n int
+	return c.db.QueryRow("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cloud'").Scan(&n) == nil
+}
+
+// StoreCloud informa se a loja guarda o save deste jogo na nuvem dela.
+func (c *Catalog) StoreCloud(gameID int64, store string) (bool, error) {
+	var n int
+	err := c.db.QueryRow("SELECT COUNT(*) FROM cloud WHERE game_id=? AND store=?", gameID, store).Scan(&n)
+	return n > 0, err
 }
 
 // HasRegistrySaves informa se o catálogo indica saves no Registro do Windows.

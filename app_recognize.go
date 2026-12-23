@@ -58,7 +58,7 @@ func (App) AtualizarCatalogo() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if _, statErr := os.Stat(db); !changed && statErr == nil {
+	if _, statErr := os.Stat(db); !changed && statErr == nil && !catalogoSemNuvem(dados) {
 		return 0, nil
 	}
 	stats, err := catalog.Build(filepath.Join(dados, "manifest.yaml"), db)

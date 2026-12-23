@@ -19,6 +19,7 @@ import (
 
 	"sync-game-save/internal/catalog"
 	"sync-game-save/internal/library"
+	"sync-game-save/internal/lojas"
 )
 
 const sgdb = "https://www.steamgriddb.com/api/v2"
@@ -272,6 +273,11 @@ func baixarArte(urlImagem, dest string) (string, bool) {
 // idSteamDoJogo é o id do catálogo; sem ele, o da busca da loja pelo nome exato. O resultado da
 // busca (também "não achei", como 0) fica guardado para não repetir a consulta.
 func idSteamDoJogo(lib *library.Library, game library.Game) (*uint64, error) {
+	if game.Store != nil && game.Store.Name == lojas.Steam {
+		if id, err := strconv.ParseUint(game.Store.ID, 10, 64); err == nil {
+			return &id, nil
+		}
+	}
 	dados := pastaDados()
 	if game.CatalogID != nil {
 		if cat, err := catalog.Open(filepath.Join(dados, "catalog.db")); err == nil {

@@ -27,7 +27,24 @@ func Resolve(logical string, env Env) (string, bool) {
 			return "", false
 		}
 	}
+	for i, p := range parts {
+		parts[i] = innerMarkers(p, env)
+	}
 	return filepath.Join(append([]string{root}, parts...)...), true
+}
+
+// innerMarkers troca marcadores no meio do caminho, como o número do jogo ou da conta na loja. Os
+// desconhecidos ficam como estão.
+func innerMarkers(part string, env Env) string {
+	if !strings.Contains(part, "<") {
+		return part
+	}
+	for _, key := range []string{"storeGameId", "steamAccountId", "steamId64"} {
+		if v := env[key]; v != "" {
+			part = strings.ReplaceAll(part, "<"+key+">", v)
+		}
+	}
+	return part
 }
 
 func ToLogical(path string, env Env) (string, bool) {

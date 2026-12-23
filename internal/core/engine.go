@@ -187,6 +187,42 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 	}
 	return result, nil
 }
+// BeforeStoreLaunch prepara a abertura de um jogo cujo save já é sincronizado pela loja. Nunca grava
+// no save deste PC: só guarda, antes, o progresso que ainda não tem cópia. A loja pode trocá-lo ao abrir.
+func (e Engine) BeforeStoreLaunch(force bool) (BeforeResult, error) {
+	status, lock, err := LockState(e.GameDir, e.Device, e.Now)
+	if err != nil {
+		return BeforeResult{}, err
+	}
+	if status == LockHeldByOther && !force {
+		return BeforeResult{Status: LockedByOther, Device: lock.Device}, nil
+	}
+	head, err := ReadHead(e.GameDir)
+	if err != nil {
+		return BeforeResult{}, err
+	}
+	local, err := ScanRoots(e.Roots)
+	if err != nil {
+		return BeforeResult{}, err
+	}
+	base, err := e.base()
+	if err != nil {
+		return BeforeResult{}, err
+	}
+	var cloud *string
+	if head != nil {
+		cloud = &head.IndexDigest
+	}
+	result := BeforeResult{Status: Ready}
+	// Com outra versão na pasta, este save pode ser o mais antigo: não toma o lugar dela.
+	if Decide(base, local, cloud) == UploadLocal && len(local.Files) > 0 {
+		if err := e.upload(nil); err != nil {
+			return BeforeResult{}, err
+		}
+		result.Status = UploadedLocal
+	}
+	return result, AcquireLock(e.GameDir, e.Device, e.Now)
+}
 func (e Engine) Resolve(choice Choice) error {
 	base, err := e.base()
 	if err != nil {
@@ -299,10 +335,21 @@ func (e Engine) afterExit(beat func(), sleep func(time.Duration)) (bool, error) 
 	digest := local.Digest()
 	created := false
 	if (base == nil || *base != digest) && len(local.Files) > 0 {
-		if err := e.upload(&local); err != nil {
+		head, err := ReadHead(e.GameDir)
+		if err != nil {
 			return false, err
 		}
-		created = true
+		// A nuvem da loja pode ter trazido o save que outro PC já guardou: não duplica a versão.
+		if head != nil && head.IndexDigest == digest {
+			if err := e.setBase(digest); err != nil {
+				return false, err
+			}
+		} else {
+			if err := e.upload(&local); err != nil {
+				return false, err
+			}
+			created = true
+		}
 	}
 	if err := ReleaseLock(e.GameDir, e.Device); err != nil {
 		return false, err

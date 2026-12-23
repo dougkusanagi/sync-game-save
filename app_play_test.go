@@ -16,6 +16,9 @@ func TestMain(m *testing.M) {
 		if err := os.WriteFile(save, []byte("progresso do jogo"), 0644); err != nil {
 			os.Exit(3)
 		}
+		if os.Getenv("SGS_PLAY_WAIT") != "" {
+			time.Sleep(2 * time.Second)
+		}
 		if os.Getenv("SGS_PLAY_HOLD") != "" {
 			// Jogo que ignora o pedido de fechamento: só termina se for encerrado à força.
 			time.Sleep(5 * time.Minute)

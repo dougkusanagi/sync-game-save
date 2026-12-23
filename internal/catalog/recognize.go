@@ -150,6 +150,20 @@ func statSavePath(path string) (int, uint64) {
 	return totalFiles, totalBytes
 }
 
+// ExistingCandidate monta um candidato para um caminho conhecido por outra fonte que não o catálogo.
+// Devolve nil se não houver arquivos nele.
+func ExistingCandidate(logical string, env core.Env) *SaveCandidate {
+	resolved, ok := core.Resolve(logical, env)
+	if !ok {
+		return nil
+	}
+	files, bytes := statSavePath(resolved)
+	if files == 0 {
+		return nil
+	}
+	return &SaveCandidate{Logical: logical, Resolved: resolved, Exists: true, Files: files, Bytes: bytes, Selected: true}
+}
+
 func hasTag(tags, tag string) bool {
 	for _, t := range strings.Split(tags, ",") {
 		if t == tag {
@@ -159,7 +173,34 @@ func hasTag(tags, tag string) bool {
 	return false
 }
 
-func (c *Catalog) saveCandidates(id int64, env core.Env, windows bool) ([]SaveCandidate, error) {
+// variantesDaConta troca <storeUserId> pelas duas formas do número da conta da Steam. Só a pasta
+// userdata tem forma certa; nas outras, vale a que existir no disco.
+func variantesDaConta(path string, env core.Env) []string {
+	const conta = "<storeUserId>"
+	if !strings.Contains(path, conta) {
+		return []string{path}
+	}
+	if env["steamAccountId"] == "" {
+		return nil
+	}
+	curta := strings.ReplaceAll(path, conta, "<steamAccountId>")
+	if strings.Contains(path, "/userdata/"+conta) {
+		return []string{curta}
+	}
+	out := []string{}
+	for _, v := range []string{curta, strings.ReplaceAll(path, conta, "<steamId64>")} {
+		if p, ok := core.Resolve(v, env); ok {
+			if _, err := os.Stat(p); err == nil {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
+}
+
+// saveCandidates lista os caminhos de save do catálogo. store limita às regras de uma loja; vazio
+// aceita todas.
+func (c *Catalog) saveCandidates(id int64, env core.Env, windows bool, store string) ([]SaveCandidate, error) {
 	osName := "linux"
 	if windows {
 		osName = "windows"
@@ -174,31 +215,36 @@ func (c *Catalog) saveCandidates(id int64, env core.Env, windows bool) ([]SaveCa
 		if sp.OS != nil && *sp.OS != osName {
 			continue
 		}
+		if store != "" && sp.Store != nil && *sp.Store != store {
+			continue
+		}
 		save := hasTag(sp.Tags, "save")
 		if hasTag(sp.Tags, "config") && !save {
 			continue
 		}
 		// Marcadores que variam por usuário da loja ou curingas não resolvem para um caminho único.
-		if strings.Contains(sp.Path, "*") || strings.Contains(sp.Path, "<storeUserId>") {
+		if strings.Contains(sp.Path, "*") {
 			continue
 		}
-		resolved, ok := core.Resolve(sp.Path, env)
-		if !ok || seen[sp.Path] {
-			continue
+		for _, logical := range variantesDaConta(sp.Path, env) {
+			resolved, ok := core.Resolve(logical, env)
+			if !ok || seen[logical] {
+				continue
+			}
+			seen[logical] = true
+			_, statErr := os.Stat(resolved)
+			exists := statErr == nil
+			// Pastas de emuladores ou cracks (regra sem tag) que não existem só poluem a lista.
+			if !exists && sp.Tags == "" {
+				continue
+			}
+			files := 0
+			var bytes uint64
+			if exists {
+				files, bytes = statSavePath(resolved)
+			}
+			out = append(out, SaveCandidate{Logical: logical, Resolved: resolved, Exists: exists, Files: files, Bytes: bytes, Selected: save && exists && files > 0})
 		}
-		seen[sp.Path] = true
-		_, statErr := os.Stat(resolved)
-		exists := statErr == nil
-		// Pastas de emuladores ou cracks (regra sem tag) que não existem só poluem a lista.
-		if !exists && sp.Tags == "" {
-			continue
-		}
-		files := 0
-		var bytes uint64
-		if exists {
-			files, bytes = statSavePath(resolved)
-		}
-		out = append(out, SaveCandidate{Logical: sp.Path, Resolved: resolved, Exists: exists, Files: files, Bytes: bytes, Selected: save && exists && files > 0})
 	}
 	// Os que existem primeiro.
 	rank := func(c SaveCandidate) int {
@@ -246,6 +292,26 @@ func (c *Catalog) exeDoLaunch(id int64, baseEnv core.Env, windows bool) (*string
 // RecognizeChoice aplica uma escolha explícita do catálogo à pasta selecionada.
 // Devolve nil se o jogo não existe mais no catálogo.
 func (c *Catalog) RecognizeChoice(dir string, env core.Env, windows bool, id int64) (*Recognition, error) {
+	return c.recognizeChoice(dir, env, windows, id, "")
+}
+
+// RecognizeStore reconhece um jogo instalado por uma loja. A loja já diz qual é o jogo: vale o
+// número da Steam ou o nome igual, nunca um palpite por semelhança. Sem correspondência, devolve nil.
+func (c *Catalog) RecognizeStore(dir string, env core.Env, windows bool, store string, steamID uint64, name string) (*Recognition, error) {
+	var hits []Hit
+	var err error
+	if steamID != 0 {
+		hits, err = c.hits("SELECT id, name FROM games WHERE steam_id=? ORDER BY id", int64(steamID))
+	} else {
+		hits, err = c.hits("SELECT id, name FROM games WHERE name_norm=? ORDER BY id", Normalize(name))
+	}
+	if err != nil || len(hits) == 0 {
+		return nil, err
+	}
+	return c.recognizeChoice(dir, env, windows, hits[0].ID, store)
+}
+
+func (c *Catalog) recognizeChoice(dir string, env core.Env, windows bool, id int64, store string) (*Recognition, error) {
 	hit, err := c.Game(id)
 	if err != nil || hit == nil {
 		return nil, err
@@ -263,7 +329,7 @@ func (c *Catalog) RecognizeChoice(dir string, env core.Env, windows bool, id int
 	if cleaned != "" && strings.Trim(name, "0123456789") == "" {
 		name = cleaned
 	}
-	cands, err := c.saveCandidates(id, baseEnv, windows)
+	cands, err := c.saveCandidates(id, baseEnv, windows, store)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +374,7 @@ func (c *Catalog) Recognize(dir string, env core.Env, windows bool) (Recognition
 	}
 	var all []scored
 	for _, h := range hits {
-		cands, err := c.saveCandidates(h.ID, baseEnv, windows)
+		cands, err := c.saveCandidates(h.ID, baseEnv, windows, "")
 		if err != nil {
 			return Recognition{}, err
 		}

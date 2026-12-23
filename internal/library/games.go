@@ -20,6 +20,8 @@ type NewGame struct {
 	InstallDir *string  `json:"install_dir"`
 	CatalogID  *int64   `json:"catalog_id"`
 	SavePaths  []string `json:"save_paths"`
+	// Store é nil quando o jogo não veio de uma loja; ao editar, nil mantém o que já estava.
+	Store *Store `json:"loja,omitempty"`
 }
 type Game struct {
 	ID           int64    `json:"id"`
@@ -32,6 +34,7 @@ type Game struct {
 	LastSyncAt   *int64   `json:"last_sync_at"`
 	PlaytimeSecs int64    `json:"playtime_secs"`
 	LastPlayedAt *int64   `json:"last_played_at"`
+	Store        *Store   `json:"loja,omitempty"`
 }
 
 func gameWriteError(err error) error {
@@ -67,6 +70,15 @@ func (l *Library) AddGame(g NewGame, now int64) (int64, error) {
 			return 0, err
 		}
 	}
+	// O SQLite pode reusar o id de um jogo apagado por uma versão antiga: a loja dele não vale para este.
+	if _, err := tx.Exec("DELETE FROM settings WHERE key=?", storeKey(id)); err != nil {
+		return 0, err
+	}
+	if g.Store != nil {
+		if err := setStore(tx, id, *g.Store); err != nil {
+			return 0, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
@@ -98,7 +110,10 @@ func (l *Library) Get(id int64) (Game, error) {
 	if err := rows.Err(); err != nil {
 		return Game{}, err
 	}
-	return g, nil
+	// A biblioteca usa uma só conexão: a leitura anterior precisa terminar antes da próxima.
+	rows.Close()
+	g.Store, err = l.store(id)
+	return g, err
 }
 func (l *Library) List() ([]Game, error) {
 	rows, err := l.db.Query("SELECT id FROM games ORDER BY name COLLATE NOCASE")
@@ -165,6 +180,11 @@ func (l *Library) UpdateGameReset(id int64, g NewGame, reset bool) error {
 			return err
 		}
 	}
+	if g.Store != nil {
+		if err := setStore(tx, id, *g.Store); err != nil {
+			return err
+		}
+	}
 	if reset {
 		result, err := tx.Exec("UPDATE sync_state SET base_digest=NULL,last_sync_at=NULL WHERE game_id=?", id)
 		if err != nil {
@@ -192,5 +212,6 @@ func (l *Library) RemoveGame(id int64) error {
 	if count == 0 {
 		return ErrNotFound
 	}
-	return nil
+	_, err = l.db.Exec("DELETE FROM settings WHERE key=?", storeKey(id))
+	return err
 }

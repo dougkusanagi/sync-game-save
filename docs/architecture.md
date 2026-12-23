@@ -12,6 +12,10 @@ flowchart LR
   app --> catalog[Catálogo<br/>internal/catalog]
   app --> library[Biblioteca local<br/>internal/library]
   app --> ach[Conquistas<br/>internal/achievements]
+  app --> lojas[Lojas<br/>internal/lojas]
+  lojas -- "só leitura" --> launchers[(Arquivos da Steam<br/>e da Epic)]
+  app -- "steam:// e<br/>com.epicgames.launcher://" --> launcher[Steam e Epic]
+  launcher -- "abre o jogo" --> proc
   app --> pad[Controle<br/>internal/gamepad]
   app --> upd[Atualizador<br/>Wails + internal/atualizacao]
   core --> nuvem[(Pasta da nuvem<br/>SyncGameSave/)]
@@ -31,6 +35,7 @@ flowchart LR
 - **Núcleo de sync** (`internal/core`): caminhos portáteis com marcadores, índice e decisão em três vias, snapshots, trava com heartbeat entre PCs, reserva do jogo entre processos do mesmo PC, cópias de conflito do serviço de nuvem, diário de operações, acompanhamento e parada dos processos do jogo, descoberta de pastas de save.
 - **Catálogo** (`internal/catalog`): converte o manifesto do Ludusavi em SQLite com FTS5; reconhece pastas de jogos e varre bibliotecas.
 - **Biblioteca** (`internal/library`): `library.db` deste PC (jogos, configurações, tempo jogado, cache de conquistas). Fica fora da pasta da nuvem.
+- **Lojas** (`internal/lojas`, `app_lojas.go`): lê os jogos instalados pela Steam e pela Epic, sem gravar nada nelas. O app abre esses jogos pela loja e os acompanha pela pasta de instalação ([ADR 0014](adr/0014-saves-de-jogos-de-lojas.md)).
 - **Conquistas** (`internal/achievements`): provedores da Steam (perfil público ou chave de API) e cálculo de raridade.
 - **Controle** (`internal/gamepad`): botões viram as mesmas ações do teclado; leitura por XInput no Windows.
 - **Atualização** (`internal/atualizacao`, `cmd/assinar`): manifesto assinado com Ed25519 que o atualizador do Wails confere antes de trocar o executável.

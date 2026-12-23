@@ -24,6 +24,9 @@ func (App) ListarJogos() ([]library.Game, error) {
 }
 
 func (App) AdicionarJogo(jogo library.NewGame) (int64, error) {
+	if err := conferirLoja(jogo.Store); err != nil {
+		return 0, err
+	}
 	operacoesBiblioteca.Lock()
 	defer operacoesBiblioteca.Unlock()
 	lib, err := library.Open(filepath.Join(pastaDados(), "library.db"))
@@ -40,6 +43,9 @@ func (App) AdicionarJogo(jogo library.NewGame) (int64, error) {
 var operacoesBiblioteca sync.Mutex
 
 func (App) EditarJogo(id int64, jogo library.NewGame) error {
+	if err := conferirLoja(jogo.Store); err != nil {
+		return err
+	}
 	operacoesBiblioteca.Lock()
 	defer operacoesBiblioteca.Unlock()
 	lib, err := abrirBiblioteca()

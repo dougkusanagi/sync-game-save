@@ -72,7 +72,7 @@ func (App) RestaurarVersao(id int64, versao string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if core.ProcessRunning(game.Exe) {
+	if jogoAberto(game) {
 		return "", errors.New("Feche o jogo e aguarde a sincronização antes de restaurar uma versão.")
 	}
 	soltar, err := core.GuardGame(eng.GameDir)

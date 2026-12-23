@@ -178,7 +178,7 @@ func raizesDoJogo(game library.Game) ([]core.Root, error) {
 	if game.InstallDir != nil {
 		base = *game.InstallDir
 	}
-	env := core.SystemEnv(base)
+	env := envDoJogo(base, game.Store)
 	var roots []core.Root
 	for _, logical := range game.SavePaths {
 		// Pasta escolhida à mão e sem marcador conhecido: o caminho absoluto vale como está.
@@ -223,15 +223,35 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	if device != nil {
 		nomeDoPC = *device
 	}
+	game = comInstalacaoAtual(game)
+	if game.Store != nil && jogoAberto(game) {
+		return ResultadoJogar{}, errors.New("Este jogo já está aberto. Feche-o e abra por aqui, para o app guardar o save quando você terminar.")
+	}
 	executar := func(beat func()) (int, error) {
-		emit("jogando")
-		inicio := time.Now()
-		code, err := core.RunProcess(game.Exe, nil, "", quiet, every, beat)
-		// O tempo conta mesmo se o jogo caiu; a espera final por processos restantes não entra.
-		secs := int64((time.Since(inicio) - quiet) / time.Second)
+		var code int
+		var tempo time.Duration
+		var err error
+		abriu := true
+		if game.Store != nil {
+			abriu = false
+			tempo, err = abrirPelaLoja(game, quiet, every, beat, func() { abriu = true; emit("jogando") })
+		} else {
+			emit("jogando")
+			inicio := time.Now()
+			code, err = core.RunProcess(game.Exe, nil, "", quiet, every, beat)
+			// O tempo conta mesmo se o jogo caiu; a espera final por processos restantes não entra.
+			tempo = time.Since(inicio) - quiet
+		}
+		secs := int64(tempo / time.Second)
+		if !abriu {
+			return 0, err
+		}
 		if l, e := library.Open(filepath.Join(dados, "library.db")); e == nil {
 			_ = l.AddPlaytime(id, secs, int64(agora()))
 			l.Close()
+		}
+		if err != nil && game.Store != nil {
+			return 0, err
 		}
 		if err != nil {
 			return 0, fmt.Errorf("Não consegui abrir o jogo: %w. Confira o caminho do executável.", err)
@@ -240,6 +260,17 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	}
 	finalizado := func(code int, synced bool, notice string) ResultadoJogar {
 		return ResultadoJogar{Kind: "finished", ExitCode: &code, Synced: &synced, Notice: &notice}
+	}
+	pelaLoja := game.Store != nil && game.Store.Cloud == library.CloudStore
+	if game.Store != nil && len(game.SavePaths) == 0 {
+		code, err := executar(nil)
+		if err != nil {
+			return ResultadoJogar{}, err
+		}
+		if pelaLoja {
+			return finalizado(code, true, "O save fica com a nuvem da "+nomesDasLojas[game.Store.Name]+"."), nil
+		}
+		return finalizado(code, false, "Jogo fechado. Falta indicar onde ele guarda o save, em Editar jogo."), nil
 	}
 	if o.SemSincronizar {
 		code, err := executar(nil)
@@ -263,7 +294,11 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	if err := core.JournalBegin(jdir, game.Name, "abrir", eng.Now); err != nil {
 		return ResultadoJogar{}, err
 	}
-	before, beforeErr := eng.BeforeLaunch(o.Forcar)
+	antes := eng.BeforeLaunch
+	if pelaLoja {
+		antes = eng.BeforeStoreLaunch
+	}
+	before, beforeErr := antes(o.Forcar)
 	if beforeErr == nil && before.Status == core.SyncConflict && o.Conflito != nil {
 		choice := core.UseCloud
 		if *o.Conflito == "local" {
@@ -343,6 +378,7 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 // montarEngine reúne pasta de sync, saves e estado local de um jogo. pasta é o nome da pasta do
 // jogo na nuvem (ver pastaNaNuvem).
 func montarEngine(dados string, game library.Game, pasta string, syncDir *string, device string) (core.Engine, error) {
+	game = comInstalacaoAtual(game)
 	if syncDir == nil {
 		return core.Engine{}, errors.New("Escolha primeiro a pasta de sincronização, em Configurações.")
 	}

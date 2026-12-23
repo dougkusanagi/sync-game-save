@@ -118,24 +118,7 @@ func (App) Estado() (EstadoApp, error) {
 	return state, nil
 }
 func localSteamID() *string {
-	var dirs []string
-	if dir, ok := os.LookupEnv("SGS_STEAM_DIR"); ok {
-		dirs = append(dirs, dir)
-	} else {
-		for _, key := range []string{"ProgramFiles(x86)", "ProgramFiles"} {
-			if v := os.Getenv(key); v != "" {
-				dirs = append(dirs, filepath.Join(v, "Steam"))
-			}
-		}
-		home := os.Getenv("HOME")
-		if home == "" {
-			home = os.Getenv("USERPROFILE")
-		}
-		if home != "" {
-			dirs = append(dirs, filepath.Join(home, ".steam", "steam"), filepath.Join(home, ".local", "share", "Steam"))
-		}
-	}
-	for _, dir := range dirs {
+	for _, dir := range dirsSteam() {
 		if data, err := os.ReadFile(filepath.Join(dir, "config", "loginusers.vdf")); err == nil {
 			if id := achievements.SteamIDFromLoginUsers(string(data)); id != "" {
 				return &id

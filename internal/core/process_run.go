@@ -53,14 +53,7 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 	go func() { done <- cmd.Wait() }()
 	var finished bool
 	var exitErr error
-	var gone time.Time
-	lastBeat := time.Now()
-	for {
-		now := time.Now()
-		if tick != nil && now.Sub(lastBeat) >= every {
-			tick()
-			lastBeat = now
-		}
+	ended := func() bool {
 		if !finished {
 			select {
 			case exitErr = <-done:
@@ -68,28 +61,10 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 			default:
 			}
 		}
-		processes, err := ListProcesses()
-		if err != nil {
-			return 0, fmt.Errorf("não foi possível verificar os processos do jogo: %w", err)
-		}
-		tracked := tracker.Refresh(processes)
-		active, err := group.active()
-		if err != nil {
-			return 0, fmt.Errorf("não foi possível verificar o grupo do jogo: %w", err)
-		}
-		if !finished || tracked || active {
-			_ = control.takeRequest(func() error { return group.requestClose(tracker, processes) }, time.Now)
-			if control.takeForce() {
-				control.completeForce(group.forceStop(tracker, processes))
-			}
-			gone = time.Time{}
-		} else if gone.IsZero() {
-			control.finish()
-			gone = now
-		} else if now.Sub(gone) >= quiet {
-			break
-		}
-		time.Sleep(200 * time.Millisecond)
+		return finished
+	}
+	if err := followProcesses(control, group, tracker, ended, quiet, every, tick); err != nil {
+		return 0, err
 	}
 	if exitErr != nil {
 		if _, ok := exitErr.(*exec.ExitError); !ok {
@@ -104,4 +79,41 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 		code = 1
 	}
 	return code, nil
+}
+
+// followProcesses espera o fim dos processos do jogo e do intervalo quieto, e atende os pedidos de
+// parada. ended informa se o processo inicial já terminou.
+func followProcesses(control *stopControl, group *processJob, tracker *ProcessTracker, ended func() bool, quiet, every time.Duration, tick func()) error {
+	var gone time.Time
+	lastBeat := time.Now()
+	for {
+		now := time.Now()
+		if tick != nil && now.Sub(lastBeat) >= every {
+			tick()
+			lastBeat = now
+		}
+		finished := ended()
+		processes, err := ListProcesses()
+		if err != nil {
+			return fmt.Errorf("não foi possível verificar os processos do jogo: %w", err)
+		}
+		tracked := tracker.Refresh(processes)
+		active, err := group.active()
+		if err != nil {
+			return fmt.Errorf("não foi possível verificar o grupo do jogo: %w", err)
+		}
+		if !finished || tracked || active {
+			_ = control.takeRequest(func() error { return group.requestClose(tracker, processes) }, time.Now)
+			if control.takeForce() {
+				control.completeForce(group.forceStop(tracker, processes))
+			}
+			gone = time.Time{}
+		} else if gone.IsZero() {
+			control.finish()
+			gone = now
+		} else if now.Sub(gone) >= quiet {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }
