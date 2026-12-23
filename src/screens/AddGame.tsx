@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ImportarLojas } from "./ImportarLojas";
 import { Varredura } from "./Varredura";
 import { Dialog } from "../Dialog";
 import { api, escolherArquivoExe, escolherArquivoSave, escolherPasta, textoDoErro, type Reconhecimento, type SaveCandidate, type SaveDescoberto } from "../api";
@@ -19,6 +20,7 @@ const certeza = {
 /** Escolhe a pasta do jogo, mostra o que foi reconhecido e adiciona à biblioteca. */
 export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
   const [varredura, setVarredura] = useState(false);
+  const [lojas, setLojas] = useState(false);
   const [pastaJogo, setPastaJogo] = useState<string | null>(null);
   const [rec, setRec] = useState<Reconhecimento | null>(null);
   const [nome, setNome] = useState("");
@@ -184,6 +186,7 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
     }
   }
 
+  if (lojas) return <ImportarLojas onClose={onClose} onVoltar={() => setLojas(false)} onAdicionado={onAdicionado} />;
   if (varredura) return <Varredura onClose={onClose} onVoltar={() => setVarredura(false)} onAdicionado={onAdicionado} />;
 
   const semSave = itens.every((i) => !i.marcado);
@@ -196,6 +199,7 @@ export function AddGame({ catalogoPronto, onClose, onAdicionado }: Props) {
           <div className="escolhas">
             {(
               [
+                ["library", "Importar da Steam e da Epic…", "Jogos já instalados por essas lojas.", () => setLojas(true)],
                 ["folder", "Escolher pasta do jogo…", "Para um jogo já instalado.", escolherJogo],
                 ["search", "Procurar jogos em uma pasta…", "Encontra vários de uma vez.", () => setVarredura(true)],
                 ["file", "Escolher executável…", "Quando o app não acha o arquivo certo.", escolherExecutavel],

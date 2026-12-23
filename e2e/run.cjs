@@ -75,6 +75,63 @@ teste("adicionar jogo: reconhece, marca o save e o jogo aparece na lista", async
   await page.getByRole("heading", { name: "Rogue Legacy" }).waitFor();
 });
 
+async function abrirImportacao(page, cenario) {
+  await page.goto(`${BASE}?cenario=${cenario}`);
+  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await page.getByRole("button", { name: /Importar da Steam e da Epic/ }).click();
+  return page.getByRole("dialog", { name: "Importar da Steam e da Epic" });
+}
+
+teste("lojas: importa os jogos marcados e respeita a nuvem de cada loja", async (page) => {
+  const dlg = await abrirImportacao(page, "jogos");
+  await dlg.getByRole("checkbox", { name: /Animal Well/ }).waitFor();
+  await dlg.getByText(/Steam · Save na nuvem da Steam; o app guarda cópias/).waitFor();
+  await dlg.getByText(/Epic Games · Save sincronizado pelo app/).waitFor();
+  // Marcar todos não inclui programas fora do catálogo nem o que já está na biblioteca.
+  await dlg.getByRole("checkbox", { name: /Marcar todos \(4\)/ }).check();
+  assert.equal(await dlg.getByRole("checkbox", { name: /Blender/ }).isChecked(), false);
+  await dlg.getByRole("checkbox", { name: /Gato Roboto/ }).uncheck();
+  await dlg.getByRole("button", { name: "Importar 3 jogos" }).click();
+  await dlg.getByText("Adicionado. Save enviado.").first().waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll(".importar [role=status]")].filter((e) => e.textContent.startsWith("Adicionado")).length === 3);
+  await dlg.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: /Biblioteca/ }).first().click();
+  await page.getByRole("button", { name: /Animal Well/ }).first().waitFor();
+});
+
+teste("lojas: liga à Steam um jogo adicionado à mão e permite trocar quem sincroniza", async (page) => {
+  const dlg = await abrirImportacao(page, "jogos");
+  await dlg.getByRole("button", { name: "Ligar Celeste à Steam" }).click();
+  await dlg.getByText("Ligado à Steam.").waitFor();
+  await dlg.getByRole("button", { name: "Opções do save de Animal Well" }).click();
+  await dlg.getByRole("radio", { name: /Sync Game Save/ }).check();
+  await dlg.getByText(/Animal Well/).first().waitFor();
+  assert.equal(await dlg.getByText(/Steam · Save sincronizado pelo app/).count(), 1);
+  await dlg.getByLabel("Procurar na lista").fill("inexistente");
+  await dlg.getByText("Nenhum jogo da lista tem esse nome.").waitFor();
+});
+
+teste("lojas: jogo na nuvem da Steam aparece em dia e a escolha pode mudar em Editar", async (page) => {
+  await page.goto(`${BASE}?cenario=lojas`);
+  await page.getByRole("button", { name: /^Hades/ }).first().hover();
+  await page.locator(".hero").getByText("Nuvem da Steam", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /Mais opções|Opções/ }).first().click();
+  await page.getByRole("button", { name: /Editar/ }).first().click();
+  const dlg = page.getByRole("dialog", { name: "Editar Hades" });
+  assert.equal(await dlg.getByRole("radio", { name: /Nuvem da Steam/ }).isChecked(), true);
+  await dlg.getByRole("radio", { name: /Sync Game Save/ }).check();
+  await dlg.getByRole("button", { name: "Salvar alterações" }).click();
+  await dlg.waitFor({ state: "detached" });
+  await page.locator(".hero").getByText("Sincronizado", { exact: true }).waitFor();
+});
+
+teste("lojas: sem Steam nem Epic, explica e permite voltar", async (page) => {
+  const dlg = await abrirImportacao(page, "sem-lojas");
+  await dlg.getByText("Não encontrei a Steam nem a Epic Games neste PC.").waitFor();
+  await dlg.getByRole("button", { name: "Voltar" }).click();
+  await page.getByRole("button", { name: /Escolher pasta do jogo/ }).waitFor();
+});
+
 teste("varredura: revisa resultados e adiciona apenas jogo com save", async (page) => {
   await page.goto(BASE + "?cenario=vazio");
   await page.getByRole("button", { name: "Adicionar jogo" }).first().click();

@@ -1,5 +1,8 @@
 import { mock } from "./mock";
 
+/** Loja que instalou o jogo e quem sincroniza o save dele. */
+export type Loja = { nome: "steam" | "epic"; id: string; lancamento?: string; nuvem: "loja" | "app" };
+
 export type Game = {
   id: number;
   name: string;
@@ -11,11 +14,12 @@ export type Game = {
   last_sync_at: number | null;
   playtime_secs: number;
   last_played_at: number | null;
+  loja?: Loja;
 };
 
 export type TipoArte = "header" | "hero" | "logo" | "cover";
 
-export type NewGame = Pick<Game, "name" | "exe" | "install_dir" | "catalog_id" | "save_paths">;
+export type NewGame = Pick<Game, "name" | "exe" | "install_dir" | "catalog_id" | "save_paths" | "loja">;
 
 export type Estado = {
   pasta_sync: string | null;
@@ -111,6 +115,19 @@ export type Reconhecimento = {
 
 export type ResultadoVarredura = { recognized: [string, Reconhecimento][]; needs_confirmation: [string, Reconhecimento][]; unknown: [string, Reconhecimento][]; errors: [string, string][] };
 
+export type JogoDaLoja = {
+  loja: Loja;
+  pasta: string;
+  reconhecimento: Reconhecimento;
+  /** Se a loja guarda o save deste jogo na nuvem dela. */
+  nuvem: "sim" | "nao" | "desconhecida";
+  /** Jogo da biblioteca que usa a mesma instalação. */
+  ja_na_biblioteca: number | null;
+  vinculado: boolean;
+};
+
+export type JogosDasLojas = { lojas: { loja: Loja["nome"]; encontrada: boolean; erro: string | null }[]; jogos: JogoDaLoja[]; catalogo: boolean };
+
 export type ResumoLadoConflito = { updated_at: number | null; files: number; bytes: number; device?: string };
 
 export type ResultadoJogar =
@@ -119,7 +136,7 @@ export type ResultadoJogar =
   | { kind: "finished"; exit_code: number; synced: boolean; notice: string };
 
 export type ResultadoPrimeiroBackup =
-  | { kind: "created" | "already_synced" | "nothing_to_backup" | "needs_decision" | "in_use" }
+  | { kind: "created" | "already_synced" | "nothing_to_backup" | "needs_decision" | "store_decides" | "in_use" }
   | { kind: "locked"; pc: string };
 
 export type OpcoesJogar = { forcar?: boolean; conflito?: "local" | "nuvem"; sem_sincronizar?: boolean };
@@ -163,6 +180,8 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       abrir_backups: { metodo: "AbrirBackups", argumentos: [args?.id] },
       escolher_candidato_catalogo: { metodo: "EscolherCandidatoCatalogo", argumentos: [args?.pasta, args?.id] },
       varrer_pasta: { metodo: "VarrerPasta", argumentos: [args?.pasta, args?.profundidade] },
+      jogos_das_lojas: { metodo: "JogosDasLojas", argumentos: [] },
+      vincular_loja: { metodo: "VincularLoja", argumentos: [args?.id, args?.loja] },
       primeiro_backup: { metodo: "PrimeiroBackup", argumentos: [args?.id] },
       sair_app: { metodo: "SairApp", argumentos: [] },
       abrir_pasta_de_logs: { metodo: "AbrirPastaDeLogs", argumentos: [] },
@@ -198,6 +217,8 @@ export const api = {
   atualizarCatalogo: () => call<number>("atualizar_catalogo"),
   escolherCandidatoCatalogo: (pasta: string, id: number) => call<Reconhecimento>("escolher_candidato_catalogo", { pasta, id }),
   varrerPasta: (pasta: string, profundidade: number) => call<ResultadoVarredura>("varrer_pasta", { pasta, profundidade }),
+  jogosDasLojas: () => call<JogosDasLojas>("jogos_das_lojas"),
+  vincularLoja: (id: number, loja: Loja) => call<void>("vincular_loja", { id, loja }),
   sairDoApp: () => call<void>("sair_app"),
   abrirPastaDeLogs: () => call<void>("abrir_pasta_de_logs"),
   avisos: () => call<{ quando: number; texto: string }[]>("avisos"),

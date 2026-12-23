@@ -25,6 +25,22 @@ describe("estado do save", () => {
   });
 });
 
+describe("jogos com o save na nuvem da loja", () => {
+  const loja = { nome: "steam", id: "10", nuvem: "loja" } as const;
+  test("sem cópia ou sem pasta conhecida não pede atenção", () => {
+    for (const j of [jogo({ loja, last_sync_at: null }), jogo({ loja, save_paths: [] })]) {
+      expect(precisaDeAtencao(j)).toBe(false);
+      expect(infoSync(j)).toMatchObject({ tom: "ok", rotulo: "Nuvem da Steam" });
+    }
+  });
+  test("a cópia que faltou depois de jogar continua aparecendo", () => {
+    expect(precisaDeAtencao(jogo({ loja, last_played_at: 200 }))).toBe(true);
+  });
+  test("se o app sincroniza, vale a regra comum", () => {
+    expect(precisaDeAtencao(jogo({ loja: { ...loja, nuvem: "app" }, last_sync_at: null }))).toBe(true);
+  });
+});
+
 describe("textos", () => {
   test("marcadores do catálogo viram nomes de pasta", () => {
     expect(caminhoLegivel("<winDocuments>/SavedGames/X")).toBe("Documentos/SavedGames/X");

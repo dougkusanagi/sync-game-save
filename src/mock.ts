@@ -1,6 +1,6 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu
-import type { Conquista, Conquistas, ConquistasHub, Game, Estado, MarcoHub, Reconhecimento, Tema } from "./api";
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas
+import type { Conquista, Conquistas, ConquistasHub, Game, Estado, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
 let terminarJogo: (() => void) | undefined;
@@ -197,6 +197,42 @@ let jogos: Game[] =
         jogo(4, "SupercalifragilisticexpialidocioustextWithoutSpacesAtAllJustToBreakTheLayout", { playtime_secs: 59 }),
       ];
 
+if (cenario === "lojas") jogos = [...jogos, jogo(5, "Hades", { loja: { nome: "steam", id: "1145360", nuvem: "loja" } })];
+
+const daLoja = (nome: Loja["nome"], id: string, name: string, nuvem: JogoDaLoja["nuvem"], extra: Partial<JogoDaLoja> & { saves?: string[]; semCatalogo?: boolean } = {}): JogoDaLoja => {
+  const { saves = [], semCatalogo, ...resto } = extra;
+  return {
+    loja: { nome, id, nuvem: nuvem === "nao" ? "app" : "loja", ...(nome === "epic" && { lancamento: `ns:item:${id}` }) },
+    pasta: `D:/Jogos/${name}`,
+    nuvem,
+    reconhecimento: { name, catalog_id: semCatalogo ? null : Number(id) || 1, confidence: semCatalogo ? "None" : "High", exe: `D:/Jogos/${name}/jogo.exe`, save_candidates: saves.map((logical) => ({ logical, resolved: logical, exists: true, files: 4, bytes: 48128, selected: true })), alternatives: [] },
+    ja_na_biblioteca: null,
+    vinculado: false,
+    ...resto,
+  };
+};
+
+const jogosDasLojas = (): JogosDasLojas => {
+  if (cenario === "sem-lojas") return { lojas: [{ loja: "steam", encontrada: false, erro: null }, { loja: "epic", encontrada: false, erro: null }], jogos: [], catalogo: true };
+  const lista = [
+    daLoja("steam", "813230", "Animal Well", "sim", { saves: ["<home>/AppData/LocalLow/Billy Basso/Animal Well"] }),
+    daLoja("steam", "365670", "Blender", "desconhecida", { semCatalogo: true }),
+    daLoja("steam", "504230", "Celeste", "sim"),
+    daLoja("steam", "916730", "Gato Roboto", "nao"),
+    daLoja("epic", "Quail", "Sea of Stars", "nao", { saves: ["<winDocuments>/Sabotage/SeaOfStars"] }),
+    daLoja("epic", "Longo", "Um Jogo com um Título Longo Demais: Edição Definitiva de Colecionador do Décimo Aniversário", "sim", { saves: ["<winLocalAppData>/UmaPastaComNomeMuitoLongoSemEspacosParaTestarAQuebraDeLinha/Saved/SaveGames"] }),
+  ];
+  return {
+    lojas: [{ loja: "steam", encontrada: true, erro: null }, { loja: "epic", encontrada: true, erro: null }],
+    catalogo: true,
+    // Celeste já está na biblioteca simulada, adicionado à mão.
+    jogos: lista.map((l) => {
+      const g = jogos.find((j) => j.name === l.reconhecimento.name);
+      return { ...l, ja_na_biblioteca: g?.id ?? null, vinculado: !!g?.loja };
+    }),
+  };
+};
+
 /** Como no app: jogar atualiza a data do jogo; enviar o save, a do último sync. */
 function marcar(id: unknown, campos: Partial<Game>): void {
   jogos = jogos.map((j) => (j.id === id ? { ...j, ...campos } : j));
@@ -279,6 +315,11 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
     case "abrir_pasta_de_logs":
     case "sair_app":
       return r(undefined);
+    case "jogos_das_lojas":
+      return r(jogosDasLojas());
+    case "vincular_loja":
+      marcar(args.id, { loja: args.loja as Loja });
+      return r(undefined);
     case "primeiro_backup": {
       await espera(200);
       const g = jogos.find((j) => j.id === args.id);
@@ -293,7 +334,7 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       return r(id);
     }
     case "editar_jogo": {
-      const novo = args.jogo as Pick<Game, "name" | "exe" | "install_dir" | "catalog_id" | "save_paths">;
+      const novo = args.jogo as Pick<Game, "name" | "exe" | "install_dir" | "catalog_id" | "save_paths" | "loja">;
       if (jogos.some((j) => j.id !== args.id && j.name.toLowerCase() === novo.name.toLowerCase())) throw "Já existe um jogo com este nome.";
       jogos = jogos.map((j) => j.id === args.id ? { ...j, ...novo } : j);
       return r(undefined);

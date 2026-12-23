@@ -22,10 +22,22 @@ Por padrão, o app guarda todas as versões de cada save. Em Configurações, é
 
 No Windows, ao parar um jogo o app pede que ele feche normalmente. Se continuar aberto após 10 segundos, é possível confirmar o fechamento forçado, que pode danificar o save. O sync espera o grupo de processos terminar e verifica se os arquivos pararam de mudar antes de criar uma nova versão.
 
+### Jogos da Steam e da Epic
+
+Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instalados por essas lojas (só no Windows). Eles abrem pela própria loja. Quem sincroniza o save depende do jogo:
+
+- **A loja tem o save na nuvem dela:** a loja sincroniza. O app só guarda uma cópia depois de cada partida e nunca troca o save ao abrir. Vale também quando não dá para saber.
+- **A loja não tem:** o app sincroniza, como nos demais jogos.
+
+A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que já estava na biblioteca pode ser ligado à loja na mesma tela ([ADR 0014](docs/adr/0014-saves-de-jogos-de-lojas.md)).
+
 ### Limites conhecidos
 
 - Saves guardados no Registro do Windows não são sincronizados; o app só avisa.
 - Emuladores e Steam Deck não são suportados.
+- O app não percebe se você desligou o Steam Cloud de um jogo; nesse caso, escolha "Sync Game Save" em Editar jogo.
+- Partidas abertas direto pela Steam ou pela Epic não geram cópia; use "Sincronizar tudo agora" depois.
+- A leitura da Epic foi testada só com arquivos simulados, e a abertura real por uma loja ainda não foi validada.
 - Ainda não foram validados: controle físico (Xbox e PlayStation), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
 
 ## Meu progresso

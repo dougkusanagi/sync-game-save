@@ -670,7 +670,7 @@ select:focus-visible {
 
 .grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(14rem, 40%)), 1fr));
   gap: 1.5rem;
   margin: 0;
   padding: 0;
@@ -955,7 +955,7 @@ select:focus-visible {
 
 .escolhas {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 40%)), 1fr));
   gap: 0.9rem;
 }
 
@@ -1058,6 +1058,61 @@ select:focus-visible {
 }
 
 /* Espaço para o contorno e a ampliação do foco dentro da área rolável. */
+.importar-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.importar-topo .campo {
+  flex: 1 1 100%;
+}
+
+.importar-lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.importar-lista > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--sgs-border);
+}
+
+.importar-lista > li > .opcao {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.importar-lista > li > .opcao.ligar {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  cursor: default;
+}
+
+.importar-lista .ligar > span {
+  flex: 1 1 12rem;
+}
+
+.importar-lista .opcao > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.importar-save {
+  flex-basis: 100%;
+  padding: 0.5rem 0 0.5rem 1.85rem;
+}
+
 .varredura {
   padding: 0.5rem 0.75rem;
 }

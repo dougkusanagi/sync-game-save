@@ -4,6 +4,7 @@ import { api, textoDoErro, type Game } from "../api";
 import { Icone } from "../Icone";
 import { infoSync, textoDoEnvio, type EstadoCard } from "../estadoSync";
 import { haQuanto } from "../format";
+import { nuvemDaLoja } from "../lojas";
 import { som } from "../som";
 import { SomConfig } from "./Dialogos";
 
@@ -29,7 +30,7 @@ export function Central({ jogos, estados, onClose, onMudou }: Props) {
       setResultados((r) => ({ ...r, [j.id]: "Enviando…" }));
       try {
         const r = await api.primeiroBackup(j.id);
-        if (r.kind !== "created" && r.kind !== "already_synced") tudoCerto = false;
+        if (r.kind !== "created" && r.kind !== "already_synced" && r.kind !== "store_decides") tudoCerto = false;
         setResultados((m) => ({ ...m, [j.id]: textoDoEnvio(r) }));
       } catch (e) { tudoCerto = false; setResultados((m) => ({ ...m, [j.id]: textoDoErro(e) })); }
     }
@@ -64,7 +65,7 @@ export function Central({ jogos, estados, onClose, onMudou }: Props) {
               <span className={`tone-${s.tom}`}><Icone nome={s.icone} /></span>
               <span className="central-jogo">
                 <strong>{j.name}</strong>
-                <small>{s.tom === "ok" ? `Sincronizado ${haQuanto(j.last_sync_at)}` : s.rotulo}</small>
+                <small>{s.tom === "ok" && !nuvemDaLoja(j) ? `Sincronizado ${haQuanto(j.last_sync_at)}` : s.rotulo}</small>
                 {resultados[j.id] && <small role="status">{resultados[j.id]}</small>}
               </span>
               {estados[j.id] === "jogando" && <button className="btn fraco btn-pequeno" data-f onClick={() => void voltar(j.id)}>Voltar ao jogo</button>}

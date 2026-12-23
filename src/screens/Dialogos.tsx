@@ -16,7 +16,9 @@ import {
   type Temas,
 } from "../api";
 import { dataHoraLegivel, tamanhoLegivel, versaoLegivel, haQuanto } from "../format";
+import { NOME_LOJA, nuvemDaLoja } from "../lojas";
 import { som, type ConfigSom } from "../som";
+import { EscolhaDaNuvem } from "./ImportarLojas";
 import { caminhoLegivel } from "../caminhos";
 import { Icone } from "../Icone";
 import { Assinatura } from "../Marca";
@@ -87,6 +89,9 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
         <p className="caixa ok" role="status">
           Versão restaurada. O save que estava aqui antes foi guardado em <code className="caminho">{resultado}</code>.
         </p>
+      )}
+      {jogo.loja && nuvemDaLoja(jogo) && !!lista?.length && (
+        <p className="caixa aviso">A {NOME_LOJA[jogo.loja.nome]} também guarda este save. Depois de restaurar, abra o jogo; se ela perguntar qual save usar, escolha o deste computador.</p>
       )}
       <ul className="lista">
         {lista?.map((v, i) => {
@@ -305,6 +310,7 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
   const [nome, setNome] = useState(jogo.name);
   const [exe, setExe] = useState(jogo.exe);
   const [paths, setPaths] = useState(jogo.save_paths);
+  const [loja, setLoja] = useState(jogo.loja);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -327,7 +333,7 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
     setOcupado(true);
     setErro(null);
     try {
-      await api.editarJogo(jogo.id, { name: nome.trim(), exe, install_dir: jogo.install_dir, catalog_id: jogo.catalog_id, save_paths: paths });
+      await api.editarJogo(jogo.id, { name: nome.trim(), exe, install_dir: jogo.install_dir, catalog_id: jogo.catalog_id, save_paths: paths, loja });
       onSaved();
     } catch (err) {
       setErro(textoDoErro(err));
@@ -338,10 +344,10 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
   return <Dialog titulo={`Editar ${jogo.name}`} onClose={onClose}>
     <form className="coluna" onSubmit={(e) => void salvar(e)}>
       <label className="campo">Nome do jogo<input data-f data-autofocus value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
-      <div className="campo">Executável<div className="linha"><code className="caminho">{exe}</code><button type="button" className="btn fraco" data-f onClick={async () => { const p = await escolherArquivoExe("Escolha o executável do jogo"); if (p) setExe(p); }}>Trocar…</button></div></div>
+      {loja ? <><p className="dica">Este jogo abre pela {NOME_LOJA[loja.nome]}.</p><EscolhaDaNuvem nome="nuvem" loja={loja} onMudar={(nuvem) => setLoja({ ...loja, nuvem })} /></> : <div className="campo">Executável<div className="linha"><code className="caminho">{exe}</code><button type="button" className="btn fraco" data-f onClick={async () => { const p = await escolherArquivoExe("Escolha o executável do jogo"); if (p) setExe(p); }}>Trocar…</button></div></div>}
       <fieldset className="campo"><legend>Caminhos de save</legend>
         {paths.map((p) => <label className="opcao" key={p}><input type="checkbox" data-f checked onChange={() => setPaths((atual) => atual.filter((x) => x !== p))} /><code className="caminho">{caminhoLegivel(p)}</code></label>)}
-        {paths.length === 0 && <p className="dica">Sem caminhos de save; o jogo não será sincronizado.</p>}
+        {paths.length === 0 && <p className="dica">{nuvemDaLoja({ loja }) ? "Sem caminhos de save; o app não guarda cópias." : "Sem caminhos de save; o jogo não será sincronizado."}</p>}
         <button type="button" className="btn fraco" data-f onClick={() => void adicionarPasta()}>Adicionar pasta de save…</button>
         <button type="button" className="btn fraco" data-f onClick={() => void adicionarArquivo()}>Adicionar arquivo de save…</button>
       </fieldset>
