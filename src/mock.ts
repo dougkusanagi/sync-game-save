@@ -1,6 +1,6 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
 // Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas
-import type { Conquista, Conquistas, ConquistasHub, Game, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema } from "./api";
+import type { Conquista, Conquistas, ConquistasHub, Game, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
 let terminarJogo: (() => void) | undefined;
@@ -251,6 +251,14 @@ const estadosDosSaves = (): EstadoSave[] =>
   });
 const ladosDoConflito = () => ({ local: { updated_at: agoraUnix() - 1800, files: 4, bytes: 421888 }, cloud: { updated_at: agoraUnix() - 7200, files: 3, bytes: 398336, device: "PC-QUARTO" } });
 
+const versoes: VersaoSave[] = [
+  { id: "1793920203_PC-SALA", arquivos: 4, bytes: 421888, nome: "", guardada: false, tempo_secs: 40980, igual_local: true },
+  { id: "1793919686_PC-SALA", arquivos: 4, bytes: 419430, nome: "Antes do chefe final, com todos os itens da torre", guardada: true, tempo_secs: 39600, igual_local: false },
+  { id: "1793900000_PC-QUARTO", arquivos: 3, bytes: 398336, nome: "", guardada: false, tempo_secs: null, igual_local: false },
+  // Muitas versões, para a lista em partes.
+  ...Array.from({ length: 34 }, (_, i): VersaoSave => ({ id: `${1793800000 - i * 86400}_PC-SALA`, arquivos: 3, bytes: 390000 - i * 2048, nome: "", guardada: false, tempo_secs: 36000 - i * 900, igual_local: false })),
+];
+
 const espera = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
 export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -412,7 +420,12 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       return r(steam && arquivo ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steam}/${arquivo}` : null);
     }
     case "versoes":
-      return r(["1793920203_PC-SALA", "1793919686_PC-SALA", "1793900000_PC-QUARTO"]);
+      return r(versoes.map((v) => ({ ...v })));
+    case "guardar_versao": {
+      const v = versoes.find((x) => x.id === args.versao);
+      if (v) Object.assign(v, { guardada: Boolean(args.guardar), nome: args.guardar ? String(args.nome).trim() : "" });
+      return r(undefined);
+    }
     case "restaurar_versao":
       return r("C:/Users/voce/AppData/Local/sync-game-save/state/1/backups/1793920300_restaurar");
     case "conquistas":

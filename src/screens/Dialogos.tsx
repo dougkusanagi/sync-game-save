@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../Dialog";
 import {
   api,
@@ -14,8 +14,9 @@ import {
   type Game,
   type ResumoLadoConflito,
   type Temas,
+  type VersaoSave,
 } from "../api";
-import { dataHoraLegivel, tamanhoLegivel, versaoLegivel, haQuanto } from "../format";
+import { contagemDeArquivos, dataHoraLegivel, duracao, tamanhoLegivel, versaoLegivel, haQuanto } from "../format";
 import { NOME_LOJA, nuvemDaLoja } from "../lojas";
 import { som, type ConfigSom } from "../som";
 import { EscolhaDaNuvem } from "./ImportarLojas";
@@ -23,6 +24,7 @@ import { caminhoLegivel } from "../caminhos";
 import { Icone } from "../Icone";
 import { Assinatura } from "../Marca";
 import { acharTema } from "../temas";
+import * as focus from "../nav/focus.js";
 
 export function PararJogo({ jogo, onClose }: { jogo: Game; onClose: () => void }) {
   const [estado, setEstado] = useState<"esperando" | "forcar" | "fechado" | "ausente" | "erro" | "forcando">("esperando");
@@ -51,9 +53,15 @@ export function PararJogo({ jogo, onClose }: { jogo: Game; onClose: () => void }
   );
 }
 
+const LOTE_VERSOES = 20;
+
 /** Versões guardadas de um jogo, com restauração. O save atual vai antes para a pasta de backups. */
 export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) {
-  const [lista, setLista] = useState<string[] | null>(null);
+  const [lista, setLista] = useState<VersaoSave[] | null>(null);
+  const [soGuardadas, setSoGuardadas] = useState(false);
+  const [visiveis, setVisiveis] = useState(LOTE_VERSOES);
+  // Versão com o nome em edição.
+  const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -76,6 +84,38 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
     }
   }
 
+  async function guardar(id: string, nome: string, ligar: boolean) {
+    setOcupado(true);
+    setErro(null);
+    try {
+      await api.guardarVersao(jogo.id, id, nome, ligar);
+      const nova = await api.versoes(jogo.id);
+      setLista(nova);
+      setEdicao(null);
+      if (!nova.some((v) => v.guardada)) setSoGuardadas(false);
+    } catch (e) {
+      setErro(textoDoErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  // Os botões da linha trocam ao confirmar ou dar nome: o foco acompanha e depois volta à versão.
+  const ul = useRef<HTMLUListElement>(null);
+  const origem = useRef<string | null>(null);
+  useEffect(() => {
+    const id = edicao?.id ?? confirmar;
+    if (id) origem.current = id;
+    if (!origem.current) return;
+    const linha = ul.current?.querySelector(`[data-versao="${CSS.escape(origem.current)}"]`);
+    if (!id) origem.current = null;
+    const alvo = linha ?? ul.current;
+    if (alvo) focus.focusFirst(alvo);
+  }, [edicao?.id, confirmar]);
+
+  const guardadas = lista?.filter((v) => v.guardada) ?? [];
+  const mostradas = soGuardadas ? guardadas : (lista ?? []);
+
   return (
     <Dialog titulo={`Versões de ${jogo.name}`} onClose={onClose} focoKey={lista?.length ?? -1}>
       {lista === null && !erro && <p>Carregando versões…</p>}
@@ -93,19 +133,63 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
       {jogo.loja && nuvemDaLoja(jogo) && !!lista?.length && (
         <p className="caixa aviso">A {NOME_LOJA[jogo.loja.nome]} também guarda este save. Depois de restaurar, abra o jogo; se ela perguntar qual save usar, escolha o deste computador.</p>
       )}
-      <ul className="lista">
-        {lista?.map((v, i) => {
+      {!!lista?.length && (
+        <div className="linha versoes-resumo">
+          <span className="dica">
+            {lista.length} {lista.length === 1 ? "versão ocupa" : "versões ocupam"} {tamanhoLegivel(lista.reduce((t, v) => t + v.bytes, 0))} na pasta de sincronização
+          </span>
+          {guardadas.length > 0 && (
+            <button className="btn fraco btn-pequeno" data-f aria-pressed={soGuardadas} onClick={() => setSoGuardadas(!soGuardadas)}>
+              <Icone nome="star" />
+              <span>Só guardadas ({guardadas.length})</span>
+            </button>
+          )}
+        </div>
+      )}
+      <ul className="lista" ref={ul}>
+        {mostradas.slice(0, visiveis).map((versao) => {
+          const v = versao.id;
+          const atual = lista?.[0]?.id === v;
           const { quando, pc } = versaoLegivel(v);
           return (
-            <li key={v} className="item-versao" data-atual={i === 0 || undefined}>
+            <li key={v} className="item-versao" data-versao={v} data-atual={atual || undefined}>
               <span>
-                <strong>{quando}</strong>
+                <strong>
+                  {versao.guardada && <Icone nome="star" />} {versao.nome || quando}
+                </strong>
                 <small>
+                  {versao.nome && `${quando} · `}
                   {haQuanto(Number(v.split("_")[0]) || null)} · {pc}
-                  {i === 0 && " · mais recente"}
+                  {atual && " · mais recente"}
+                </small>
+                <small>
+                  {versao.arquivos > 0 && contagemDeArquivos(versao.arquivos, versao.bytes)}
+                  {!!versao.tempo_secs && ` · ${duracao(versao.tempo_secs)} de jogo`}
+                  {versao.igual_local && " · igual ao save deste PC"}
                 </small>
               </span>
-              {confirmar === v ? (
+              {edicao?.id === v ? (
+                <form
+                  className="linha versao-nome"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void guardar(v, edicao.nome, true);
+                  }}
+                >
+                  <input data-f aria-label="Nome da versão (opcional)" placeholder="Nome (opcional)" maxLength={60} value={edicao.nome} onChange={(e) => setEdicao({ id: v, nome: e.target.value })} />
+                  <button className="btn primario" data-f disabled={ocupado}>
+                    {ocupado ? "Salvando…" : "Salvar"}
+                  </button>
+                  {versao.guardada && (
+                    <button type="button" className="btn fraco" data-f disabled={ocupado} onClick={() => void guardar(v, "", false)}>
+                      Deixar de guardar
+                    </button>
+                  )}
+                  <button type="button" className="btn fraco" data-f onClick={() => setEdicao(null)}>
+                    Cancelar
+                  </button>
+                </form>
+              ) : confirmar === v ? (
                 <span className="linha">
                   <button className="btn perigo" data-f disabled={ocupado} onClick={() => restaurar(v)}>
                     {ocupado ? "Restaurando…" : "Confirmar"}
@@ -115,14 +199,39 @@ export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) 
                   </button>
                 </span>
               ) : (
-                <button className="btn fraco" data-f onClick={() => setConfirmar(v)}>
-                  Restaurar
-                </button>
+                <span className="linha">
+                  <button
+                    className="btn fraco"
+                    data-f
+                    onClick={() => {
+                      setConfirmar(null);
+                      setEdicao({ id: v, nome: versao.nome });
+                    }}
+                  >
+                    {versao.guardada ? "Editar" : "Guardar"}
+                  </button>
+                  <button
+                    className="btn fraco"
+                    data-f
+                    onClick={() => {
+                      setEdicao(null);
+                      setConfirmar(v);
+                    }}
+                  >
+                    Restaurar
+                  </button>
+                </span>
               )}
             </li>
           );
         })}
       </ul>
+      {mostradas.length > visiveis && (
+        <button className="btn fraco" data-f onClick={() => setVisiveis(visiveis + LOTE_VERSOES)}>
+          Mostrar mais {Math.min(LOTE_VERSOES, mostradas.length - visiveis)}
+        </button>
+      )}
+      {edicao && <p className="dica">Uma versão guardada nunca é apagada pelo limite de versões.</p>}
       {confirmar && <p className="dica">O save atual será guardado em backup antes de restaurar. Feche o jogo antes.</p>}
       <div className="acoes">
         <button className="btn fraco" data-f onClick={() => api.abrirBackups(jogo.id).then(() => setErro(null), (e) => setErro(textoDoErro(e)))}>
@@ -634,7 +743,7 @@ export function Configuracoes({ estado, temas, onTema, onClose, onMudou, onSobre
             <option value={10}>As 10 mais recentes</option>
           </select>
           <small className="dica">
-            Com um limite, as versões mais antigas de um jogo, inclusive as de outros PCs, são apagadas da pasta de sincronização depois do próximo envio dele. A versão atual nunca é apagada.
+            Com um limite, as versões mais antigas de um jogo, inclusive as de outros PCs, são apagadas da pasta de sincronização depois do próximo envio dele. A versão atual e as que você guardou nunca são apagadas.
           </small>
         </label>
         <div className="campo">

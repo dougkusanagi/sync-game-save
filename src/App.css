@@ -1143,6 +1143,34 @@ select:focus-visible {
   min-width: 9rem;
 }
 
+.item-versao strong svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+  color: var(--sgs-warn);
+}
+
+.item-versao strong {
+  overflow-wrap: anywhere;
+}
+
+.versoes-resumo {
+  justify-content: space-between;
+}
+
+.versoes-resumo [aria-pressed="true"] {
+  border-color: var(--sgs-accent);
+}
+
+.versao-nome {
+  flex: 1 1 100%;
+}
+
+.versao-nome input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
 .item-versao[data-atual] strong {
   color: var(--sgs-ok);
 }

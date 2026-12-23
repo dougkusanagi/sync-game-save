@@ -318,6 +318,7 @@ func ListSnapshots(dir string) ([]string, error) {
 
 // PruneSnapshots apaga as versões mais antigas e mantém as keep primeiras da lista. Nunca apaga a
 // versão atual nem uma apontada por cópia de conflito do head.json, que o usuário ainda vai resolver.
+// As versões que o usuário guardou também ficam e não contam no limite.
 func PruneSnapshots(dir string, keep int) ([]string, error) {
 	ids, err := ListSnapshots(dir)
 	if err != nil {
@@ -341,14 +342,28 @@ func PruneSnapshots(dir string, keep int) ([]string, error) {
 	for _, c := range allHeadCopies(dir) {
 		inUse[c.Snapshot] = true
 	}
-	for _, id := range ids[keep:] {
-		if inUse[id] {
+	// Lê todas as notas antes de apagar: sem saber se uma versão foi guardada, nada é apagado.
+	recent, old := 0, []string{}
+	for _, id := range ids {
+		note, err := ReadNote(dir, id)
+		if err != nil {
+			return removed, err
+		}
+		if note.Kept {
 			continue
 		}
+		if recent++; recent > keep && !inUse[id] {
+			old = append(old, id)
+		}
+	}
+	for _, id := range old {
 		if err := os.RemoveAll(filepath.Join(dir, "snapshots", id)); err != nil {
 			return removed, err
 		}
 		removed = append(removed, id)
+		if note, err := notePath(dir, id); err == nil {
+			_ = os.Remove(note)
+		}
 	}
 	return removed, nil
 }

@@ -339,6 +339,7 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		aoAbrir = "O save da pasta de sincronização foi restaurado antes de abrir (o anterior ficou em backup). "
 	case core.UploadedLocal:
 		aoAbrir = "O save deste PC foi enviado antes de abrir. "
+		anotarTempoDeJogo(dados, id, eng)
 	}
 	roots := eng.Roots
 	batida := func() { _ = core.HeartbeatLock(eng.GameDir, eng.Device, agora()) }
@@ -400,6 +401,7 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	}
 	contagemSync(dados, true)
 	if created {
+		anotarTempoDeJogo(dados, id, eng)
 		limparVersoesAntigas(dados, id, eng.GameDir, manter)
 	}
 	aoFechar := "Save sem mudanças depois de jogar."

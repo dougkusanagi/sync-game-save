@@ -137,6 +137,9 @@ export type JogosDasLojas = { lojas: { loja: Loja["nome"]; encontrada: boolean; 
 
 export type ResumoLadoConflito = { updated_at: number | null; files: number; bytes: number; device?: string };
 
+/** `tempo_secs` é o tempo de jogo quando a versão foi criada; falta nas versões antigas. */
+export type VersaoSave = { id: string; arquivos: number; bytes: number; nome: string; guardada: boolean; tempo_secs: number | null; igual_local: boolean };
+
 export type ResultadoJogar =
   | { kind: "conflict"; local?: ResumoLadoConflito; cloud?: ResumoLadoConflito }
   | { kind: "locked"; pc: string }
@@ -172,6 +175,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       converter_caminho_com_base: { metodo: "ConverterCaminhoComBase", argumentos: [args?.caminho, args?.base ?? ""] },
       listar_jogos: { metodo: "ListarJogos", argumentos: [] },
       versoes: { metodo: "Versoes", argumentos: [args?.id] },
+      guardar_versao: { metodo: "GuardarVersao", argumentos: [args?.id, args?.versao, args?.nome, args?.guardar] },
       restaurar_versao: { metodo: "RestaurarVersao", argumentos: [args?.id, args?.versao] },
       temas: { metodo: "Temas", argumentos: [] },
       definir_tema: { metodo: "DefinirTema", argumentos: [args?.id] },
@@ -251,7 +255,8 @@ export const api = {
   forcarParadaJogo: (id: number) => call<boolean>("forcar_parada_jogo", { id }),
   capaDoJogo: (id: number) => call<string | null>("capa_do_jogo", { id }),
   arteDoJogo: (id: number, tipo: TipoArte) => call<string | null>("arte_do_jogo", { id, tipo }),
-  versoes: (id: number) => call<string[]>("versoes", { id }),
+  versoes: (id: number) => call<VersaoSave[]>("versoes", { id }),
+  guardarVersao: (id: number, versao: string, nome: string, guardar: boolean) => call<void>("guardar_versao", { id, versao, nome, guardar }),
   restaurarVersao: (id: number, versao: string) => call<string>("restaurar_versao", { id, versao }),
   conquistas: (id: number, forcar = false) => call<Conquistas>("conquistas", { id, forcar }),
   definirCredenciaisSteam: (chave: string, steamId: string) =>

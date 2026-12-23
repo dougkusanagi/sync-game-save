@@ -181,10 +181,10 @@ func TestVersoesERestauracaoDeSave(t *testing.T) {
 		t.Fatal("versão inexistente aceita")
 	}
 	// Restaura a mais antiga, que tem o save inicial.
-	antiga := versoes[0]
+	antiga := versoes[0].ID
 	for _, v := range versoes {
-		if v < antiga {
-			antiga = v
+		if v.ID < antiga {
+			antiga = v.ID
 		}
 	}
 	backup, err := app.RestaurarVersao(c.id, antiga)

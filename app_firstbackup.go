@@ -52,6 +52,9 @@ func primeiroBackup(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 	if errBackup != nil {
 		return ResultadoPrimeiroBackup{}, errBackup
 	}
+	if resultado.Status == core.FirstBackupCreated {
+		anotarTempoDeJogo(dados, id, eng)
+	}
 	var out ResultadoPrimeiroBackup
 	switch resultado.Status {
 	case core.FirstBackupCreated:

@@ -340,6 +340,35 @@ teste("versões: restaurar pede confirmação e informa onde ficou o backup", as
   assert.equal(await page.getByRole("alert").count(), 0);
 });
 
+teste("versões: mostra detalhes, guarda com nome e filtra as guardadas", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Versões" }).first().click();
+  const dlg = page.getByRole("dialog", { name: /^Versões de/ });
+  const itens = dlg.locator(".item-versao");
+  await itens.first().getByText(/4 arquivos · 412 KB · 11 h 23 min de jogo · igual ao save deste PC/).waitFor();
+  assert.equal(await itens.count(), 20);
+  await dlg.getByRole("button", { name: "Mostrar mais 17" }).click();
+  assert.equal(await itens.count(), 37);
+  // Pelo controle: o foco entra no campo e volta para a mesma versão.
+  await itens.nth(2).getByRole("button", { name: "Guardar" }).focus();
+  await apertar(0);
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Nome da versão (opcional)");
+  await dlg.getByLabel("Nome da versão (opcional)").fill("  Início da torre ");
+  await dlg.getByRole("button", { name: "Salvar" }).click();
+  await itens.nth(2).getByText("Início da torre", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.closest(".item-versao")?.dataset.versao), "1793900000_PC-QUARTO");
+  await dlg.getByRole("button", { name: "Só guardadas (2)" }).click();
+  assert.equal(await itens.count(), 2);
+  for (const _ of [0, 1]) {
+    await itens.first().getByRole("button", { name: "Editar" }).click();
+    await dlg.getByRole("button", { name: "Deixar de guardar" }).click();
+    await dlg.getByRole("button", { name: "Deixar de guardar" }).waitFor({ state: "detached" });
+  }
+  // Sem nenhuma guardada, a lista completa volta sozinha.
+  await page.waitForFunction(() => document.querySelectorAll(".item-versao").length === 37);
+});
+
 teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await page.getByRole("button", { name: /^Rogue Legacy./ }).hover();
