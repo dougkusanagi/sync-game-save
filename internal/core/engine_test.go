@@ -38,7 +38,7 @@ func TestEngineDoisPCsEmSequencia(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	enginePut(t, a, "v2")
-	created, err := a.afterExit(nil, noSleep)
+	created, err := a.afterExit(nil, noSleep, false)
 	if err != nil || !created {
 		t.Fatal(created, err)
 	}
@@ -48,7 +48,7 @@ func TestEngineDoisPCsEmSequencia(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	enginePut(t, b, "v3")
-	created, err = b.afterExit(nil, noSleep)
+	created, err = b.afterExit(nil, noSleep, false)
 	if err != nil || !created {
 		t.Fatal(created, err)
 	}
@@ -57,7 +57,7 @@ func TestEngineDoisPCsEmSequencia(t *testing.T) {
 	if err != nil || r.Status != RestoredFromCloud || engineGet(t, a) != "v3" {
 		t.Fatal(r, err)
 	}
-	created, err = a.afterExit(nil, noSleep)
+	created, err = a.afterExit(nil, noSleep, false)
 	if err != nil || created {
 		t.Fatal(created, err)
 	}
@@ -69,19 +69,19 @@ func TestEngineConflitoPreservaBackup(t *testing.T) {
 	if _, err := a.BeforeLaunch(false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.afterExit(nil, noSleep); err != nil {
+	if _, err := a.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	b := enginePC(dir, "B", 2000)
 	if _, err := b.BeforeLaunch(false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.afterExit(nil, noSleep); err != nil {
+	if _, err := b.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	enginePut(t, a, "de A")
 	enginePut(t, b, "de B")
-	if _, err := b.afterExit(nil, noSleep); err != nil {
+	if _, err := b.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	a.Now = 4000
@@ -122,7 +122,7 @@ func TestEngineTravaEEstabilizacao(t *testing.T) {
 		if ticks == 4 {
 			enginePut(t, a, "final")
 		}
-	}, noSleep)
+	}, noSleep, false)
 	if err != nil || !created || ticks != 5 {
 		t.Fatal(created, ticks, err)
 	}
@@ -143,7 +143,7 @@ func TestEngineNuvemIncompletaPreservaSaveLocal(t *testing.T) {
 	if _, err := a.BeforeLaunch(false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.afterExit(nil, noSleep); err != nil {
+	if _, err := a.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	head, err := ReadHead(a.GameDir)
@@ -182,7 +182,7 @@ func TestEngineSaveAusenteNaoApagaNuvem(t *testing.T) {
 	if _, err := a.BeforeLaunch(false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.afterExit(nil, noSleep); err != nil {
+	if _, err := a.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	before, err := ReadHead(a.GameDir)
@@ -200,7 +200,7 @@ func TestEngineSaveAusenteNaoApagaNuvem(t *testing.T) {
 	if err := a.Resolve(UseLocal); err != nil {
 		t.Fatal(err)
 	}
-	if created, err := a.afterExit(nil, noSleep); err != nil || created {
+	if created, err := a.afterExit(nil, noSleep, false); err != nil || created {
 		t.Fatal(created, err)
 	}
 	after, err := ReadHead(a.GameDir)
@@ -224,7 +224,7 @@ func TestEngineArquivosInstaveisNaoAlteramNuvemNemLiberamTrava(t *testing.T) {
 		t.Fatal(before, err)
 	}
 	ticks := 0
-	created, err := a.afterExit(func() { ticks++; enginePut(t, a, fmt.Sprintf("mudança %d", ticks)) }, noSleep)
+	created, err := a.afterExit(func() { ticks++; enginePut(t, a, fmt.Sprintf("mudança %d", ticks)) }, noSleep, false)
 	if err == nil || created || ticks != 63 {
 		t.Fatal(created, ticks, err)
 	}
@@ -267,19 +267,19 @@ func TestEngineConflitoUsaLocalSemPerderVersaoDaNuvem(t *testing.T) {
 	if _, err := a.BeforeLaunch(false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.afterExit(nil, noSleep); err != nil {
+	if _, err := a.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	b := enginePC(dir, "B", 2000)
 	if _, err := b.BeforeLaunch(false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.afterExit(nil, noSleep); err != nil {
+	if _, err := b.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	enginePut(t, a, "local")
 	enginePut(t, b, "nuvem")
-	if _, err := b.afterExit(nil, noSleep); err != nil {
+	if _, err := b.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	cloud, err := ReadHead(a.GameDir)
@@ -361,7 +361,7 @@ func TestEngineProcessoComErroSincronizaDepoisDeEncerrar(t *testing.T) {
 	if err != nil || lock == nil || lock.Heartbeat != 1100 {
 		t.Fatal(lock, err)
 	}
-	created, err := a.afterExit(nil, noSleep)
+	created, err := a.afterExit(nil, noSleep, false)
 	if err != nil || !created {
 		t.Fatal(created, err)
 	}

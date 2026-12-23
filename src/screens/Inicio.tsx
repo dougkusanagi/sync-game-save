@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Game } from "../api";
-import { infoSync, precisaDeAtencao, type EstadoCard } from "../estadoSync";
+import { emConflito, infoSync, precisaDeAtencao, type EstadoCard } from "../estadoSync";
 import { duracao, haQuanto } from "../format";
 import { Icone } from "../Icone";
 import { useArte } from "../useCapa";
@@ -54,6 +54,7 @@ function Heroi({
   onJogar,
   onParar,
   onEnviar,
+  onEscolherSave,
   onVersoes,
   onConquistas,
   onOpcoes,
@@ -64,6 +65,7 @@ function Heroi({
   onJogar: () => void;
   onParar: () => void;
   onEnviar: () => void;
+  onEscolherSave: () => void;
   onVersoes: () => void;
   onConquistas: () => void;
   onOpcoes: () => void;
@@ -142,7 +144,12 @@ function Heroi({
           <strong className={`tone-${s.tom}`}>{s.rotulo}</strong>
           <span className="hero-status-detail">{s.detalhe}</span>
         </div>
-        {s.tom === "warn" && (
+        {!st && emConflito(jogo) ? (
+          <button className="btn fraco btn-pequeno" data-f onClick={onEscolherSave}>
+            <Icone nome="history" />
+            <span>Escolher save</span>
+          </button>
+        ) : s.tom === "warn" && (
           <button className="btn fraco btn-pequeno" data-f onClick={onEnviar}>
             <Icone nome="cloudUp" />
             <span>Enviar agora</span>
@@ -196,6 +203,7 @@ type Props = {
   onJogar: (j: Game) => void;
   onParar: (j: Game) => void;
   onEnviar: (j: Game) => void;
+  onEscolherSave: (j: Game) => void;
   onVersoes: (j: Game) => void;
   onConquistas: (j: Game) => void;
   onOpcoes: (j: Game) => void;
@@ -203,7 +211,7 @@ type Props = {
   onBiblioteca: () => void;
 };
 
-export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, onJogar, onParar, onEnviar, onVersoes, onConquistas, onOpcoes, onAdicionar, onBiblioteca }: Props) {
+export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, onJogar, onParar, onEnviar, onEscolherSave, onVersoes, onConquistas, onOpcoes, onAdicionar, onBiblioteca }: Props) {
   const faixa = useRef<HTMLDivElement>(null);
   const lista = jogosDaSecao(secao, jogos);
   const sec = SECOES[secao];
@@ -231,6 +239,7 @@ export function Inicio({ jogos, estados, destaque, secao, onSecao, onDestacar, o
         onJogar={() => destaque && onJogar(destaque)}
         onParar={() => destaque && onParar(destaque)}
         onEnviar={() => destaque && onEnviar(destaque)}
+        onEscolherSave={() => destaque && onEscolherSave(destaque)}
         onVersoes={() => destaque && onVersoes(destaque)}
         onConquistas={() => destaque && onConquistas(destaque)}
         onOpcoes={() => destaque && onOpcoes(destaque)}

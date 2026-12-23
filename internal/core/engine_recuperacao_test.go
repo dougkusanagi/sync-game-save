@@ -14,7 +14,7 @@ func jogarEFechar(t *testing.T, e Engine, valor string) {
 		t.Fatal(err)
 	}
 	enginePut(t, e, valor)
-	if _, err := e.afterExit(nil, noSleep); err != nil {
+	if _, err := e.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -125,7 +125,7 @@ func TestEngineArquivosDeControleIlegiveisNaoTravamOJogo(t *testing.T) {
 	if r, err := a.BeforeLaunch(false); err != nil || r.Status != Ready {
 		t.Fatal(r, err)
 	}
-	if created, err := a.afterExit(nil, noSleep); err != nil || created {
+	if created, err := a.afterExit(nil, noSleep, false); err != nil || created {
 		t.Fatal(created, err)
 	}
 }

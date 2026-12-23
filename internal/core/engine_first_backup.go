@@ -39,6 +39,10 @@ func (e Engine) FirstBackup() (FirstBackupResult, error) {
 	case LockHeldByOther:
 		return FirstBackupResult{Status: FirstBackupLockedByOther, Device: lock.Device}, nil
 	case LockOwn:
+		// Uma trava deste PC sem sinal recente ficou de uma queda: não há jogo nem envio em andamento.
+		if e.Now > lock.Heartbeat && e.Now-lock.Heartbeat >= FreshSeconds {
+			break
+		}
 		return FirstBackupResult{Status: FirstBackupInUse}, nil
 	}
 	head, err := ReadHead(e.GameDir)

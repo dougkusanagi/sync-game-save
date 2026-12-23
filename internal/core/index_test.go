@@ -63,7 +63,7 @@ func TestSaveDeArquivoIndividualSincronizaERestaura(t *testing.T) {
 	if _, ok := idx.Files["winAppData/Jogo/progresso.sav"]; !ok {
 		t.Fatal("chave inesperada:", idx.Files)
 	}
-	if _, err := a.afterExit(nil, noSleep); err != nil {
+	if _, err := a.afterExit(nil, noSleep, false); err != nil {
 		t.Fatal(err)
 	}
 	saveB := filepath.Join(pcB, "progresso.sav")

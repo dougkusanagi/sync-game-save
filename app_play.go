@@ -137,7 +137,10 @@ func contagemSync(dados string, ok bool) {
 }
 
 func jogar(dados string, id int64, o OpcoesJogar, quiet, every time.Duration, emit func(string)) (ResultadoJogar, error) {
+	// Um envio automático em andamento termina antes; sem isto, Jogar seria recusado por causa dele.
+	envioAutomatico.Lock()
 	fim, err := iniciarOperacao(id)
+	envioAutomatico.Unlock()
 	if err != nil {
 		return ResultadoJogar{}, err
 	}
@@ -344,7 +347,27 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		return ResultadoJogar{}, err
 	}
 	eng.Now = agora()
-	created, err := eng.AfterExit(batida)
+	aoSair := eng.AfterExit
+	if pelaLoja {
+		aoSair = eng.AfterStoreExit
+	}
+	created, err := aoSair(batida)
+	if errors.Is(err, core.ErrCloudChanged) {
+		if err := core.JournalEnd(jdir, game.Name); err != nil {
+			return ResultadoJogar{}, err
+		}
+		local, nuvem, err := eng.Sides()
+		if err != nil {
+			return ResultadoJogar{}, err
+		}
+		pc := "Outro PC"
+		if nuvem.Device != "" {
+			pc = nuvem.Device
+		}
+		r := finalizado(code, false, pc+" enviou um save enquanto você jogava aqui. Nada foi trocado: escolha qual manter.")
+		r.Local, r.Cloud = &local, &nuvem
+		return r, nil
+	}
 	if err != nil {
 		return ResultadoJogar{}, err
 	}

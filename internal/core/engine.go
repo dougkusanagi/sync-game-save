@@ -126,6 +126,25 @@ func (e Engine) restore(head *Head, reason string) error {
 	}
 	return e.setBase(head.IndexDigest)
 }
+
+// ErrCloudChanged: outro PC enviou uma versão enquanto o jogo estava aberto aqui. Nada foi enviado nem
+// trocado; o usuário escolhe qual manter.
+var ErrCloudChanged = errors.New("outro PC enviou um save enquanto o jogo estava aberto neste")
+
+// decide completa Decide com os casos em que agir em silêncio esconderia progresso.
+func (e Engine) decide(base *string, local Index, cloud *string) Action {
+	action := Decide(base, local, cloud)
+	switch {
+	case action == UploadLocal && len(local.Files) == 0:
+		// O save sumiu deste PC, mas há uma versão guardada: abrir em silêncio esconderia o progresso.
+		return Conflict
+	case action == RestoreFromCloud && base != nil && len(headCopies(e.GameDir, *base)) > 0:
+		// O serviço de nuvem trocou o head.json por outro e guardou o deste PC como cópia de conflito.
+		return Conflict
+	}
+	return action
+}
+
 func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 	status, lock, err := LockState(e.GameDir, e.Device, e.Now)
 	if err != nil {
@@ -151,16 +170,7 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 		cloud = &head.IndexDigest
 	}
 	result := BeforeResult{Status: Ready}
-	action := Decide(base, local, cloud)
-	switch {
-	case action == UploadLocal && len(local.Files) == 0:
-		// O save sumiu deste PC, mas há uma versão guardada: abrir em silêncio esconderia o progresso.
-		action = Conflict
-	case action == RestoreFromCloud && base != nil && len(headCopies(e.GameDir, *base)) > 0:
-		// O serviço de nuvem trocou o head.json por outro e guardou o deste PC como cópia de conflito.
-		action = Conflict
-	}
-	switch action {
+	switch e.decide(base, local, cloud) {
 	case Nothing:
 		if cloud != nil {
 			if err := e.setBase(*cloud); err != nil {
@@ -187,6 +197,7 @@ func (e Engine) BeforeLaunch(force bool) (BeforeResult, error) {
 	}
 	return result, nil
 }
+
 // BeforeStoreLaunch prepara a abertura de um jogo cujo save já é sincronizado pela loja. Nunca grava
 // no save deste PC: só guarda, antes, o progresso que ainda não tem cópia. A loja pode trocá-lo ao abrir.
 func (e Engine) BeforeStoreLaunch(force bool) (BeforeResult, error) {
@@ -239,6 +250,18 @@ func (e Engine) Resolve(choice Choice) error {
 			if err := e.upload(&local); err != nil {
 				return err
 			}
+			break
+		}
+		// O usuário já viu a versão guardada e abriu sem ela. O que ele jogar a partir daqui não é um
+		// conflito novo com essa mesma versão.
+		head, err := ReadHead(e.GameDir)
+		if err != nil {
+			return err
+		}
+		if head != nil {
+			if err := e.setBase(head.IndexDigest); err != nil {
+				return err
+			}
 		}
 	case UseCloud:
 		head, err := ReadHead(e.GameDir)
@@ -258,6 +281,19 @@ func (e Engine) Resolve(choice Choice) error {
 		}
 	}
 	return AcquireLock(e.GameDir, e.Device, e.Now)
+}
+
+// Sides resume o save deste PC e o da pasta de sincronização, para o usuário comparar.
+func (e Engine) Sides() (local, cloud SideSummary, err error) {
+	idx, err := ScanRoots(e.Roots)
+	if err != nil {
+		return local, cloud, err
+	}
+	head, err := ReadHead(e.GameDir)
+	if err != nil {
+		return local, cloud, err
+	}
+	return summarizeLocal(e.Roots, idx), summarizeCloud(e.GameDir, head), nil
 }
 
 func summarizeLocal(roots []Root, idx Index) SideSummary {
@@ -296,8 +332,15 @@ func summarizeCloud(gameDir string, head *Head) SideSummary {
 	}
 	return out
 }
-func (e Engine) AfterExit(beat func()) (bool, error) { return e.afterExit(beat, time.Sleep) }
-func (e Engine) afterExit(beat func(), sleep func(time.Duration)) (bool, error) {
+
+// AfterExit envia o save depois que o jogo fecha. Se outro PC enviou uma versão nesse meio tempo, solta
+// a trava e devolve ErrCloudChanged, sem tomar o lugar dela.
+func (e Engine) AfterExit(beat func()) (bool, error) { return e.afterExit(beat, time.Sleep, false) }
+
+// AfterStoreExit guarda a cópia de um jogo sincronizado pela loja. Ela é quem resolve a diferença entre
+// PCs, então a cópia da última partida sempre vira a versão atual (ADR 0014).
+func (e Engine) AfterStoreExit(beat func()) (bool, error) { return e.afterExit(beat, time.Sleep, true) }
+func (e Engine) afterExit(beat func(), sleep func(time.Duration), storeSyncs bool) (bool, error) {
 	wait := func() {
 		sleep(time.Second)
 		if beat != nil {
@@ -339,12 +382,18 @@ func (e Engine) afterExit(beat func(), sleep func(time.Duration)) (bool, error) 
 		if err != nil {
 			return false, err
 		}
-		// A nuvem da loja pode ter trazido o save que outro PC já guardou: não duplica a versão.
-		if head != nil && head.IndexDigest == digest {
+		switch {
+		case head != nil && head.IndexDigest == digest:
+			// A nuvem da loja pode ter trazido o save que outro PC já guardou: não duplica a versão.
 			if err := e.setBase(digest); err != nil {
 				return false, err
 			}
-		} else {
+		case !storeSyncs && head != nil && (base == nil || *base != head.IndexDigest):
+			if err := ReleaseLock(e.GameDir, e.Device); err != nil {
+				return false, err
+			}
+			return false, ErrCloudChanged
+		default:
 			if err := e.upload(&local); err != nil {
 				return false, err
 			}

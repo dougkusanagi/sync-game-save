@@ -421,6 +421,13 @@ func run(eng core.Engine, o opts, jdir string, out io.Writer, in io.Reader) (int
 		return 0, err
 	}
 	created, err := eng.AfterExit(beat)
+	if errors.Is(err, core.ErrCloudChanged) {
+		if err := core.JournalEnd(jdir, o.game); err != nil {
+			return 0, err
+		}
+		fmt.Fprintln(out, "Outro PC enviou um save enquanto você jogava. Nada foi trocado: a escolha aparece na próxima vez que abrir o jogo.")
+		return code, nil
+	}
 	if err != nil {
 		return 0, err
 	}

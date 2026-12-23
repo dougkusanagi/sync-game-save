@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Game } from "./api";
 import { caminhoLegivel } from "./caminhos";
-import { infoSync, naoEnviado, precisaDeAtencao } from "./estadoSync";
+import { emConflito, infoSync, naoEnviado, precisaDeAtencao } from "./estadoSync";
 import { contagemDeArquivos, haQuanto } from "./format";
 
 const jogo = (extra: Partial<Game>): Game => ({ id: 1, name: "Jogo", exe: "", install_dir: null, catalog_id: null, save_paths: ["a"], base_digest: null, last_sync_at: 100, playtime_secs: 0, last_played_at: 90, ...extra });
@@ -22,6 +22,31 @@ describe("estado do save", () => {
       expect(precisaDeAtencao(j)).toBe(true);
       expect(naoEnviado(j)).toBe(false);
     }
+  });
+});
+
+describe("comparação real com a pasta", () => {
+  const com = (estado: NonNullable<Game["save"]>["estado"], extra: Partial<Game> = {}) => jogo({ save: { id: 1, estado, pc: "PC-B" }, ...extra });
+  test("save alterado fora do app não aparece como sincronizado", () => {
+    expect(infoSync(com("enviar"))).toMatchObject({ tom: "warn", rotulo: "Save não enviado" });
+    expect(precisaDeAtencao(com("enviar"))).toBe(true);
+  });
+  test("a comparação vale mais que as datas", () => {
+    expect(infoSync(com("em_dia", { last_played_at: 200 })).rotulo).toBe("Sincronizado");
+  });
+  test("conflito pede uma escolha, menos quando a loja sincroniza", () => {
+    expect(precisaDeAtencao(com("conflito"))).toBe(true);
+    const loja = { nome: "steam", id: "10", nuvem: "loja" } as const;
+    expect(emConflito(com("conflito", { loja }))).toBe(false);
+    expect(precisaDeAtencao(com("conflito", { loja }))).toBe(false);
+  });
+  test("save mais novo de outro PC é informado sem pedir ação", () => {
+    expect(infoSync(com("receber")).detalhe).toContain("PC-B");
+    expect(precisaDeAtencao(com("receber"))).toBe(false);
+  });
+  test("sem conseguir conferir, não promete que está sincronizado", () => {
+    expect(infoSync(com("indisponivel")).tom).toBe("dim");
+    expect(precisaDeAtencao(com("indisponivel", { last_played_at: 200 }))).toBe(true);
   });
 });
 

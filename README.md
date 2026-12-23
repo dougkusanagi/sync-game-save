@@ -16,6 +16,8 @@ Na tela de adicionar jogo, além de escolher pastas ou arquivos individuais de s
 
 Quando o save mudou neste PC e também na pasta de sincronização, o diálogo de conflito mostra a data de alteração, a quantidade de arquivos, o tamanho e o PC de origem de cada lado, mantendo o outro guardado em backup. O app também pergunta quando o save sumiu deste PC e quando o serviço de nuvem criou uma cópia de conflito ([ADR 0012](docs/adr/0012-base-ligada-a-pasta-e-conflitos-do-servico-de-nuvem.md)). Renomear um jogo não muda a pasta dele na nuvem.
 
+Com o app aberto, mesmo só na bandeja, cada save é comparado com a pasta de sincronização a cada minuto. Um save que mudou fora do app (jogo aberto pelo atalho ou direto pela loja) é enviado sozinho depois de 2 minutos sem mudanças, desde que o jogo já tenha sido sincronizado neste PC, esteja fechado e nenhum arquivo do save tenha sumido. O Início também mostra quando outro PC enviou um save mais novo. Se outro PC enviar um save durante a sua partida, o app não troca nada e pergunta qual manter ([ADR 0015](docs/adr/0015-envio-automatico-e-conflito-ao-fechar.md)).
+
 Quando o último save não chegou à pasta de sincronização, o jogo aparece como "Save não enviado" e entra na seção "Precisam de atenção"; o botão "Enviar agora" faz o envio sem abrir o jogo.
 
 Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
@@ -36,7 +38,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 - Saves guardados no Registro do Windows não são sincronizados; o app só avisa.
 - Emuladores e Steam Deck não são suportados.
 - O app não percebe se você desligou o Steam Cloud de um jogo; nesse caso, escolha "Sync Game Save" em Editar jogo.
-- Partidas abertas direto pela Steam ou pela Epic não geram cópia; use "Sincronizar tudo agora" depois.
+- Partidas abertas fora do app só são enviadas enquanto ele estiver aberto, mesmo que na bandeja.
 - A leitura da Epic foi testada só com arquivos simulados, e a abertura real por uma loja ainda não foi validada.
 - Ainda não foram validados: controle físico (Xbox e PlayStation), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
 
@@ -107,7 +109,7 @@ bun run e2e                # testes E2E da interface (dados simulados)
 bun run e2e:wails          # Windows: app Wails real em WebView2, com a janela fora da tela (SGS_E2E_VISIVEL=1 mostra)
 ```
 
-`SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito`, `save-sumiu`, `pendente` (save que ainda não foi enviado), `nuvem-indisponivel` e `preview` (com arte, usado na miniatura do README).
+`SGS_DATA_DIR` troca a pasta de dados do app (útil para testes sem mexer na sua biblioteca). Na primeira vez, instale o navegador dos testes E2E com `bunx playwright install chromium`. A interface também abre no navegador (`bun run dev`, `http://localhost:1420/?cenario=jogos`) com dados simulados; os cenários são `jogos`, `vazio`, `primeiro-uso`, `conflito`, `save-sumiu`, `pendente` (save que ainda não foi enviado), `nuvem-indisponivel`, `conflito-fora` (os dois lados mudaram sem o jogo aberto), `conflito-ao-fechar`, `outro-pc-novo` e `preview` (com arte, usado na miniatura do README).
 
 ### Validação antes do push
 

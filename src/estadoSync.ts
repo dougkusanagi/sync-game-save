@@ -13,16 +13,22 @@ const andamento: Record<string, string> = {
   ocupado: "Aguarde…",
 };
 
-/** O jogo foi jogado depois do último envio: o progresso mais novo só existe neste PC. */
+/** O progresso mais novo só existe neste PC. Sem a comparação real, vale a data da última partida. */
 export function naoEnviado(j: Game): boolean {
+  if (j.save_paths.length > 0 && j.last_sync_at !== null && j.save && j.save.estado !== "indisponivel") return j.save.estado === "enviar";
   return j.save_paths.length > 0 && j.last_sync_at !== null && j.last_played_at !== null && j.last_played_at > j.last_sync_at;
+}
+
+/** Este PC e a pasta têm progressos diferentes. Nos jogos sincronizados pela loja, quem resolve é ela. */
+export function emConflito(j: Game): boolean {
+  return j.save?.estado === "conflito" && !nuvemDaLoja(j);
 }
 
 /** Sem pasta de save, nunca sincronizado ou com o último save fora da nuvem. */
 export function precisaDeAtencao(j: Game): boolean {
   // A loja cuida do save: só falta algo se a cópia da última partida não foi guardada.
   if (nuvemDaLoja(j)) return naoEnviado(j);
-  return j.save_paths.length === 0 || j.last_sync_at === null || naoEnviado(j);
+  return j.save_paths.length === 0 || j.last_sync_at === null || naoEnviado(j) || emConflito(j);
 }
 
 /** Estado do save do jogo, em texto curto e em detalhe. */
@@ -35,10 +41,20 @@ export function infoSync(j: Game, st?: EstadoCard): InfoSync {
   }
   if (j.save_paths.length === 0)
     return { tom: "dim", icone: "cloudOff", rotulo: "Sem sincronização", detalhe: "O jogo abre, mas o app não sabe onde fica o save." };
+  const pc = j.save?.pc || "Outro PC";
+  if (emConflito(j)) return { tom: "warn", icone: "alert", rotulo: "Dois saves diferentes", detalhe: "Este PC e a pasta de sincronização têm progressos diferentes." };
+  if (j.save?.estado === "receber")
+    return { tom: "info", icone: "cloudDown", rotulo: "Save mais novo na pasta", detalhe: `${pc} enviou um save mais novo. Ele entra quando você abrir o jogo.` };
+  if (j.save?.estado === "sem_save")
+    return { tom: "info", icone: "cloudDown", rotulo: "Sem save neste PC", detalhe: "Há uma versão guardada. O app oferece restaurar quando você abrir o jogo." };
   if (j.last_sync_at === null)
     return { tom: "warn", icone: "cloudSync", rotulo: "Ainda não sincronizado", detalhe: "O save vai para a nuvem quando você fechar o jogo." };
+  if (naoEnviado(j) && (j.last_played_at === null || j.last_played_at <= j.last_sync_at))
+    return { tom: "warn", icone: "cloudUp", rotulo: "Save não enviado", detalhe: "O save mudou neste PC depois do último envio." };
   if (naoEnviado(j))
     return { tom: "warn", icone: "cloudUp", rotulo: "Save não enviado", detalhe: `Você jogou ${haQuanto(j.last_played_at)}, e esse progresso só existe neste PC.` };
+  if (j.save?.estado === "indisponivel")
+    return { tom: "dim", icone: "cloudOff", rotulo: "Não foi possível conferir", detalhe: `Último envio ${haQuanto(j.last_sync_at)}. Confira se a pasta de sincronização está disponível.` };
   return { tom: "ok", icone: "cloudCheck", rotulo: "Sincronizado", detalhe: `Última versão salva na nuvem ${haQuanto(j.last_sync_at)}.` };
 }
 

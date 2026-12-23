@@ -778,6 +778,34 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   assert.equal(await page.locator(".card").count(), 1);
 });
 
+teste("conflito achado fora do jogo: avisa e resolve sem abrir", async (page) => {
+  await page.goto(`${BASE}?cenario=conflito-fora`);
+  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await page.locator(".hero").getByText("Dois saves diferentes").waitFor();
+  await page.getByRole("button", { name: "Escolher save" }).click();
+  const dlg = page.getByRole("dialog", { name: "Dois saves diferentes" });
+  await dlg.getByText(/PC-QUARTO/).waitFor();
+  await dlg.getByRole("button", { name: "Usar o save deste PC" }).click();
+  await page.locator(".toast").getByText(/o save deste PC foi enviado/).waitFor();
+  await page.locator(".hero").getByText("Sincronizado", { exact: true }).waitFor();
+});
+
+teste("conflito ao fechar o jogo: pergunta na hora, sem trocar o save", async (page) => {
+  await page.goto(`${BASE}?cenario=conflito-ao-fechar`);
+  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await page.locator(".hero").getByRole("button", { name: "Jogar" }).click();
+  const dlg = page.getByRole("dialog", { name: "Dois saves diferentes" });
+  await dlg.getByRole("button", { name: "Cancelar" }).click();
+  await page.locator(".hero").getByText("Dois saves diferentes").waitFor();
+});
+
+teste("save mais novo em outro PC aparece antes de abrir o jogo", async (page) => {
+  await page.goto(`${BASE}?cenario=outro-pc-novo`);
+  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await page.locator(".hero").getByText("Save mais novo na pasta").waitFor();
+  await page.locator(".hero").getByText(/PC-QUARTO enviou/).waitFor();
+});
+
 teste("editar jogo salva nome e caminhos de save", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();

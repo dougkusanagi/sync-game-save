@@ -5,7 +5,7 @@ O Sync Game Save é um app de desktop (Windows; Linux a definir) que guarda e si
 ```mermaid
 flowchart LR
   usuario[Usuário] --> ui[Interface React + Vite<br/>src/]
-  ui -- "bindings Wails e eventos<br/>jogo-estado, controle-acao" --> app[App Wails em Go<br/>main.go e app_*.go]
+  ui -- "bindings Wails e eventos<br/>jogo-estado, controle-acao,<br/>saves-estado" --> app[App Wails em Go<br/>main.go e app_*.go]
   cli[CLI sgs<br/>cmd/sgs] --> cli_pkg[internal/cli]
   cli_pkg --> core
   app --> core[Núcleo de sync<br/>internal/core]
@@ -32,6 +32,7 @@ flowchart LR
 
 - **Interface** (`src/`): React + TypeScript + Vite, em português. Toda a ponte com o backend está em `src/api.ts`. Fora do app (navegador, testes), `src/mock` simula os dados.
 - **App Wails** (`main.go`, `app_*.go`): expõe os serviços à interface (jogar, parar, versões, catálogo, varredura, primeiro backup, temas, conquistas, atualização), a bandeja, as notificações, o controle e o servidor de capas locais (`/capa/`, restrito à pasta `art`).
+- **Vigia de saves** (`app_saves.go`): compara a cada minuto o save de cada jogo fechado com a pasta de sincronização, informa a interface e envia o que mudou fora do app ([ADR 0015](adr/0015-envio-automatico-e-conflito-ao-fechar.md)).
 - **Núcleo de sync** (`internal/core`): caminhos portáteis com marcadores, índice e decisão em três vias, snapshots, trava com heartbeat entre PCs, reserva do jogo entre processos do mesmo PC, cópias de conflito do serviço de nuvem, diário de operações, acompanhamento e parada dos processos do jogo, descoberta de pastas de save.
 - **Catálogo** (`internal/catalog`): converte o manifesto do Ludusavi em SQLite com FTS5; reconhece pastas de jogos e varre bibliotecas.
 - **Biblioteca** (`internal/library`): `library.db` deste PC (jogos, configurações, tempo jogado, cache de conquistas). Fica fora da pasta da nuvem.

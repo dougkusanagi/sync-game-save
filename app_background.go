@@ -79,6 +79,7 @@ func atualizarConquistasEmSegundoPlano(http achievements.HTTP) error {
 // 10 minutos; a rede fora do ar não afeta a interface.
 func iniciarTarefasEmSegundoPlano() {
 	go limparLogsAntigos(pastaDados(), time.Now())
+	go vigiarSaves()
 	go func() {
 		for {
 			_ = atualizarConquistasEmSegundoPlano(achievements.NetHTTP{})

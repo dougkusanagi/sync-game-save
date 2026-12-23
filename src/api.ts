@@ -15,7 +15,12 @@ export type Game = {
   playtime_secs: number;
   last_played_at: number | null;
   loja?: Loja;
+  /** Comparação real com a pasta de sincronização. Falta enquanto o app ainda não conferiu. */
+  save?: EstadoSave;
 };
+
+/** `pc` é quem enviou a versão guardada na pasta. */
+export type EstadoSave = { id: number; estado: "vazio" | "em_dia" | "enviar" | "receber" | "conflito" | "sem_save" | "indisponivel"; pc: string };
 
 export type TipoArte = "header" | "hero" | "logo" | "cover";
 
@@ -133,7 +138,8 @@ export type ResumoLadoConflito = { updated_at: number | null; files: number; byt
 export type ResultadoJogar =
   | { kind: "conflict"; local?: ResumoLadoConflito; cloud?: ResumoLadoConflito }
   | { kind: "locked"; pc: string }
-  | { kind: "finished"; exit_code: number; synced: boolean; notice: string };
+  /** Com `local` e `cloud`, outro PC enviou um save durante a partida e falta escolher. */
+  | { kind: "finished"; exit_code: number; synced: boolean; notice: string; local?: ResumoLadoConflito; cloud?: ResumoLadoConflito };
 
 export type ResultadoPrimeiroBackup =
   | { kind: "created" | "already_synced" | "nothing_to_backup" | "needs_decision" | "store_decides" | "in_use" }
@@ -177,6 +183,9 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       definir_chave_steamgriddb: { metodo: "DefinirChaveSteamGridDB", argumentos: [args?.chave] },
       definir_manter_versoes: { metodo: "DefinirManterVersoes", argumentos: [args?.quantidade] },
       definir_iniciar_com_sistema: { metodo: "DefinirIniciarComSistema", argumentos: [args?.ligar] },
+      estados_dos_saves: { metodo: "EstadosDosSaves", argumentos: [] },
+      lados_do_conflito: { metodo: "LadosDoConflito", argumentos: [args?.id] },
+      resolver_conflito: { metodo: "ResolverConflito", argumentos: [args?.id, args?.escolha] },
       abrir_backups: { metodo: "AbrirBackups", argumentos: [args?.id] },
       escolher_candidato_catalogo: { metodo: "EscolherCandidatoCatalogo", argumentos: [args?.pasta, args?.id] },
       varrer_pasta: { metodo: "VarrerPasta", argumentos: [args?.pasta, args?.profundidade] },
@@ -246,6 +255,9 @@ export const api = {
   definirChaveSteamGridDB: (chave: string) => call<void>("definir_chave_steamgriddb", { chave }),
   definirManterVersoes: (quantidade: number) => call<void>("definir_manter_versoes", { quantidade }),
   definirIniciarComSistema: (ligar: boolean) => call<void>("definir_iniciar_com_sistema", { ligar }),
+  estadosDosSaves: () => call<EstadoSave[]>("estados_dos_saves"),
+  ladosDoConflito: (id: number) => call<{ local: ResumoLadoConflito; cloud: ResumoLadoConflito }>("lados_do_conflito", { id }),
+  resolverConflito: (id: number, escolha: "local" | "nuvem") => call<void>("resolver_conflito", { id, escolha }),
   abrirBackups: (id: number) => call<void>("abrir_backups", { id }),
   conquistasHub: () => call<ConquistasHub>("conquistas_hub"),
   temas: () => call<Temas>("temas"),
@@ -312,6 +324,17 @@ export function aoMudarEstadoDoJogo(fn: (id: number, estado: string) => void): P
   window.addEventListener("sgs:mock-jogo", tratar);
   return Promise.resolve(() => window.removeEventListener("sgs:mock-jogo", tratar));
 }
+
+/** Escuta um evento do app; no navegador, o mesmo nome chega como CustomEvent `sgs:<nome>`. */
+function aoReceber<T>(nome: string, fn: (dados: T) => void): Promise<() => void> {
+  if (emWails) return import("@wailsio/runtime").then(({ Events }) => Events.On(nome as never, (e: { data: unknown }) => fn(e.data as T)));
+  const tratar = (e: Event) => fn((e as CustomEvent<T>).detail);
+  window.addEventListener(`sgs:${nome}`, tratar);
+  return Promise.resolve(() => window.removeEventListener(`sgs:${nome}`, tratar));
+}
+
+/** O app percebeu que algum save mudou ou enviou um sozinho. */
+export const aoMudarSaves = (fn: () => void) => aoReceber<unknown>("saves-estado", () => fn());
 
 /** Mensagem de erro em português, venha do Go (texto) ou do navegador. */
 export function textoDoErro(e: unknown): string {

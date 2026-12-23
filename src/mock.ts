@@ -1,6 +1,6 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
 // Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas
-import type { Conquista, Conquistas, ConquistasHub, Game, Estado, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema } from "./api";
+import type { Conquista, Conquistas, ConquistasHub, Game, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
 let terminarJogo: (() => void) | undefined;
@@ -239,6 +239,16 @@ function marcar(id: unknown, campos: Partial<Game>): void {
 }
 const agoraUnix = () => Math.floor(Date.now() / 1000);
 
+/** Estado real de cada save. Os cenários `conflito-fora` e `outro-pc-novo` simulam o que muda fora do app. */
+let conflitoFora = cenario === "conflito-fora" || cenario === "conflito-ao-fechar";
+const estadosDosSaves = (): EstadoSave[] =>
+  jogos.filter((j) => j.save_paths.length > 0).map((j) => {
+    const pendente = j.last_sync_at === null || (j.last_played_at !== null && j.last_played_at > j.last_sync_at);
+    const estado = j.id === 1 && conflitoFora && (cenario === "conflito-fora" || pendente) ? "conflito" : j.id === 1 && cenario === "outro-pc-novo" ? "receber" : pendente ? "enviar" : "em_dia";
+    return { id: j.id, estado, pc: "PC-QUARTO" };
+  });
+const ladosDoConflito = () => ({ local: { updated_at: agoraUnix() - 1800, files: 4, bytes: 421888 }, cloud: { updated_at: agoraUnix() - 7200, files: 3, bytes: 398336, device: "PC-QUARTO" } });
+
 const espera = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
 export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -311,6 +321,14 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
     case "definir_iniciar_com_sistema":
       estado = { ...estado, iniciar_com_sistema: Boolean(args.ligar) };
       return r(undefined);
+    case "estados_dos_saves":
+      return r(estadosDosSaves());
+    case "lados_do_conflito":
+      return r(ladosDoConflito());
+    case "resolver_conflito":
+      conflitoFora = false;
+      marcar(args.id, { last_sync_at: agoraUnix() });
+      return r(undefined);
     case "abrir_backups":
     case "abrir_pasta_de_logs":
     case "sair_app":
@@ -368,6 +386,10 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
         window.dispatchEvent(new CustomEvent("sgs:mock-jogo", { detail: { id: args.id, estado: "jogando" } }));
         await new Promise<void>((resolve) => { terminarJogo = resolve; });
       } else await espera(600);
+      if (cenario === "conflito-ao-fechar" && conflitoFora) {
+        marcar(args.id, { last_played_at: agoraUnix() });
+        return r({ kind: "finished", exit_code: 0, synced: false, notice: "PC-QUARTO enviou um save enquanto você jogava aqui. Nada foi trocado: escolha qual manter.", ...ladosDoConflito() });
+      }
       marcar(args.id, { last_played_at: agoraUnix(), last_sync_at: agoraUnix() });
       return r({ kind: "finished", exit_code: 0, synced: true, notice: "Save enviado para a pasta de sincronização." });
     }

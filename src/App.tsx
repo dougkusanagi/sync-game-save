@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { api, aoMudarEstadoDoJogo, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
+import { api, aoMudarEstadoDoJogo, aoMudarSaves, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { Marca } from "./Marca";
 import { useArte } from "./useCapa";
@@ -36,7 +36,7 @@ type Camada =
   | { tipo: "editar"; jogo: Game }
   | { tipo: "remover"; jogo: Game }
   | { tipo: "parar"; jogo: Game }
-  | { tipo: "conflito"; jogo: Game; local?: ResumoLadoConflito; nuvem?: ResumoLadoConflito }
+  | { tipo: "conflito"; jogo: Game; local?: ResumoLadoConflito; nuvem?: ResumoLadoConflito; semAbrir?: boolean }
   | { tipo: "travado"; jogo: Game; pc: string }
   | { tipo: "semsync"; jogo: Game; mensagem: string };
 
@@ -67,16 +67,29 @@ export default function App() {
   const arteFundo = heroFundo ?? capaFundo;
   const acoes = useRef<(acao: string) => void>(() => {});
 
+
+  const pedido = useRef(0);
   const carregar = useCallback(async () => {
+    const n = ++pedido.current;
     try {
       const [e, j] = await Promise.all([api.estado(), api.listarJogos()]);
+      if (n !== pedido.current) return;
       setEstado(e);
-      setJogos(j);
+      // Mantém a última comparação até a nova chegar: conferir os arquivos pode demorar.
+      setJogos((antes) => j.map((g) => ({ ...g, save: antes.find((a) => a.id === g.id && a.last_sync_at === g.last_sync_at && a.last_played_at === g.last_played_at)?.save })));
       setFalha(null);
     } catch (err) {
       setFalha(textoDoErro(err));
+      return;
     }
+    const saves = await api.estadosDosSaves().catch(() => []);
+    if (n === pedido.current) setJogos((l) => l.map((g) => ({ ...g, save: saves?.find((s) => s.id === g.id) })));
   }, []);
+
+  useEffect(() => {
+    const tirar = aoMudarSaves(() => void carregar());
+    return () => void tirar.then((f) => f());
+  }, [carregar]);
 
   useEffect(() => {
     void carregar();
@@ -188,6 +201,28 @@ export default function App() {
     return () => tirar();
   }, []);
 
+  async function escolherSave(jogo: Game) {
+    try {
+      const lados = await api.ladosDoConflito(jogo.id);
+      abrir({ tipo: "conflito", jogo, local: lados.local, nuvem: lados.cloud, semAbrir: true });
+    } catch (err) {
+      mostrar(`${jogo.name}: ${textoDoErro(err)}`, "danger");
+    }
+  }
+
+  async function resolver(jogo: Game, escolha: "local" | "nuvem") {
+    setCards((c) => ({ ...c, [jogo.id]: "salvando" }));
+    try {
+      await api.resolverConflito(jogo.id, escolha);
+      mostrar(`${jogo.name}: ${escolha === "local" ? "o save deste PC foi enviado." : "o save da pasta de sincronização está neste PC."}`);
+    } catch (err) {
+      mostrar(`${jogo.name}: ${textoDoErro(err)}`, "danger");
+    } finally {
+      setCards((c) => ({ ...c, [jogo.id]: undefined }));
+      void carregar();
+    }
+  }
+
   function mostrar(texto: string, tom: "ok" | "warn" | "danger" = "ok") {
     som.tocar(tom === "danger" ? "erro" : tom === "warn" ? "aviso" : "sucesso");
     setAviso({ texto, tom });
@@ -203,6 +238,7 @@ export default function App() {
       const r = await api.jogar(jogo.id, opcoes);
       if (r.kind === "conflict") abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud });
       else if (r.kind === "locked") abrir({ tipo: "travado", jogo, pc: r.pc });
+      else if (r.local && r.cloud) abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud, semAbrir: true });
       // Deu tudo certo: nenhum aviso. Só avisa quando o save não foi sincronizado.
       else if (!r.synced) mostrar(`${jogo.name}: ${r.notice}`, "warn");
       // O som volta a ser permitido só depois que o estado "jogando" sai da tela.
@@ -495,6 +531,7 @@ export default function App() {
             onJogar={(j) => void jogar(j)}
             onParar={(j) => void parar(j)}
             onEnviar={(j) => void enviar(j)}
+            onEscolherSave={(j) => void escolherSave(j)}
             onVersoes={(j) => abrir({ tipo: "versoes", jogo: j })}
             onConquistas={(j) => abrir({ tipo: "conquistas", jogo: j })}
             onOpcoes={(j) => abrir({ tipo: "opcoes", jogo: j })}
@@ -618,7 +655,8 @@ export default function App() {
                 onClose={fechar}
                 onEscolher={(escolha) => {
                   fecharTodas();
-                  void jogar(c.jogo, { conflito: escolha });
+                  if (c.semAbrir) void resolver(c.jogo, escolha);
+                  else void jogar(c.jogo, { conflito: escolha });
                 }}
               />
             );

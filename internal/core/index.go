@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 type IndexEntry struct {
@@ -42,6 +43,12 @@ func HashFile(path string) (IndexEntry, error) {
 	return IndexEntry{uint64(len(b)), hex.EncodeToString(sum[:])}, nil
 }
 func Scan(root string) (Index, error) {
+	return scan(root, func(path string, _ os.FileInfo) (IndexEntry, error) { return HashFile(path) })
+}
+
+type readEntry func(path string, info os.FileInfo) (IndexEntry, error)
+
+func scan(root string, read readEntry) (Index, error) {
 	idx := Index{Files: make(map[string]IndexEntry)}
 	info, err := os.Stat(root)
 	if os.IsNotExist(err) {
@@ -51,7 +58,7 @@ func Scan(root string) (Index, error) {
 		return idx, err
 	}
 	if !info.IsDir() {
-		entry, err := HashFile(root)
+		entry, err := read(root, info)
 		if err != nil {
 			return idx, err
 		}
@@ -90,7 +97,7 @@ func Scan(root string) (Index, error) {
 			if err != nil {
 				return err
 			}
-			entry, err := HashFile(path)
+			entry, err := read(path, info)
 			if err != nil {
 				return err
 			}
@@ -110,9 +117,25 @@ func Prefix(label string) string {
 	}, label), "/")
 }
 func ScanRoots(roots []Root) (Index, error) {
+	return scanRoots(roots, func(path string, _ os.FileInfo) (IndexEntry, error) { return HashFile(path) })
+}
+
+// Fingerprint resume nomes, tamanhos e datas dos saves sem ler o conteúdo. Serve para saber se vale a
+// pena calcular os hashes de novo; nunca decide o que sincronizar.
+func Fingerprint(roots []Root) (string, error) {
+	idx, err := scanRoots(roots, func(_ string, info os.FileInfo) (IndexEntry, error) {
+		return IndexEntry{uint64(info.Size()), info.ModTime().UTC().Format(time.RFC3339Nano)}, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return idx.Digest(), nil
+}
+
+func scanRoots(roots []Root, read readEntry) (Index, error) {
 	all := Index{Files: make(map[string]IndexEntry)}
 	for _, root := range roots {
-		idx, err := Scan(root.Path)
+		idx, err := scan(root.Path, read)
 		if err != nil {
 			return Index{}, err
 		}

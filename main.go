@@ -34,6 +34,7 @@ type JogoEstado struct {
 func init() {
 	application.RegisterEvent[JogoEstado]("jogo-estado")
 	application.RegisterEvent[gamepad.Output]("controle-acao")
+	application.RegisterEvent[[]EstadoSave]("saves-estado")
 }
 
 func main() {
