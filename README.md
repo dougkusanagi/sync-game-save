@@ -80,14 +80,14 @@ O app é distribuído em [releases no GitHub](https://github.com/dougkusanagi/sy
 Cada jogo aberto grava o resultado do sync em `logs/sync-AAAA-MM-DD.log`, dentro da pasta de dados do app (arquivos com mais de 30 dias são apagados). O botão "Abrir pasta dos registros", em Configurações (e em Sobre), abre essa pasta. A central rápida (F1) mostra os avisos recentes e, com um jogo aberto, o botão "Voltar ao jogo" (Windows).
 
 ```bash
-wails3 package   # Windows: bin/sync-game-save-amd64-installer.exe (o makensis precisa estar no PATH)
+wails3 package                          # só o instalador do Windows, em bin/ (o makensis precisa estar no PATH)
+scripts/release.sh X.Y.Z                # valida, gera os dois instaladores, assina e envia a tag
+scripts/release.sh X.Y.Z --publicar     # também publica o release, que chega a todos os PCs
 ```
 
-A atualização usa um manifesto assinado com Ed25519 (`latest-wails.json`, [ADR 0009](docs/adr/0009-atualizador-wails-manifesto-assinado.md)). A chave pública fica em `build/updater-public.pem`; a privada fica fora do repositório. Para cada release:
+Os lançamentos são feitos neste PC, sem GitHub Actions: `scripts/release.sh` roda no Git Bash do Windows, gera o instalador NSIS e, ao mesmo tempo, o AppImage no WSL (`scripts/appimage.sh`). Antes, faça no `main` o commit de versão, com o `changelog/X.Y.Z.md`, e o push dele. O WSL precisa de Go, `wails3`, GCC, GTK 4 e WebKitGTK 6. O AppImage pode não abrir em um Linux mais antigo que o do WSL.
 
-```bash
-go run ./cmd/assinar manifesto --chave <privada.pem> --versao X.Y.Z --arquivo bin/sync-game-save.exe --url <url do executável no release> --saida latest-wails.json
-```
+A atualização usa um manifesto assinado com Ed25519 (`latest-wails.json`, [ADR 0009](docs/adr/0009-atualizador-wails-manifesto-assinado.md)). A chave pública fica em `build/updater-public.pem`; as privadas ficam fora do repositório (`MEMORY.md`), e o script confere se elas formam par.
 
 ## Protótipo da interface
 
