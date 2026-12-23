@@ -114,6 +114,55 @@ func dirEpic() string {
 	return ""
 }
 
+// dirEpicNova é a pasta de dados do launcher refeito da Epic. SGS_EPIC_NOVA_DIR troca a pasta (testes);
+// quem troca só a antiga não lê a instalação real.
+func dirEpicNova() string {
+	if dir, ok := os.LookupEnv("SGS_EPIC_NOVA_DIR"); ok {
+		return dir
+	}
+	if _, ok := os.LookupEnv("SGS_EPIC_DIR"); ok {
+		return ""
+	}
+	if v := os.Getenv("LOCALAPPDATA"); v != "" {
+		return filepath.Join(v, "com.epicgames.eglv2")
+	}
+	return ""
+}
+
+// jogosEpic junta os jogos do launcher novo e do antigo; o novo vale quando os dois têm o mesmo jogo.
+func jogosEpic() ([]lojas.Jogo, error) {
+	var todos []lojas.Jogo
+	vistos := map[string]bool{}
+	lidos := 0
+	var falha error
+	for _, fonte := range []struct {
+		dir string
+		ler func(string) ([]lojas.Jogo, error)
+	}{{dirEpicNova(), lojas.JogosEpicNova}, {dirEpic(), lojas.JogosEpic}} {
+		if fonte.dir == "" {
+			continue
+		}
+		lista, err := fonte.ler(fonte.dir)
+		if err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				falha = err
+			}
+			continue
+		}
+		lidos++
+		for _, j := range lista {
+			if !vistos[j.ID] {
+				vistos[j.ID] = true
+				todos = append(todos, j)
+			}
+		}
+	}
+	if lidos == 0 && falha == nil {
+		falha = os.ErrNotExist
+	}
+	return todos, falha
+}
+
 func contaSteamLocal() (id64, conta string) {
 	if id := localSteamID(); id != nil {
 		return *id, lojas.ContaSteam(*id)
@@ -147,7 +196,8 @@ func comInstalacaoAtual(game library.Game) library.Game {
 	achou := false
 	if game.Store.Name == lojas.Steam {
 		atual, achou = lojas.JogoSteam(raizSteam(), game.Store.ID)
-	} else if lista, err := lojas.JogosEpic(dirEpic()); err == nil {
+	} else {
+		lista, _ := jogosEpic()
 		for _, j := range lista {
 			if j.ID == game.Store.ID {
 				atual, achou = j, true
@@ -223,22 +273,25 @@ type JogosDasLojas struct {
 func (App) JogosDasLojas() (JogosDasLojas, error) {
 	out := JogosDasLojas{Lojas: []SituacaoLoja{}, Jogos: []JogoDaLoja{}}
 	var achados []lojas.Jogo
-	ler := func(loja, dir string, fn func(string) ([]lojas.Jogo, error)) {
+	ler := func(loja string, fn func() ([]lojas.Jogo, error)) {
 		s := SituacaoLoja{Loja: loja}
-		if dir != "" {
-			lista, err := fn(dir)
-			s.Encontrada = !errors.Is(err, os.ErrNotExist)
-			if err != nil && s.Encontrada {
-				msg := fmt.Sprintf("Não consegui ler os jogos da %s: %v", nomesDasLojas[loja], err)
-				s.Erro = &msg
-			}
-			achados = append(achados, lista...)
+		lista, err := fn()
+		s.Encontrada = !errors.Is(err, os.ErrNotExist)
+		if err != nil && s.Encontrada {
+			msg := fmt.Sprintf("Não consegui ler os jogos da %s: %v", nomesDasLojas[loja], err)
+			s.Erro = &msg
 		}
+		achados = append(achados, lista...)
 		out.Lojas = append(out.Lojas, s)
 	}
 	raiz := raizSteam()
-	ler(lojas.Steam, raiz, lojas.JogosSteam)
-	ler(lojas.Epic, dirEpic(), lojas.JogosEpic)
+	ler(lojas.Steam, func() ([]lojas.Jogo, error) {
+		if raiz == "" {
+			return nil, os.ErrNotExist
+		}
+		return lojas.JogosSteam(raiz)
+	})
+	ler(lojas.Epic, jogosEpic)
 
 	garantirNuvemNoCatalogo()
 	cat, err := abrirCatalogo()
@@ -264,8 +317,10 @@ func (App) JogosDasLojas() (JogosDasLojas, error) {
 		if err != nil {
 			return out, err
 		}
-		if a.Loja == lojas.Steam && lojas.UsaSteamCloud(raiz, conta, a.ID) {
+		if a.Nuvem == "sim" || a.Loja == lojas.Steam && lojas.UsaSteamCloud(raiz, conta, a.ID) {
 			j.Nuvem = "sim"
+		} else if j.Nuvem == "desconhecida" && a.Nuvem != "" {
+			j.Nuvem = a.Nuvem
 		}
 		// Na dúvida, a loja cuida do save: assim o app nunca disputa o arquivo com ela.
 		j.Loja.Cloud = library.CloudStore

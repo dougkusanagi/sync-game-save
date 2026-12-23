@@ -28,6 +28,8 @@ type Jogo struct {
 	Pasta      string
 	// Exe vem só da Epic; a Steam não informa o executável.
 	Exe string
+	// Nuvem é o que a própria loja informa sobre guardar o save: "sim", "nao" ou vazio, se não informa.
+	Nuvem string
 }
 
 // JogosSteam lista os jogos instalados em todas as bibliotecas da Steam.

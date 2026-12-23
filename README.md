@@ -28,7 +28,7 @@ No Windows, ao parar um jogo o app pede que ele feche normalmente. Se continuar 
 
 ### Jogos da Steam e da Epic
 
-Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instalados por essas lojas (só no Windows). Eles abrem pela própria loja. Quem sincroniza o save depende do jogo:
+Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instalados por essas lojas (só no Windows; na Epic, tanto no launcher novo quanto no antigo). Eles abrem pela própria loja. Quem sincroniza o save depende do jogo:
 
 - **A loja tem o save na nuvem dela:** a loja sincroniza. O app só guarda uma cópia depois de cada partida e nunca troca o save ao abrir. Vale também quando não dá para saber.
 - **A loja não tem:** o app sincroniza, como nos demais jogos.
@@ -41,7 +41,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 - Emuladores e Steam Deck não são suportados.
 - O app não percebe se você desligou o Steam Cloud de um jogo; nesse caso, escolha "Sync Game Save" em Editar jogo.
 - Partidas abertas fora do app só são enviadas enquanto ele estiver aberto, mesmo que na bandeja.
-- A leitura da Epic foi testada só com arquivos simulados, e a abertura real por uma loja ainda não foi validada.
+- A leitura da Epic foi conferida com o launcher novo (0.139.0), mas o formato dos arquivos dele não é documentado e pode mudar ([ADR 0017](docs/adr/0017-leitura-do-launcher-novo-da-epic.md)). A abertura real por uma loja ainda não foi validada.
 - Ainda não foram validados: controle físico (Xbox e PlayStation), a tela cheia da janela real no Windows (só a interface foi testada, no navegador), AppImage em um Ubuntu fora do WSL, busca real de capas no SteamGridDB e a música ambiente por longos períodos.
 
 ## Meu progresso

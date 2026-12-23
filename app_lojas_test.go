@@ -313,3 +313,29 @@ func TestLojasReaisSoLeitura(t *testing.T) {
 		t.Logf("%-45.45s nuvem=%-12s exe=%-5t reg=%-5t bib=%-5t %v", j.Reconhecimento.Name, j.Nuvem, j.Reconhecimento.Exe != nil, j.Reconhecimento.HasRegistry, j.JaNaBiblioteca != nil, saves)
 	}
 }
+
+func TestEpicNovaEAntigaJuntasSemRepetir(t *testing.T) {
+	steamDeTeste(t)
+	t.Setenv("SGS_DATA_DIR", t.TempDir())
+	nova, antiga, pasta := t.TempDir(), t.TempDir(), filepath.ToSlash(t.TempDir())
+	t.Setenv("SGS_EPIC_NOVA_DIR", nova)
+	t.Setenv("SGS_EPIC_DIR", antiga)
+	escrever(t, filepath.Join(antiga, "a.item"), `{"DisplayName":"Nome antigo","InstallLocation":"`+pasta+`","AppName":"Salt"}`)
+	escrever(t, filepath.Join(antiga, "b.item"), `{"DisplayName":"So na antiga","InstallLocation":"`+pasta+`","AppName":"Outro"}`)
+	escrever(t, filepath.Join(nova, "installations.jsonl"), `{"installationId":"1","complete":true,"dir":"`+pasta+`","namespace":"ns","itemId":"i","artifactId":"Salt"}
+{"installationId":"2","complete":true,"dir":"`+pasta+`","namespace":"ns","itemId":"k","artifactId":"Min"}`)
+	escrever(t, filepath.Join(nova, "cache", "prod", "catalog-cache.json"), `{"items":{"i":{"item":{"title":"Celeste","customAttributes":{"CloudSaveFolder":{"value":"x"}}}},"k":{"item":{"title":"Hades","customAttributes":{"FolderName":{"value":"Hades"}}}}}}`)
+	r, err := (App{}).JogosDasLojas()
+	if err != nil || !r.Lojas[1].Encontrada {
+		t.Fatalf("%+v %v", r, err)
+	}
+	nomes := map[string]string{}
+	for _, j := range r.Jogos {
+		if j.Loja.Name == "epic" {
+			nomes[j.Reconhecimento.Name] = j.Nuvem
+		}
+	}
+	if len(nomes) != 3 || nomes["Hades"] != "nao" || nomes["Celeste"] != "sim" || nomes["So na antiga"] != "desconhecida" {
+		t.Fatal(nomes)
+	}
+}
