@@ -662,25 +662,30 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
     await ctxWarm.close();
   }
   let falhas = 0;
-  for (const [nome, fn] of testes) {
-    if (process.env.E2E_FILTRO && !nome.includes(process.env.E2E_FILTRO)) continue;
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    await ctx.addInitScript(contarPartidas);
-    const page = await ctx.newPage();
-    await page.route("https://cdn.cloudflare.steamstatic.com/**", (route) => route.abort());
-    page.setDefaultTimeout(6000);
-    const erros = [];
-    page.on("pageerror", (e) => erros.push(String(e)));
-    try {
-      await fn(page);
-      assert.equal(erros.length, 0, `erros na página: ${erros.join(" | ")}`);
-      console.log(`ok   ${nome}`);
-    } catch (e) {
-      falhas++;
-      console.log(`FALHOU ${nome}\n     ${e.stack ?? e}`);
+  const fila = testes.filter(([nome]) => !process.env.E2E_FILTRO || nome.includes(process.env.E2E_FILTRO));
+  // Dois por vez, cada um no seu contexto: mais que isso disputa a máquina e deixa os testes instáveis.
+  const trabalhar = async () => {
+    for (let item = fila.shift(); item; item = fila.shift()) {
+      const [nome, fn] = item;
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      await ctx.addInitScript(contarPartidas);
+      const page = await ctx.newPage();
+      await page.route("https://cdn.cloudflare.steamstatic.com/**", (route) => route.abort());
+      page.setDefaultTimeout(6000);
+      const erros = [];
+      page.on("pageerror", (e) => erros.push(String(e)));
+      try {
+        await fn(page);
+        assert.equal(erros.length, 0, `erros na página: ${erros.join(" | ")}`);
+        console.log(`ok   ${nome}`);
+      } catch (e) {
+        falhas++;
+        console.log(`FALHOU ${nome}\n     ${e.stack ?? e}`);
+      }
+      await ctx.close();
     }
-    await ctx.close();
-  }
+  };
+  await Promise.all([trabalhar(), trabalhar()]);
   await browser.close();
   servidor?.kill();
   if (servidor) spawn("taskkill", ["/F", "/T", "/PID", String(servidor.pid)], { stdio: "ignore", windowsHide: true });
