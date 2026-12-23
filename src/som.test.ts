@@ -9,6 +9,9 @@ describe("efeitos sonoros", () => {
       const maximo = RAROS.includes(nome) ? 1.3 : 0.4;
       expect(e.ataque).toBeGreaterThanOrEqual(0.004);
       expect(e.vol).toBeLessThanOrEqual(0.5);
+      for (const freq of e.halo ?? []) expect(Object.values(ESCALA)).toContain(freq);
+      // Só os raros pedem atenção: a música não pode oscilar a cada clique.
+      if (e.destaque) expect(RAROS).toContain(nome);
       for (const notas of e.variantes) {
         expect(e.dur + Math.max(...notas.map((n) => n.atraso))).toBeLessThanOrEqual(maximo);
         for (const n of notas) {

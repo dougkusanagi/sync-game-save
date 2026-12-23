@@ -164,7 +164,7 @@ export function* compor(sorteio: () => number = Math.random): Generator<Trecho, 
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-function ruido(ctx: BaseAudioContext, segundos: number, canais = 1): AudioBuffer {
+export function ruido(ctx: BaseAudioContext, segundos: number, canais = 1): AudioBuffer {
   const b = ctx.createBuffer(canais, Math.ceil(ctx.sampleRate * segundos), ctx.sampleRate);
   for (let c = 0; c < canais; c++) {
     const d = b.getChannelData(c);
@@ -173,9 +173,9 @@ function ruido(ctx: BaseAudioContext, segundos: number, canais = 1): AudioBuffer
   return b;
 }
 
-/** Sala grande: a cauda dura 2,8 s e vai escurecendo, como num espaço de verdade. */
-function salao(ctx: BaseAudioContext): AudioBuffer {
-  const b = ruido(ctx, 2.8, 2);
+/** Resposta de uma sala: a cauda vai escurecendo, como num espaço de verdade. */
+export function salao(ctx: BaseAudioContext, segundos: number): AudioBuffer {
+  const b = ruido(ctx, segundos, 2);
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c);
     let suave = 0;
@@ -189,7 +189,7 @@ function salao(ctx: BaseAudioContext): AudioBuffer {
 }
 
 /** Filtro recalculado a cada bloco, e não a cada amostra: soa igual e custa bem menos. */
-function filtrar(ctx: BaseAudioContext, tipo: BiquadFilterType, freq: number, q: number): BiquadFilterNode {
+export function filtrar(ctx: BaseAudioContext, tipo: BiquadFilterType, freq: number, q: number): BiquadFilterNode {
   const f = ctx.createBiquadFilter();
   f.type = tipo;
   f.frequency.automationRate = "k-rate";
@@ -225,7 +225,7 @@ export function montarOrquestra(ctx: BaseAudioContext, destino: AudioNode): Orqu
   direto.connect(agudos);
 
   const sala = ctx.createConvolver();
-  sala.buffer = salao(ctx);
+  sala.buffer = salao(ctx, 2.8);
   // Sem os graves na reverberação, o conjunto fica limpo.
   const semGraves = filtrar(ctx, "highpass", 180, 1);
   sala.connect(semGraves).connect(no(0.9)).connect(agudos);
