@@ -42,8 +42,11 @@ Não perder conquistas nem dados do usuário e deixar a interface mais limpa. Te
 
 Só começa com o banco local e o backup em uso.
 
+Decidido em 2026-12-24: a conta é só do Douglas, na Cloudflare dele. Sem cadastro público; as outras instalações do app seguem só com o banco local e o backup.
+
 - [ ] Escrever o ADR antes do código: login, dados enviados, custo, privacidade e exclusão da conta.
 - [ ] API em Workers, com banco D1. O app nunca acessa o banco direto nem leva credenciais da Cloudflare.
+- [ ] Recusar qualquer acesso que não seja da conta do Douglas e testar que ninguém consegue criar outra.
 - [ ] Conta opcional: sem ela, tudo continua funcionando neste PC.
 - [ ] Enviar só o `perfil.db`. Os saves continuam na pasta escolhida pelo usuário.
 - [ ] Juntar mudanças de vários PCs por registro e funcionar sem internet, enviando depois.
@@ -62,8 +65,7 @@ Só começa com o banco local e o backup em uso.
 
 ## Dúvidas abertas
 
-- Como o usuário entra na conta: link por e-mail, Google ou Steam?
-- A sincronização será só para uso pessoal ou aberta a qualquer usuário do app? Muda custo, privacidade e proteção contra abuso.
+- Como o Douglas liga cada PC à conta: código de pareamento, link por e-mail ou Google?
 - A Epic registra a conquista quando o jogo é aberto direto pelo executável?
 - Hades: o catálogo do Ludusavi diz que a Epic guarda o save, mas o catálogo da Epic não cita a pasta. Conferir na prática.
 
