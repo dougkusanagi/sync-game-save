@@ -22,7 +22,7 @@ var iconeBandeja []byte
 
 type App struct{}
 
-const versaoApp = "2.4.1"
+const versaoApp = "2.5.0"
 
 func (App) Versao() string { return versaoApp }
 
