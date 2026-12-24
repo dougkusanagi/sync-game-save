@@ -80,6 +80,7 @@ func atualizarConquistasEmSegundoPlano(http achievements.HTTP) error {
 func iniciarTarefasEmSegundoPlano() {
 	go limparLogsAntigos(pastaDados(), time.Now())
 	go vigiarSaves()
+	go vigiarPerfil()
 	go func() {
 		for {
 			_ = atualizarConquistasEmSegundoPlano(achievements.NetHTTP{})

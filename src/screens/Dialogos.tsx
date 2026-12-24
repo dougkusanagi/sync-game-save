@@ -724,6 +724,22 @@ export function Configuracoes({ estado, temas, onTema, onClose, onMudou, onSobre
             </button>
           </div>
         </div>
+        {estado.pasta_sync !== null && estado.perfil && estado.perfil.pcs.length > 0 && (
+          <div className="campo">
+            Tempo de jogo entre PCs
+            {estado.perfil.problema ? (
+              <p className="caixa aviso" role="status">{estado.perfil.problema}</p>
+            ) : (
+              <div className="linha">
+                <span>
+                  {estado.perfil.pcs.length > 1
+                    ? `Somado de ${new Intl.ListFormat("pt-BR").format(estado.perfil.pcs)}.`
+                    : "Só este PC, por enquanto. Escolha a mesma pasta em outro PC para somar o tempo dos dois."}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         <label className="campo">
           Versões guardadas por jogo
           <select

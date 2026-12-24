@@ -72,7 +72,7 @@ func writeLock(dir string, l Lock) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(filepath.Join(dir, "lock.json"), b)
+	return WriteFileAtomic(filepath.Join(dir, "lock.json"), b)
 }
 func AcquireLock(dir, device string, now uint64) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {

@@ -58,7 +58,7 @@ func WriteNote(dir, id string, note VersionNote) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(path, b)
+	return WriteFileAtomic(path, b)
 }
 
 // SnapshotSize soma os arquivos de uma versão sem ler o conteúdo: o serviço de nuvem não precisa

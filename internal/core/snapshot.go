@@ -166,7 +166,7 @@ func createSnapshot(dir string, roots []Root, id, device string, expected *Index
 	if err != nil {
 		return nil, err
 	}
-	if err := writeFileAtomic(filepath.Join(dir, "head.json"), b); err != nil {
+	if err := WriteFileAtomic(filepath.Join(dir, "head.json"), b); err != nil {
 		return nil, err
 	}
 	return head, nil

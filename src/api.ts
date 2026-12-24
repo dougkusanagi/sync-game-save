@@ -39,6 +39,8 @@ export type Estado = {
   iniciar_com_sistema: boolean;
   tela_cheia: boolean;
   abrir_em_tela_cheia: boolean;
+  /** Dados iguais em todos os PCs, como o tempo de jogo. `pcs` começa por este; vazio até a primeira conferência. */
+  perfil?: { pcs: string[]; problema: string };
 };
 
 export type Nivel = "Common" | "Uncommon" | "Rare" | "UltraRare";
@@ -348,6 +350,8 @@ function aoReceber<T>(nome: string, fn: (dados: T) => void): Promise<() => void>
 
 /** O app percebeu que algum save mudou ou enviou um sozinho. */
 export const aoMudarSaves = (fn: () => void) => aoReceber<unknown>("saves-estado", () => fn());
+/** Chegaram dados de outro PC, como tempo de jogo. */
+export const aoMudarPerfil = (fn: () => void) => aoReceber<unknown>("perfil-mudou", () => fn());
 export const aoMudarTelaCheia = (fn: (ligada: boolean) => void) => aoReceber<boolean>("tela-cheia", fn);
 /** A janela foi escondida na bandeja (`true`) ou voltou. */
 export const aoMudarBandeja = (fn: (escondida: boolean) => void) => aoReceber<boolean>("na-bandeja", fn);

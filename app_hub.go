@@ -113,7 +113,7 @@ func (App) ConquistasHub() (ConquistasHub, error) {
 		return ConquistasHub{}, err
 	}
 	defer lib.Close()
-	jogos, err := lib.List()
+	jogos, err := listarComTempoTotal(pastaDados(), lib)
 	if err != nil {
 		return ConquistasHub{}, err
 	}

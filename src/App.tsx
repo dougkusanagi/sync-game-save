@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { api, aoMudarEstadoDoJogo, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
+import { api, aoMudarEstadoDoJogo, aoMudarPerfil, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { Marca } from "./Marca";
 import { useArte } from "./useCapa";
@@ -100,7 +100,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const tirar = [aoMudarSaves(() => void carregar()), aoMudarTelaCheia(setImersivo)];
+    const tirar = [aoMudarSaves(() => void carregar()), aoMudarPerfil(() => void carregar()), aoMudarTelaCheia(setImersivo)];
     return () => tirar.forEach((p) => void p.then((f) => f()));
   }, [carregar]);
 

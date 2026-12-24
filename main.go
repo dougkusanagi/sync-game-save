@@ -43,6 +43,7 @@ func init() {
 	application.RegisterEvent[JogoEstado]("jogo-estado")
 	application.RegisterEvent[gamepad.Output]("controle-acao")
 	application.RegisterEvent[[]EstadoSave]("saves-estado")
+	application.RegisterEvent[bool]("perfil-mudou")
 	application.RegisterEvent[bool]("tela-cheia")
 	application.RegisterEvent[bool]("na-bandeja")
 }

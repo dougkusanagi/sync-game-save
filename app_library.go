@@ -20,7 +20,7 @@ func (App) ListarJogos() ([]library.Game, error) {
 		return nil, err
 	}
 	defer lib.Close()
-	return lib.List()
+	return listarComTempoTotal(pastaDados(), lib)
 }
 
 func (App) AdicionarJogo(jogo library.NewGame) (int64, error) {
@@ -113,6 +113,9 @@ func (App) RemoverJogo(id int64) error {
 		return err
 	}
 	defer lib.Close()
+	// Antes e depois: leva ao perfil o tempo deste jogo e solta o ID, que o SQLite pode reusar.
+	conciliarPerfil(pastaDados(), lib)
+	defer conciliarPerfil(pastaDados(), lib)
 	if err := lib.RemoveGame(id); err != nil {
 		return err
 	}

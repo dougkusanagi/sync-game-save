@@ -87,6 +87,10 @@ func (App) Jogar(id int64, opcoes *OpcoesJogar) (ResultadoJogar, error) {
 		// Depois de jogar, as conquistas mudam: atualiza o cache sem travar a resposta.
 		go func() { _, _ = conquistasDoJogo(id, true, achievements.NetHTTP{}, int64(agora())) }()
 	}
+	if jogou {
+		// Sem esperar a próxima conferência: o PC pode ser desligado logo depois da partida.
+		go sincronizarPerfil(pastaDados())
+	}
 	avisarResultadoDoJogo(r, err)
 	return r, err
 }

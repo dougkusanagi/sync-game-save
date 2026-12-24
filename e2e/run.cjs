@@ -280,6 +280,15 @@ teste("configurações: limita as versões guardadas e liga a abertura com o sis
   assert.equal(await limite.inputValue(), "20");
 });
 
+teste("configurações: mostra os PCs com o tempo somado e o que falta ler", async (page) => {
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByRole("dialog", { name: "Configurações" }).getByText("Somado de PC-SALA e PC-QUARTO.").waitFor();
+  await page.goto(`${BASE}?cenario=perfil-problema`);
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByRole("status").getByText("Ainda não consegui ler os dados de outro PC.").waitFor();
+});
+
 teste("nuvem indisponível: avisa e oferece jogar sem sincronizar", async (page) => {
   await page.goto(`${BASE}?cenario=nuvem-indisponivel`);
   await page.getByRole("button", { name: "Jogar" }).first().click();

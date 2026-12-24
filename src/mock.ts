@@ -1,5 +1,5 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema
 import type { Conquista, Conquistas, ConquistasHub, Game, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
@@ -34,6 +34,10 @@ let estado: Estado = {
   iniciar_com_sistema: false,
   tela_cheia: false,
   abrir_em_tela_cheia: false,
+  perfil: {
+    pcs: ["PC-SALA", "PC-QUARTO"],
+    problema: cenario === "perfil-problema" ? "Ainda não consegui ler os dados de outro PC. O serviço de nuvem pode estar baixando o arquivo; o app tenta de novo a cada minuto." : "",
+  },
 };
 
 const temas: Tema[] = [

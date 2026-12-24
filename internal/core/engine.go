@@ -88,7 +88,7 @@ func (e Engine) setBase(digest string) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(filepath.Join(e.StateDir, "base.json"), b)
+	return WriteFileAtomic(filepath.Join(e.StateDir, "base.json"), b)
 }
 func (e Engine) snapshotID() (string, error) {
 	base := fmt.Sprintf("%d_%s", e.Now, e.Device)

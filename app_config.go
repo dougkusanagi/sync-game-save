@@ -25,8 +25,9 @@ type EstadoApp struct {
 	ManterVersoes     int  `json:"manter_versoes"`
 	IniciarComSistema bool `json:"iniciar_com_sistema"`
 	// TelaCheia é o estado da janela agora; AbrirEmTelaCheia, a preferência para a próxima abertura.
-	TelaCheia        bool `json:"tela_cheia"`
-	AbrirEmTelaCheia bool `json:"abrir_em_tela_cheia"`
+	TelaCheia        bool         `json:"tela_cheia"`
+	AbrirEmTelaCheia bool         `json:"abrir_em_tela_cheia"`
+	Perfil           EstadoPerfil `json:"perfil"`
 }
 
 type VerificacaoPasta struct {
@@ -108,6 +109,7 @@ func (App) Estado() (EstadoApp, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return state, err
 	}
+	state.Perfil = estadoPerfil()
 	state.OperacoesInterrompidas = []string{}
 	dirs, err := os.ReadDir(filepath.Join(pastaDados(), "state"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -170,7 +172,8 @@ func (App) VerificarPastaSync(dir string) VerificacaoPasta {
 		}
 	}
 	_, err = os.Stat(filepath.Join(root, "devices.json"))
-	result.HasData = err == nil || len(result.Games) > 0
+	perfis, _ := filepath.Glob(filepath.Join(root, "perfil", "*.json"))
+	result.HasData = err == nil || len(result.Games) > 0 || len(perfis) > 0
 	var message string
 	if !result.Exists {
 		message = "Esta pasta não existe."
@@ -247,5 +250,7 @@ func (a App) DefinirPastaSync(dir string) (VerificacaoPasta, error) {
 	if err := lib.SetSetting("sync_dir", dir); err != nil {
 		return check, err
 	}
+	// A pasta já vale. Uma falha aqui aparece em Configurações e é repetida a cada minuto.
+	sincronizarPerfil(pastaDados())
 	return check, nil
 }

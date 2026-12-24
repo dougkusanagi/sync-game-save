@@ -5,12 +5,13 @@ O Sync Game Save é um app de desktop (Windows; Linux a definir) que guarda e si
 ```mermaid
 flowchart LR
   usuario[Usuário] --> ui[Interface React + Vite<br/>src/]
-  ui -- "bindings Wails e eventos<br/>jogo-estado, controle-acao,<br/>saves-estado, tela-cheia,<br/>na-bandeja" --> app[App Wails em Go<br/>main.go e app_*.go]
+  ui -- "bindings Wails e eventos<br/>jogo-estado, controle-acao,<br/>saves-estado, perfil-mudou, tela-cheia,<br/>na-bandeja" --> app[App Wails em Go<br/>main.go e app_*.go]
   cli[CLI sgs<br/>cmd/sgs] --> cli_pkg[internal/cli]
   cli_pkg --> core
   app --> core[Núcleo de sync<br/>internal/core]
   app --> catalog[Catálogo<br/>internal/catalog]
   app --> library[Biblioteca local<br/>internal/library]
+  app --> perfil[Perfil do usuário<br/>internal/perfil]
   app --> ach[Conquistas<br/>internal/achievements]
   app --> lojas[Lojas<br/>internal/lojas]
   lojas -- "só leitura" --> launchers[(Arquivos da Steam<br/>e da Epic)]
@@ -22,6 +23,8 @@ flowchart LR
   core --> saves[(Pastas de save<br/>dos jogos)]
   core --> proc[Processos do jogo<br/>Job Objects no Windows]
   library --> libdb[(library.db)]
+  perfil --> perfildb[(perfil.db)]
+  perfil -- "um arquivo por PC" --> nuvem
   catalog --> catdb[(catalog.db<br/>FTS5)]
   catalog --> ludusavi[Manifesto do Ludusavi]
   ach --> steam[Steam]
@@ -36,6 +39,7 @@ flowchart LR
 - **Núcleo de sync** (`internal/core`): caminhos portáteis com marcadores, índice e decisão em três vias, snapshots, trava com heartbeat entre PCs, reserva do jogo entre processos do mesmo PC, cópias de conflito do serviço de nuvem, diário de operações, acompanhamento e parada dos processos do jogo, descoberta de pastas de save.
 - **Catálogo** (`internal/catalog`): converte o manifesto do Ludusavi em SQLite com FTS5; reconhece pastas de jogos e varre bibliotecas.
 - **Biblioteca** (`internal/library`): `library.db` deste PC (jogos, configurações, tempo jogado, cache de conquistas). Fica fora da pasta da nuvem.
+- **Perfil** (`internal/perfil`, `app_perfil.go`): `perfil.db` deste PC com o que vale em qualquer computador: tempo de jogo por PC e itens por jogo (a base para conquistas marcadas e notas, que ainda não têm tela). A cada minuto e depois de cada partida, junta os arquivos de `SyncGameSave/perfil/` e grava o deste PC ([ADR 0018](adr/0018-perfil-na-pasta-de-sincronizacao.md)).
 - **Lojas** (`internal/lojas`, `app_lojas.go`): lê os jogos instalados pela Steam e pela Epic, sem gravar nada nelas. O app abre esses jogos pela loja e os acompanha pela pasta de instalação ([ADR 0014](adr/0014-saves-de-jogos-de-lojas.md), [ADR 0017](adr/0017-leitura-do-launcher-novo-da-epic.md)).
 - **Conquistas** (`internal/achievements`): provedores da Steam (perfil público ou chave de API) e cálculo de raridade.
 - **Controle** (`internal/gamepad`): botões viram as mesmas ações do teclado; leitura por XInput no Windows.

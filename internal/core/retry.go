@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-// writeFileAtomic grava num arquivo temporário e o renomeia, para uma queda nunca deixar o arquivo
+// WriteFileAtomic grava num arquivo temporário e o renomeia, para uma queda nunca deixar o arquivo
 // pela metade. Repete a troca porque o OneDrive e o antivírus podem abrir o destino por instantes.
-func writeFileAtomic(path string, data []byte) error {
+func WriteFileAtomic(path string, data []byte) error {
 	tmp := path + ".tmp"
 	if err := retryFile(func() error { return os.WriteFile(tmp, data, 0644) }); err != nil {
 		return err
