@@ -49,6 +49,7 @@ Decidido em 2026-12-24: o serviço fica na Cloudflare do Douglas, para ele e pou
 - [ ] Convites: só o Douglas, como administrador, gera, lista e cancela códigos, em Configurações. Proposta: cada código cria uma conta e vale 7 dias, com prazo ajustável.
 - [ ] Guardar só o hash do código, gastá-lo na mesma operação que cria a conta e limitar as tentativas. Cancelar ou expirar um convite não afeta contas já criadas.
 - [ ] Criar a conta do administrador na implantação, sem convite. Permitir que ele remova uma conta.
+- [ ] Painel de administração dentro do app, visível só para o administrador e conferido também no servidor. Base: o do Sloth Note (`sloth-noter`, ADR 0057, `server/admin-routes.js` e `src/components/admin-dashboard.jsx`), reduzido a convites, contas e uso do plano gratuito da Cloudflare. Os convites de lá não expiram: acrescentar o prazo. Usar Worker e banco próprios, separados dos do Sloth Note.
 - [ ] Isolar os dados por conta. Testar que uma conta não lê nem altera outra e que o cadastro é recusado sem código ou com código expirado, usado ou cancelado, inclusive com dois usos ao mesmo tempo.
 - [ ] Avisar ao convidado, antes do cadastro, quais dados são enviados e que o Douglas administra o servidor.
 - [ ] Conta opcional: sem ela, tudo continua funcionando neste PC.
