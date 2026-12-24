@@ -61,7 +61,7 @@ func (t *ProcessTracker) Refresh(processes []ProcessInfo) bool {
 			if _, ok := t.pids[p.PID]; ok {
 				continue
 			}
-			if _, ok := t.pids[p.Parent]; ok {
+			if _, ok := t.pids[p.Parent]; ok && !t.olderThanParent(p, byPID) {
 				t.pids[p.PID] = struct{}{}
 				changed = true
 			}
@@ -77,8 +77,22 @@ func (t *ProcessTracker) Refresh(processes []ProcessInfo) bool {
 				t.starts[pid] = p.Started
 			}
 			live = true
+		} else {
+			// Os filhos dele já foram achados nesta leitura; depois disso, o PID pode ser de outro programa.
+			delete(t.pids, pid)
+			delete(t.starts, pid)
 		}
 	}
 	return live
+}
+
+// olderThanParent diz que p abriu antes do processo que tem hoje o PID do pai: o pai verdadeiro já
+// fechou e o Windows reaproveitou o número. Sem as duas datas, não há como afirmar.
+func (t *ProcessTracker) olderThanParent(p ProcessInfo, byPID map[uint32]ProcessInfo) bool {
+	parent := t.starts[p.Parent]
+	if parent == 0 {
+		parent = byPID[p.Parent].Started
+	}
+	return p.Started != 0 && parent != 0 && p.Started < parent
 }
 func (t *ProcessTracker) Contains(pid uint32) bool { _, ok := t.pids[pid]; return ok }
