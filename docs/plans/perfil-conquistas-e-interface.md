@@ -42,11 +42,15 @@ Não perder conquistas nem dados do usuário e deixar a interface mais limpa. Te
 
 Só começa com o banco local e o backup em uso.
 
-Decidido em 2026-12-24: a conta é só do Douglas, na Cloudflare dele. Sem cadastro público; as outras instalações do app seguem só com o banco local e o backup.
+Decidido em 2026-12-24: o serviço fica na Cloudflare do Douglas, para ele e poucas pessoas convidadas. Não há cadastro público: só cria conta quem tem um código de convite que expira. Sem conta, o app segue com o banco local e o backup.
 
 - [ ] Escrever o ADR antes do código: login, dados enviados, custo, privacidade e exclusão da conta.
 - [ ] API em Workers, com banco D1. O app nunca acessa o banco direto nem leva credenciais da Cloudflare.
-- [ ] Recusar qualquer acesso que não seja da conta do Douglas e testar que ninguém consegue criar outra.
+- [ ] Convites: só o Douglas, como administrador, gera, lista e cancela códigos, em Configurações. Proposta: cada código cria uma conta e vale 7 dias, com prazo ajustável.
+- [ ] Guardar só o hash do código, gastá-lo na mesma operação que cria a conta e limitar as tentativas. Cancelar ou expirar um convite não afeta contas já criadas.
+- [ ] Criar a conta do administrador na implantação, sem convite. Permitir que ele remova uma conta.
+- [ ] Isolar os dados por conta. Testar que uma conta não lê nem altera outra e que o cadastro é recusado sem código ou com código expirado, usado ou cancelado, inclusive com dois usos ao mesmo tempo.
+- [ ] Avisar ao convidado, antes do cadastro, quais dados são enviados e que o Douglas administra o servidor.
 - [ ] Conta opcional: sem ela, tudo continua funcionando neste PC.
 - [ ] Enviar só o `perfil.db`. Os saves continuam na pasta escolhida pelo usuário.
 - [ ] Juntar mudanças de vários PCs por registro e funcionar sem internet, enviando depois.
@@ -65,7 +69,7 @@ Decidido em 2026-12-24: a conta é só do Douglas, na Cloudflare dele. Sem cadas
 
 ## Dúvidas abertas
 
-- Como o Douglas liga cada PC à conta: código de pareamento, link por e-mail ou Google?
+- Depois do convite, como cada pessoa entra em outro PC e recupera o acesso: Google, link por e-mail ou senha?
 - A Epic registra a conquista quando o jogo é aberto direto pelo executável?
 - Hades: o catálogo do Ludusavi diz que a Epic guarda o save, mas o catálogo da Epic não cita a pasta. Conferir na prática.
 
