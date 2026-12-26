@@ -801,6 +801,30 @@ teste("biblioteca: busca acha mesmo com acento e filtro sem resultado limpa", as
   await page.getByText("4 jogos", { exact: true }).waitFor();
 });
 
+teste("biblioteca: plataforma combina com busca e estado e persiste ao voltar", async (page) => {
+  await page.goto(`${BASE}?cenario=plataformas`);
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("l");
+  const plataforma = page.getByRole("combobox", { name: "Plataforma" });
+  const nomes = page.locator(".card-name");
+  await plataforma.selectOption({ label: "Steam" });
+  assert.deepEqual(await nomes.allTextContents(), ["Hades"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { name: "Jogados recentemente" }).waitFor();
+  await page.keyboard.press("l");
+  assert.equal(await plataforma.inputValue(), "steam");
+  await plataforma.selectOption({ label: "Epic Games" });
+  assert.deepEqual(await nomes.allTextContents(), ["Control"]);
+  await plataforma.selectOption({ label: "Pasta direta" });
+  await page.getByText("4 de 6 jogos").waitFor();
+  await page.getByRole("button", { name: "Sem sincronização" }).click();
+  assert.deepEqual(await nomes.allTextContents(), ["Celeste"]);
+  await page.getByLabel("Buscar jogo pelo nome").fill("Hades");
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  assert.equal(await plataforma.inputValue(), "todas");
+  assert.equal(await nomes.count(), 6);
+});
+
 teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await page.waitForSelector(".cap");

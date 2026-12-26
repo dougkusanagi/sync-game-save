@@ -203,7 +203,8 @@ let jogos: Game[] =
         jogo(4, "SupercalifragilisticexpialidocioustextWithoutSpacesAtAllJustToBreakTheLayout", { playtime_secs: 59 }),
       ];
 
-if (cenario === "lojas") jogos = [...jogos, jogo(5, "Hades", { loja: { nome: "steam", id: "1145360", nuvem: "loja" } })];
+if (cenario === "lojas" || cenario === "plataformas") jogos = [...jogos, jogo(5, "Hades", { loja: { nome: "steam", id: "1145360", nuvem: "loja" } })];
+if (cenario === "plataformas") jogos = [...jogos, jogo(6, "Control", { loja: { nome: "epic", id: "control", nuvem: "app" } })];
 
 const daLoja = (nome: Loja["nome"], id: string, name: string, nuvem: JogoDaLoja["nuvem"], extra: Partial<JogoDaLoja> & { saves?: string[]; semCatalogo?: boolean } = {}): JogoDaLoja => {
   const { saves = [], semCatalogo, ...resto } = extra;

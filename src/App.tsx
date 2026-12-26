@@ -11,7 +11,7 @@ import { som } from "./som";
 import { precisaDeAtencao, textoDoEnvio, type EstadoCard } from "./estadoSync";
 import { acharTema, aplicarTema, revelarTema } from "./temas";
 import { AddGame } from "./screens/AddGame";
-import { Biblioteca, type FiltroLib, type OrdemLib } from "./screens/Biblioteca";
+import { Biblioteca, type FiltroLib, type OrdemLib, type PlataformaLib } from "./screens/Biblioteca";
 import { Central } from "./screens/Central";
 import { Conquistas } from "./screens/Conquistas";
 import { ConquistasHub } from "./screens/ConquistasHub";
@@ -61,6 +61,7 @@ export default function App() {
   // o usuário vai ao Início e volta (ou abre e fecha um diálogo).
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroLib>("todos");
+  const [plataforma, setPlataforma] = useState<PlataformaLib>("todas");
   const [ordem, setOrdem] = useState<OrdemLib>("nome");
   const [dispositivo, setDispositivo] = useState<"keyboard" | "xbox" | "ps">("keyboard");
   // Sem escolha (ou com a escolhida removida), o destaque é o primeiro jogo da seção do Início.
@@ -594,6 +595,8 @@ export default function App() {
             jogos={jogos}
             estados={cards}
             busca={busca}
+            plataforma={plataforma}
+            onPlataforma={setPlataforma}
             filtro={filtro}
             ordem={ordem}
             onBusca={setBusca}

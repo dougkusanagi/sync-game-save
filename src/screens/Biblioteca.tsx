@@ -1,9 +1,11 @@
-import type { Game } from "../api";
+import { NOME_LOJA } from "../lojas";
+import type { Game, Loja } from "../api";
 import { Icone } from "../Icone";
 import { infoSync, type EstadoCard } from "../estadoSync";
 import { Arte } from "./Inicio";
 
 export type FiltroLib = "todos" | "sincronizados" | "sem-sync" | "nunca-jogados";
+export type PlataformaLib = "todas" | "pasta" | Loja["nome"];
 export type OrdemLib = "nome" | "recentes" | "tempo";
 
 type Props = {
@@ -11,6 +13,8 @@ type Props = {
   estados: Record<number, EstadoCard>;
   busca: string;
   filtro: FiltroLib;
+  plataforma: PlataformaLib;
+  onPlataforma: (v: PlataformaLib) => void;
   ordem: OrdemLib;
   onBusca: (v: string) => void;
   onFiltro: (v: FiltroLib) => void;
@@ -32,8 +36,8 @@ const FILTROS: [FiltroLib, string][] = [
 
 const nomeRecente = (j: Game) => j.last_played_at ?? Number.NEGATIVE_INFINITY;
 
-function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, ordem: OrdemLib): Game[] {
-  let lista = jogos;
+function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, plataforma: PlataformaLib, ordem: OrdemLib): Game[] {
+  let lista = plataforma === "todas" ? jogos : jogos.filter((j) => (j.loja?.nome ?? "pasta") === plataforma);
   if (busca.trim() !== "") lista = lista.filter((j) => limpa(j.name).includes(limpa(busca.trim())));
   if (filtro === "sincronizados") lista = lista.filter((j) => infoSync(j).tom === "ok");
   else if (filtro === "sem-sync") lista = lista.filter((j) => infoSync(j).tom !== "ok");
@@ -51,9 +55,9 @@ function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, ordem: O
   return lista;
 }
 
-export function Biblioteca({ jogos, estados, busca, filtro, ordem, onBusca, onFiltro, onOrdem, onAbrir, onDestacar, onAdicionar }: Props) {
-  const filtrando = busca.trim() !== "" || filtro !== "todos";
-  const visiveis = listaFiltrada(jogos, busca, filtro, ordem);
+export function Biblioteca({ jogos, estados, busca, filtro, plataforma, onPlataforma, ordem, onBusca, onFiltro, onOrdem, onAbrir, onDestacar, onAdicionar }: Props) {
+  const filtrando = busca.trim() !== "" || filtro !== "todos" || plataforma !== "todas";
+  const visiveis = listaFiltrada(jogos, busca, filtro, plataforma, ordem);
   return (
     <div className="lib">
       <div className="lib-head">
@@ -93,13 +97,16 @@ export function Biblioteca({ jogos, estados, busca, filtro, ordem, onBusca, onFi
                 onChange={(e) => onBusca(e.target.value)}
               />
             </label>
-            <div className="lib-filtros" role="group" aria-label="Filtros">
-              {FILTROS.map(([v, rotulo]) => (
-                <button key={v} className={`btn-pequeno btn${filtro === v ? " primario" : " fraco"}`} data-f data-libtab={v} aria-pressed={filtro === v} onClick={() => onFiltro(v)}>
-                  {rotulo}
-                </button>
-              ))}
-            </div>
+            <label className="lib-ordem">
+              Plataforma
+              <select data-f value={plataforma} onChange={(e) => onPlataforma(e.target.value as PlataformaLib)}>
+                <option value="todas">Todas</option>
+                {Object.entries(NOME_LOJA).map(([valor, nome]) => (
+                  <option key={valor} value={valor}>{nome}</option>
+                ))}
+                <option value="pasta">Pasta direta</option>
+              </select>
+            </label>
             <label className="lib-ordem">
               Ordenar por
               <select data-f value={ordem} onChange={(e) => onOrdem(e.target.value as OrdemLib)}>
@@ -108,6 +115,13 @@ export function Biblioteca({ jogos, estados, busca, filtro, ordem, onBusca, onFi
                 <option value="tempo">Mais tempo de jogo</option>
               </select>
             </label>
+            <div className="lib-filtros" role="group" aria-label="Filtros">
+              {FILTROS.map(([v, rotulo]) => (
+                <button key={v} className={`btn-pequeno btn${filtro === v ? " primario" : " fraco"}`} data-f data-libtab={v} aria-pressed={filtro === v} onClick={() => onFiltro(v)}>
+                  {rotulo}
+                </button>
+              ))}
+            </div>
           </div>
           {visiveis.length === 0 ? (
             <section className="empty" aria-labelledby="sem-resultado-titulo">
@@ -122,6 +136,7 @@ export function Biblioteca({ jogos, estados, busca, filtro, ordem, onBusca, onFi
                   onClick={() => {
                     onBusca("");
                     onFiltro("todos");
+                    onPlataforma("todas");
                   }}
                 >
                   <Icone nome="x" />
