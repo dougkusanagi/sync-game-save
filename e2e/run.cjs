@@ -487,7 +487,8 @@ teste("música: toca depois do primeiro clique e silencia ao ser desligada", asy
     const medidores = new Map();
     const conectar = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (destino, ...resto) {
-      if (destino instanceof AudioDestinationNode) {
+      // Os trechos da música são calculados em contextos sem saída de áudio, que não contam.
+      if (destino instanceof AudioDestinationNode && this.context instanceof AudioContext) {
         if (!medidores.has(this.context)) medidores.set(this.context, new AnalyserNode(this.context, { fftSize: 4096 }));
         conectar.call(this, medidores.get(this.context));
       }
@@ -511,6 +512,39 @@ teste("música: toca depois do primeiro clique e silencia ao ser desligada", asy
   await page.waitForFunction(() => window.__pico() < 0.0001);
   await page.getByRole("checkbox", { name: "Música ambiente" }).check();
   await page.waitForFunction(() => window.__pico() > 0.01);
+});
+
+teste("música: toca trechos prontos, sem emendas, e com um acorde inteiro de folga", async (page) => {
+  await page.goto(`${BASE}?cenario=vazio`);
+  const r = await page.evaluate(async () => {
+    const { Musica, DURACAO_ACORDE } = await import("/src/musica.ts");
+    const ctx = new AudioContext({ sampleRate: 24000 });
+    const trechos = [];
+    let aoVivo = 0;
+    const criar = ctx.createOscillator.bind(ctx);
+    ctx.createOscillator = () => (aoVivo++, criar());
+    const fonte = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const f = fonte();
+      const iniciar = f.start.bind(f);
+      f.start = (t) => { if (t !== undefined) trechos.push({ t, agora: ctx.currentTime, dur: f.buffer.duration }); iniciar(t); };
+      return f;
+    };
+    const mudo = new GainNode(ctx, { gain: 0 });
+    mudo.connect(ctx.destination);
+    const musica = new Musica(ctx, mudo);
+    const fixos = aoVivo;
+    musica.tocar();
+    while (trechos.length < 2) await new Promise((ok) => setTimeout(ok, 50));
+    musica.parar();
+    await ctx.close();
+    return { trechos, notasAoVivo: aoVivo - fixos, DURACAO_ACORDE };
+  });
+  const [a, b] = r.trechos;
+  assert.equal(r.notasAoVivo, 0, "nenhuma nota é sintetizada em tempo real");
+  assert.ok(Math.abs(b.t - a.t - r.DURACAO_ACORDE) < 1e-6, "um trecho começa onde o anterior termina");
+  assert.ok(b.t - b.agora > 3, `o trecho seguinte fica pronto com folga: ${b.t - b.agora}`);
+  assert.ok(a.dur > r.DURACAO_ACORDE, "a cauda se mistura ao trecho seguinte");
 });
 
 teste("teclado: Esc fecha o diálogo e devolve o foco ao botão de origem", async (page) => {

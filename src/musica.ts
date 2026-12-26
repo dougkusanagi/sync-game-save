@@ -198,34 +198,57 @@ export function filtrar(ctx: BaseAudioContext, tipo: BiquadFilterType, freq: num
   return f;
 }
 
-export type Orquestra = { ctx: BaseAudioContext; acordes: AudioNode; pulsar: AudioParam; direto: AudioNode; eco: AudioNode; sala: AudioNode; chiado: AudioBuffer };
+const volume = (ctx: BaseAudioContext, valor: number) => {
+  const g = ctx.createGain();
+  g.gain.value = valor;
+  return g;
+};
 
-/** Monta os canais fixos da música: coro, eco de um lado ao outro, sala e limitador. */
-export function montarOrquestra(ctx: BaseAudioContext, destino: AudioNode): Orquestra {
-  const no = (valor: number) => {
-    const g = ctx.createGain();
-    g.gain.value = valor;
-    return g;
-  };
-  const oscilar = (alvo: AudioParam, freq: number, amplitude: number) => {
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = freq;
-    lfo.connect(no(amplitude)).connect(alvo);
-    lfo.start();
-  };
+/** Movimento lento de um parâmetro, em volta do valor dele. */
+const oscilar = (ctx: BaseAudioContext, alvo: AudioParam, freq: number, amplitude: number) => {
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = freq;
+  lfo.connect(volume(ctx, amplitude)).connect(alvo);
+  lfo.start();
+};
 
+/** O que roda em tempo real: o limitador, por onde passam os trechos prontos, e um sopro contínuo. */
+export function montarSaida(ctx: BaseAudioContext, destino: AudioNode): AudioNode {
   const limite = ctx.createDynamicsCompressor();
   limite.threshold.value = -14;
   limite.ratio.value = 4;
   limite.attack.value = 0.02;
   limite.release.value = 0.4;
+  limite.connect(volume(ctx, 2)).connect(destino);
+
+  // Ar: um sopro quase imperceptível, que se move e tira a sensação de som parado.
+  const ar = ctx.createBufferSource();
+  ar.buffer = ruido(ctx, 7, 2);
+  ar.loop = true;
+  const banda = filtrar(ctx, "bandpass", 900, 0.7);
+  oscilar(ctx, banda.frequency, 0.031, 450);
+  const ventoinha = volume(ctx, 0.006);
+  oscilar(ctx, ventoinha.gain, 0.057, 0.004);
+  ar.connect(banda).connect(ventoinha).connect(limite);
+  ar.start();
+  return limite;
+}
+
+export type Orquestra = { ctx: BaseAudioContext; acordes: AudioNode; pulsar: AudioParam; direto: AudioNode; eco: AudioNode; sala: AudioNode; chiado: AudioBuffer };
+/** Sala e chiado são iguais em todos os trechos: gerados uma vez, evitam que o timbre mude de um para outro. */
+export type Acustica = { sala: AudioBuffer; chiado: AudioBuffer };
+export const criarAcustica = (ctx: BaseAudioContext): Acustica => ({ sala: salao(ctx, 2.8), chiado: ruido(ctx, 0.2) });
+
+/** Monta os instrumentos de um trecho: coro, eco de um lado ao outro e sala. */
+export function montarOrquestra(ctx: BaseAudioContext, destino: AudioNode, acustica: Acustica): Orquestra {
+  const no = (valor: number) => volume(ctx, valor);
   const agudos = filtrar(ctx, "lowpass", 7000, 0);
-  agudos.connect(limite).connect(no(2)).connect(destino);
+  agudos.connect(destino);
   const direto = no(1);
   direto.connect(agudos);
 
   const sala = ctx.createConvolver();
-  sala.buffer = salao(ctx, 2.8);
+  sala.buffer = acustica.sala;
   // Sem os graves na reverberação, o conjunto fica limpo.
   const semGraves = filtrar(ctx, "highpass", 180, 1);
   sala.connect(semGraves).connect(no(0.9)).connect(agudos);
@@ -246,36 +269,24 @@ export function montarOrquestra(ctx: BaseAudioContext, destino: AudioNode): Orqu
 
   // Os acordes passam por um filtro que abre e fecha bem devagar e por um coro, que dá largura.
   const acordes = filtrar(ctx, "lowpass", 1900, 0.4);
-  oscilar(acordes.frequency, 0.043, 700);
+  oscilar(ctx, acordes.frequency, 0.043, 700);
   const ganhoAcordes = no(1);
   acordes.connect(ganhoAcordes).connect(no(0.6)).connect(direto);
   for (const [atraso, freq, pan] of [[0.017, 0.31, -0.9], [0.023, 0.23, 0.9]]) {
     const coro = ctx.createDelay(0.1);
     coro.delayTime.value = atraso;
-    oscilar(coro.delayTime, freq, 0.004);
+    oscilar(ctx, coro.delayTime, freq, 0.004);
     const lado = ctx.createStereoPanner();
     lado.pan.value = pan;
     ganhoAcordes.connect(coro).connect(lado).connect(no(0.5)).connect(direto);
   }
   ganhoAcordes.connect(no(0.55)).connect(sala);
 
-  // Ar: um sopro quase imperceptível, que se move e tira a sensação de som parado.
-  const ar = ctx.createBufferSource();
-  ar.buffer = ruido(ctx, 7, 2);
-  ar.loop = true;
-  const banda = filtrar(ctx, "bandpass", 900, 0.7);
-  oscilar(banda.frequency, 0.031, 450);
-  const ventoinha = no(0.006);
-  oscilar(ventoinha.gain, 0.057, 0.004);
-  ar.connect(banda).connect(ventoinha).connect(direto);
-  ventoinha.connect(sala);
-  ar.start();
-
-  return { ctx, acordes, pulsar: ganhoAcordes.gain, direto, eco, sala, chiado: ruido(ctx, 0.2) };
+  return { ctx, acordes, pulsar: ganhoAcordes.gain, direto, eco, sala, chiado: acustica.chiado };
 }
 
-/** Agenda as notas de um trecho a partir de `t0`. Serve para o app e para gerar o áudio fora do tempo real. */
-export function tocarTrecho(o: Orquestra, trecho: Trecho, t0: number): void {
+/** Agenda as notas de um trecho a partir de `t0`. */
+function tocarTrecho(o: Orquestra, trecho: Trecho, t0: number): void {
   for (const n of trecho.notas) {
     // Pequenos desvios de tempo, como os de quem toca; o pulso e os acordes ficam firmes.
     const solta = n.voz === "arpejo" || n.voz === "melodia" || n.voz === "sino";
@@ -419,38 +430,69 @@ function tocarNota({ ctx, acordes, pulsar, direto, eco, sala, chiado }: Orquestr
   }
 }
 
-/** Toca a música sem parar num AudioContext, agendando um acorde por vez, com folga. */
+/** O que ainda soa depois do trecho (eco, sala, fim do acorde) e se mistura ao começo do seguinte. */
+const CAUDA = 6;
+
+/** Calcula o áudio de um trecho, com a cauda, sem prazo: um PC ocupado atrasa a conta, mas não corta o som. */
+export async function renderizar(trecho: Trecho, acustica: Acustica): Promise<AudioBuffer> {
+  const total = DURACAO_ACORDE + CAUDA;
+  const ctx = new OfflineAudioContext(2, Math.ceil(total * TAXA), TAXA);
+  const saida = volume(ctx, 1);
+  saida.gain.setValueAtTime(1, total - 1);
+  saida.gain.linearRampToValueAtTime(0, total);
+  saida.connect(ctx.destination);
+  tocarTrecho(montarOrquestra(ctx, saida, acustica), trecho, 0);
+  return ctx.startRendering();
+}
+
+/**
+ * Toca a música sem parar num AudioContext. Cada trecho é calculado antes, fora do tempo real, e a thread de
+ * áudio só toca o resultado. Sintetizar ao vivo gastava até 20% de um núcleo e engasgava com o PC ocupado.
+ */
 export class Musica {
-  private orquestra: Orquestra;
+  private saida: AudioNode;
+  private acustica: Acustica;
   private partitura = compor();
   private proximo = 0;
   private relogio: number | null = null;
+  private compondo = false;
 
   constructor(
     private ctx: AudioContext,
     destino: AudioNode,
   ) {
-    this.orquestra = montarOrquestra(ctx, destino);
+    this.saida = montarSaida(ctx, destino);
+    this.acustica = criarAcustica(ctx);
   }
 
   tocar(): void {
     if (this.relogio !== null) return;
-    this.relogio = window.setInterval(() => this.agendar(), 1000);
-    this.agendar();
+    this.relogio = window.setInterval(() => void this.adiantar(), 1000);
+    void this.adiantar();
   }
 
-  /** Para de agendar. O que já foi agendado termina sozinho; quem chama baixa o volume. */
+  /** Para de compor. O que já está pronto termina sozinho; quem chama baixa o volume. */
   parar(): void {
     if (this.relogio !== null) window.clearInterval(this.relogio);
     this.relogio = null;
   }
 
-  private agendar(): void {
-    const agora = this.ctx.currentTime;
-    // Com o contexto suspenso o tempo não anda, então nada se acumula.
-    if (this.proximo > agora + 2.5) return;
-    this.proximo = Math.max(this.proximo, agora + 0.1);
-    tocarTrecho(this.orquestra, this.partitura.next().value, this.proximo);
-    this.proximo += DURACAO_ACORDE;
+  /** Mantém pelo menos um acorde inteiro pronto à frente. Com o contexto suspenso o tempo não anda, e nada se acumula. */
+  private async adiantar(): Promise<void> {
+    if (this.compondo) return;
+    this.compondo = true;
+    try {
+      while (this.relogio !== null && this.proximo < this.ctx.currentTime + DURACAO_ACORDE) {
+        const fonte = this.ctx.createBufferSource();
+        fonte.buffer = await renderizar(this.partitura.next().value, this.acustica);
+        fonte.connect(this.saida);
+        // Pequena folga só quando a música começa ou ficou para trás.
+        if (this.proximo < this.ctx.currentTime) this.proximo = this.ctx.currentTime + 0.1;
+        fonte.start(this.proximo);
+        this.proximo += DURACAO_ACORDE;
+      }
+    } finally {
+      this.compondo = false;
+    }
   }
 }
