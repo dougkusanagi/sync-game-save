@@ -82,6 +82,23 @@ async function abrirImportacao(page, cenario) {
   return page.getByRole("dialog", { name: "Importar da Steam e da Epic" });
 }
 
+teste("lojas: importa todos das duas lojas e ignora os já importados na próxima busca", async (page) => {
+  const dlg = await abrirImportacao(page, "jogos");
+  await dlg.getByRole("button", { name: "Importar todos (4)" }).click();
+  await dlg.getByText("4 jogos adicionados.").waitFor();
+  await dlg.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await page.getByRole("button", { name: /Importar da Steam e da Epic/ }).click();
+  await dlg.getByText(/4 jogos já foram importados/).waitFor();
+  await dlg.getByRole("button", { name: "Ligar Celeste à Steam" }).waitFor();
+  await dlg.getByRole("checkbox", { name: /Incluir não reconhecidos/ }).check();
+  await dlg.getByRole("button", { name: "Importar todos (1)" }).click();
+  await dlg.getByText("1 jogo adicionado.").waitFor();
+  await dlg.getByRole("button", { name: "Ligar Celeste à Steam" }).click();
+  await dlg.getByText("Todos os jogos instalados encontrados já estão na biblioteca.").waitFor();
+  assert.equal(await dlg.getByRole("button", { name: /Importar todos/ }).count(), 0);
+});
+
 teste("lojas: importa os jogos marcados e respeita a nuvem de cada loja", async (page) => {
   const dlg = await abrirImportacao(page, "jogos");
   await dlg.getByRole("checkbox", { name: /Animal Well/ }).waitFor();

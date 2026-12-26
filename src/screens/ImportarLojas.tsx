@@ -28,6 +28,8 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
   const [itens, setItens] = useState<Item[]>([]);
   const [filtro, setFiltro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [incluirOutros, setIncluirOutros] = useState(false);
+  const [resultado, setResultado] = useState("");
   const [mudou, setMudou] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -59,14 +61,17 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
     }
   }
 
-  async function importar() {
+  async function importar(lote: Item[]) {
     if (ocupado) return;
     setOcupado(true);
-    for (const item of itens.filter((i) => i.marcado)) {
+    let adicionados = 0;
+    for (const [indice, item] of lote.entries()) {
+      setResultado(`Importando ${indice + 1} de ${lote.length} · ${item.reconhecimento.name}`);
       const { name, exe, catalog_id } = item.reconhecimento;
       if (!exe) continue;
       try {
         const id = await api.adicionarJogo({ name, exe, install_dir: item.pasta, catalog_id, save_paths: item.saves, loja: item.loja });
+        adicionados++;
         setMudou(true);
         mudar(item, (i) => ({ ...i, marcado: false, erro: undefined, feito: "Adicionado." }));
         if (item.saves.length === 0) continue;
@@ -77,6 +82,9 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
         mudar(item, (i) => ({ ...i, erro: textoDoErro(e) }));
       }
     }
+    const falhas = lote.length - adicionados;
+    const mensagem = adicionados === 1 ? "1 jogo adicionado." : `${adicionados} jogos adicionados.`;
+    setResultado(falhas ? `${mensagem} Confira os erros na lista e tente novamente.` : mensagem);
     setOcupado(false);
   }
 
@@ -99,7 +107,13 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
   const importavel = (i: Item) => i.ja_na_biblioteca === null && !i.feito && !!i.reconhecimento.exe;
   const alvos = visiveis.filter((i) => importavel(i) && conhecido(i));
   const todos = alvos.length > 0 && alvos.every((i) => i.marcado);
-  const marcados = itens.filter((i) => i.marcado).length;
+  const selecao = itens.filter((i) => importavel(i) && i.marcado);
+  const outros = itens.filter((i) => importavel(i) && !conhecido(i)).length;
+  const novos = itens.filter((i) => importavel(i) && (incluirOutros || conhecido(i)));
+  const manual = selecao.length > 0 || busca !== "";
+  const lote = manual ? selecao : novos;
+  const total = lote.length === 1 ? "1 jogo" : `${lote.length} jogos`;
+  const sincronizado = itens.length > 0 && itens.every((i) => i.vinculado || i.feito);
   const grupos: [string, string | null, Item[]][] = [
     ["Já estão na biblioteca", "Foram adicionados à mão. Ligue-os à loja para abrir por ela e não disputar o save com a nuvem dela.", visiveis.filter((i) => i.ja_na_biblioteca !== null && (!i.vinculado || i.feito))],
     ["Jogos", null, visiveis.filter((i) => i.ja_na_biblioteca === null && conhecido(i))],
@@ -115,7 +129,16 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
         {erro && <p className="erro" role="alert">{erro}</p>}
         {dados && (
           <>
-            <p className="dica">Os jogos importados abrem pela loja. Quando ela já guarda o save na nuvem, o app não mexe nele ao abrir: só guarda uma cópia depois que você joga.</p>
+            {(resultado || mudou) && (
+              <div className="importar-topo">
+                {resultado && <p role="status">{resultado}</p>}
+                {mudou && !ocupado && <button type="button" className="btn primario" data-f onClick={fechar}>Concluir</button>}
+              </div>
+            )}
+            {sincronizado && !ocupado && <p>Todos os jogos instalados encontrados já estão na biblioteca.</p>}
+            {!sincronizado && itens.length > 0 && (
+              <p className="dica">Os jogos abrem pela loja. Se ela sincroniza o save, o app só guarda uma cópia.</p>
+            )}
             {ausentes.length > 0 && <p className="dica">{ausentes.length === 2 ? "Não encontrei a Steam nem a Epic Games neste PC." : `Não encontrei a ${ausentes[0]} neste PC.`}</p>}
             {dados.lojas.map((l) => l.erro && <p key={l.loja} className="erro" role="alert">{l.erro}</p>)}
             {!dados.catalogo && (
@@ -125,16 +148,24 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
               </p>
             )}
             {itens.length === 0 && ausentes.length < 2 && <p>Nenhum jogo instalado encontrado.</p>}
-            {itens.length > 0 && (
+            {!sincronizado && itens.length > 0 && (
               <div className="importar-topo">
-                <label className="campo">Procurar na lista<input data-f data-autofocus value={filtro} onChange={(e) => setFiltro(e.target.value)} /></label>
+                {!manual && outros > 0 && (
+                  <label className="opcao">
+                    <input type="checkbox" data-f checked={incluirOutros} disabled={ocupado} onChange={(e) => setIncluirOutros(e.target.checked)} />
+                    <span>Incluir não reconhecidos ({outros})<small>Podem incluir programas da Steam.</small></span>
+                  </label>
+                )}
+                {(lote.length > 0 || ocupado) && (
+                  <button type="button" className="btn primario" data-f data-autofocus disabled={ocupado} onClick={() => void importar(lote)}>
+                    {ocupado ? "Aguarde…" : manual ? `Importar ${total}` : `Importar todos (${lote.length})`}
+                  </button>
+                )}
+                <label className="campo">Procurar na lista<input data-f disabled={ocupado} value={filtro} onChange={(e) => setFiltro(e.target.value)} /></label>
                 <label className="opcao">
                   <input type="checkbox" data-f checked={todos} disabled={ocupado || alvos.length === 0} onChange={(e) => { const m = e.target.checked; const ids = new Set(alvos.map(chave)); setItens((l) => l.map((i) => (ids.has(chave(i)) ? { ...i, marcado: m } : i))); }} />
                   <span>Marcar todos ({alvos.length})</span>
                 </label>
-                <button type="button" className="btn primario" data-f disabled={ocupado || marcados === 0} onClick={() => void importar()}>
-                  {ocupado ? "Aguarde…" : marcados === 0 ? "Importar" : marcados === 1 ? "Importar 1 jogo" : `Importar ${marcados} jogos`}
-                </button>
               </div>
             )}
             {itens.length > 0 && visiveis.length === 0 && <p>Nenhum jogo da lista tem esse nome.</p>}
@@ -147,12 +178,14 @@ export function ImportarLojas({ onClose, onVoltar, onAdicionado }: Props) {
                 </ul>
               </section>
             ))}
-            {ligados > 0 && <p className="dica">{ligados === 1 ? "1 jogo já foi importado e não aparece aqui." : `${ligados} jogos já foram importados e não aparecem aqui.`}</p>}
+            {!sincronizado && ligados > 0 && <p className="dica">{ligados === 1 ? "1 jogo já foi importado e não aparece aqui." : `${ligados} jogos já foram importados e não aparecem aqui.`}</p>}
           </>
         )}
-        <div className="acoes">
-          <button type="button" className="btn fraco" data-f data-som="voltar" disabled={ocupado} onClick={mudou ? fechar : onVoltar}>{mudou ? "Concluir" : "Voltar"}</button>
-        </div>
+        {!mudou && (
+          <div className="acoes">
+            <button type="button" className="btn fraco" data-f data-som="voltar" disabled={ocupado} onClick={onVoltar}>Voltar</button>
+          </div>
+        )}
       </div>
     </Dialog>
   );
