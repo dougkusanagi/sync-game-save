@@ -559,10 +559,10 @@
 }
 
 .lib-bar {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
 	align-items: end;
-	flex-wrap: wrap;
-	gap: 1rem;
+	gap: 0.8rem;
 	margin: 1.4rem 0 0.4rem;
 }
 
@@ -591,14 +591,8 @@
 	min-width: 0;
 }
 
-.lib-filtros {
-	display: flex;
-	align-items: center;
-	gap: 0.45rem;
-	flex-wrap: wrap;
-}
-
-.lib-ordem {
+.lib-campo {
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
@@ -606,12 +600,24 @@
 	color: var(--sgs-text-dim);
 }
 
-.lib-ordem select {
-	flex: none;
+@media (max-width: 62rem) {
+	.lib-bar {
+		grid-template-columns: 1fr 1.4fr 1.4fr;
+	}
+
+	.lib-busca {
+		grid-column: 1 / -1;
+	}
 }
 
-.lib-tools .btn-pequeno {
-	min-height: 2.6rem;
+@media (max-width: 36rem) {
+	.lib-bar {
+		grid-template-columns: 2fr 3fr;
+	}
+
+	.lib-campo:last-child {
+		grid-column: 1 / -1;
+	}
 }
 
 .lib-grid {
@@ -926,26 +932,6 @@
 	.lib-bar {
 		margin-top: 1rem;
 		gap: 0.7rem;
-	}
-
-	.lib-filtros {
-		flex-wrap: nowrap;
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-		padding-bottom: 0.1rem;
-	}
-
-	.lib-filtros::-webkit-scrollbar {
-		display: none;
-	}
-
-	.lib-filtros .btn-pequeno {
-		flex: none;
-	}
-
-	.lib-ordem {
-		flex: 1 0 auto;
 	}
 
 	.rail-btn[aria-current]::before {

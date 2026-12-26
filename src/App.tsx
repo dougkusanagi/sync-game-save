@@ -376,8 +376,8 @@ export default function App() {
           window.requestAnimationFrame(() => {
             const grupo = raiz.current?.querySelector<HTMLElement>("[data-group='lib-tools']");
             if (grupo) {
-              const chip = grupo.querySelector<HTMLElement>("[data-libtab='todos']") ?? focus.focusables(grupo)[0];
-              if (chip) focus.focus(chip);
+              const campo = grupo.querySelector<HTMLElement>("[data-libtab='plataforma']");
+              if (campo) focus.focus(campo);
             }
           });
         }

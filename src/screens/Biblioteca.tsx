@@ -97,9 +97,9 @@ export function Biblioteca({ jogos, estados, busca, filtro, plataforma, onPlataf
                 onChange={(e) => onBusca(e.target.value)}
               />
             </label>
-            <label className="lib-ordem">
+            <label className="lib-campo">
               Plataforma
-              <select data-f value={plataforma} onChange={(e) => onPlataforma(e.target.value as PlataformaLib)}>
+              <select data-f data-libtab="plataforma" value={plataforma} onChange={(e) => onPlataforma(e.target.value as PlataformaLib)}>
                 <option value="todas">Todas</option>
                 {Object.entries(NOME_LOJA).map(([valor, nome]) => (
                   <option key={valor} value={valor}>{nome}</option>
@@ -107,21 +107,22 @@ export function Biblioteca({ jogos, estados, busca, filtro, plataforma, onPlataf
                 <option value="pasta">Pasta direta</option>
               </select>
             </label>
-            <label className="lib-ordem">
+            <label className="lib-campo">
+              Estado
+              <select data-f data-libtab="estado" value={filtro} onChange={(e) => onFiltro(e.target.value as FiltroLib)}>
+                {FILTROS.map(([v, rotulo]) => (
+                  <option key={v} value={v}>{rotulo}</option>
+                ))}
+              </select>
+            </label>
+            <label className="lib-campo">
               Ordenar por
-              <select data-f value={ordem} onChange={(e) => onOrdem(e.target.value as OrdemLib)}>
+              <select data-f data-libtab="ordem" value={ordem} onChange={(e) => onOrdem(e.target.value as OrdemLib)}>
                 <option value="nome">Nome</option>
                 <option value="recentes">Jogado recentemente</option>
                 <option value="tempo">Mais tempo de jogo</option>
               </select>
             </label>
-            <div className="lib-filtros" role="group" aria-label="Filtros">
-              {FILTROS.map(([v, rotulo]) => (
-                <button key={v} className={`btn-pequeno btn${filtro === v ? " primario" : " fraco"}`} data-f data-libtab={v} aria-pressed={filtro === v} onClick={() => onFiltro(v)}>
-                  {rotulo}
-                </button>
-              ))}
-            </div>
           </div>
           {visiveis.length === 0 ? (
             <section className="empty" aria-labelledby="sem-resultado-titulo">

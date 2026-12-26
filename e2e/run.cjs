@@ -792,7 +792,7 @@ teste("biblioteca: busca acha mesmo com acento e filtro sem resultado limpa", as
   assert.equal(await page.locator(".card").count(), 4);
   await page.getByLabel("Buscar jogo pelo nome").fill("céleste");
   assert.equal(await page.locator(".card").count(), 1, "a busca sem acento acha o jogo");
-  await page.getByRole("button", { name: "Sincronizados" }).click();
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sincronizados" });
   await page.getByRole("heading", { name: "Nenhum jogo com estes filtros" }).waitFor();
   assert.ok(await page.getByRole("button", { name: "Limpar filtros" }).isVisible());
   await page.getByRole("button", { name: "Limpar filtros" }).click();
@@ -807,6 +807,9 @@ teste("biblioteca: plataforma combina com busca e estado e persiste ao voltar", 
   await page.keyboard.press("l");
   const plataforma = page.getByRole("combobox", { name: "Plataforma" });
   const nomes = page.locator(".card-name");
+  await plataforma.waitFor();
+  await page.keyboard.press("f");
+  assert.ok(await plataforma.evaluate((el) => el === document.activeElement));
   await plataforma.selectOption({ label: "Steam" });
   assert.deepEqual(await nomes.allTextContents(), ["Hades"]);
   await page.keyboard.press("Escape");
@@ -817,7 +820,7 @@ teste("biblioteca: plataforma combina com busca e estado e persiste ao voltar", 
   assert.deepEqual(await nomes.allTextContents(), ["Control"]);
   await plataforma.selectOption({ label: "Pasta direta" });
   await page.getByText("4 de 6 jogos").waitFor();
-  await page.getByRole("button", { name: "Sem sincronização" }).click();
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sem sincronização" });
   assert.deepEqual(await nomes.allTextContents(), ["Celeste"]);
   await page.getByLabel("Buscar jogo pelo nome").fill("Hades");
   await page.getByRole("button", { name: "Limpar filtros" }).click();
@@ -830,18 +833,18 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   await page.waitForSelector(".cap");
   await page.keyboard.press("l");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
-  await page.getByRole("button", { name: "Sem sincronização" }).click();
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sem sincronização" });
   await page.getByText("1 de 4 jogos").waitFor();
   assert.equal(await page.locator(".card-name").first().textContent(), "Celeste");
-  await page.getByRole("button", { name: "Todos" }).click();
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Todos" });
   await page.getByLabel("Ordenar por").selectOption({ label: "Mais tempo de jogo" });
   assert.equal(await page.locator(".card-name").first().textContent(), "Rogue Legacy");
-  await page.getByRole("button", { name: "Sem sincronização" }).click();
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sem sincronização" });
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { name: "Jogados recentemente" }).waitFor();
   await page.keyboard.press("l");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Sem sincronização" }).getAttribute("aria-pressed"), "true", "o filtro continua marcado ao voltar");
+  assert.equal(await page.getByRole("combobox", { name: "Estado" }).inputValue(), "sem-sync", "o filtro continua marcado ao voltar");
   assert.equal(await page.locator(".card").count(), 1);
 });
 

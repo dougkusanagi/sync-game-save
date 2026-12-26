@@ -1647,7 +1647,6 @@ select:focus-visible {
   .btn,
   .btn-pequeno,
   .filtros .btn,
-  .lib-tools .btn-pequeno,
   input[type="text"],
   input[type="password"],
   input:not([type]),
