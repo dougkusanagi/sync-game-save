@@ -1,12 +1,12 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
 // Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema
-import type { Conquista, Conquistas, ConquistasHub, Game, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
+import type { Conquista, Conquistas, ConquistasHub, Game, ResumoConquistas, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
 let terminarJogo: (() => void) | undefined;
 let backupLiberado = false;
 
-const STEAM: Record<string, number> = { "Rogue Legacy": 241600, "Hollow Knight": 367520, Celeste: 504230, Hades: 1145360, "Animal Well": 813230, "Sea of Stars": 1244090 };
+const STEAM: Record<string, number> = { "Rogue Legacy": 241600, "Hollow Knight": 367520, Celeste: 504230, Hades: 1145360, "Animal Well": 813230, "Sea of Stars": 1244090, "Hyper Light Drifter": 257850, "Death's Door": 894020, "Dead Cells": 588650 };
 
 const jogo = (id: number, name: string, extra: Partial<Game> = {}): Game => ({
   id,
@@ -93,8 +93,34 @@ const conquista = (extra: Partial<Conquista> & Pick<Conquista, "id" | "name">): 
   ...extra,
 });
 
-const conquistasDoJogo = (): Conquistas => {
-  const achievements: Conquista[] = [
+/** Conquistas de exemplo do cenário "preview": quantas foram desbloqueadas e o total de cada jogo. */
+const PLACAR: Record<string, [number, number]> = { "Animal Well": [12, 28], Hades: [31, 49], "Hollow Knight": [63, 63], "Dead Cells": [40, 119], Celeste: [23, 32], "Hyper Light Drifter": [0, 24], "Rogue Legacy": [0, 29] };
+const EXEMPLOS: [string, string, number][] = [
+  ["Sem voltar atrás", "Termine uma fase sem usar atalhos.", 34.2],
+  ["Colecionador de segredos", "Encontre todas as salas escondidas da primeira região.", 8.4],
+  ["Última luz", "Vença o chefe final com um ponto de vida.", 2.1],
+  ["Primeiros passos", "Conclua o tutorial.", 92.7],
+  ["Mestre das relíquias perdidas do reino submerso e de todas as torres", "Reúna todas as relíquias.", 4.6],
+  ["Mãos firmes", "Desvie de dez ataques seguidos.", 47],
+];
+const nivel = (p: number) => (p > 50 ? "Common" : p >= 20 ? "Uncommon" : p >= 5 ? "Rare" : "UltraRare");
+const conquistasDeExemplo = (id: number, [feitas, total]: [number, number]): Conquista[] =>
+  Array.from({ length: total }, (_, i) => {
+    const [name, description, percent] = EXEMPLOS[(i + id) % EXEMPLOS.length];
+    return conquista({ id: `EX_${i}`, name, description, percent, tier: nivel(percent), unlocked: i < feitas, unlock_time: i < feitas ? agoraUnix() - (i * 9 + id) * 7300 : null });
+  });
+
+const consultadas = new Set<number>();
+const resumosConquistas = (): ResumoConquistas[] =>
+  jogos.filter((j) => consultadas.has(j.id)).map((j) => {
+    const { set, summary, fetched_at } = conquistasDoJogo(j);
+    const recentes = set.achievements.filter((a) => a.unlocked).sort((a, b) => (b.unlock_time ?? 0) - (a.unlock_time ?? 0)).slice(0, 6);
+    return { id: j.id, unlocked: summary.unlocked, total: summary.total, progress_known: set.progress_known, fetched_at, recentes };
+  });
+
+const conquistasDoJogo = (j?: Game): Conquistas => {
+  const placar = cenario === "preview" && j ? PLACAR[j.name] : undefined;
+  const achievements: Conquista[] = placar && j ? conquistasDeExemplo(j.id, placar) : [
     conquista({
       id: "ACH_ROGUE_1",
       name: "Primeira morte",
@@ -181,19 +207,24 @@ const conquistasHub = (): ConquistasHub => {
   };
 };
 
+const agora0 = Math.floor(Date.now() / 1000);
 let jogos: Game[] =
   cenario === "vazio" || cenario === "primeiro-uso"
     ? []
     : cenario === "preview"
       ? [
-          jogo(1, "Rogue Legacy", { playtime_secs: 41000 }),
-          jogo(2, "Hollow Knight", { playtime_secs: 93000 }),
+          jogo(1, "Rogue Legacy", { playtime_secs: 41000, last_played_at: agora0 - 7 * 86400, loja: { nome: "epic", id: "rogue", nuvem: "app" } }),
+          jogo(2, "Hollow Knight", { playtime_secs: 93000, last_played_at: agora0 - 2 * 86400, loja: { nome: "steam", id: "367520", nuvem: "loja" } }),
           jogo(3, "Celeste", { playtime_secs: 25200, last_sync_at: Math.floor(Date.now() / 1000) - 86400, last_played_at: Math.floor(Date.now() / 1000) - 86400 }),
-          jogo(4, "Hades", { playtime_secs: 61200 }),
-          jogo(5, "Animal Well", { playtime_secs: 78700, last_sync_at: Math.floor(Date.now() / 1000) - 590, last_played_at: Math.floor(Date.now() / 1000) - 600 }),
+          jogo(4, "Hades", { playtime_secs: 61200, loja: { nome: "steam", id: "1145360", nuvem: "loja" } }),
+          jogo(5, "Animal Well", { playtime_secs: 78700, last_sync_at: Math.floor(Date.now() / 1000) - 590, last_played_at: Math.floor(Date.now() / 1000) - 600, loja: { nome: "steam", id: "813230", nuvem: "loja" } }),
           // Sea of Stars foi adicionado e nunca aberto pelo app: fica sem sync
           // e nunca jogado, para exercitar os filtros da biblioteca.
-          jogo(6, "Sea of Stars", { playtime_secs: 0, last_sync_at: null, last_played_at: null }),
+          jogo(6, "Sea of Stars", { playtime_secs: 0, last_sync_at: null, last_played_at: null, loja: { nome: "epic", id: "sea", nuvem: "app" } }),
+          jogo(7, "Hyper Light Drifter", { playtime_secs: 32400, last_played_at: agora0 - 5 * 86400 }),
+          jogo(8, "Death's Door", { playtime_secs: 39600, last_played_at: agora0 - 9 * 86400, loja: { nome: "epic", id: "death", nuvem: "loja" } }),
+          jogo(9, "Dead Cells", { playtime_secs: 126000, last_played_at: agora0 - 12 * 86400, loja: { nome: "steam", id: "588650", nuvem: "loja" } }),
+          jogo(10, "Diário de um Jogo Independente com Nome Bem Longo", { playtime_secs: 5400, last_played_at: agora0 - 20 * 86400 }),
         ]
       : [
         // No cenário "pendente", o jogo fechou sem enviar o save.
@@ -435,8 +466,14 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
     }
     case "restaurar_versao":
       return r("C:/Users/voce/AppData/Local/sync-game-save/state/1/backups/1793920300_restaurar");
-    case "conquistas":
-      return r(conquistasDoJogo());
+    case "conquistas": {
+      const g = jogos.find((j) => j.id === args.id);
+      if (cenario === "preview" && g && !PLACAR[g.name]) throw "Este jogo não tem conquistas na Steam.";
+      consultadas.add(Number(args.id));
+      return r(conquistasDoJogo(g));
+    }
+    case "resumos_conquistas":
+      return r(resumosConquistas());
     case "definir_credenciais_steam": {
       const chave = String(args.chave).trim();
       const steamId = String(args.steamId).trim();

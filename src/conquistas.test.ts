@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { Conquista } from "./api";
-import { contarPorNivel, dataDoDesbloqueio, filtrarOrdenar, nivelRotulo } from "./conquistas";
+import type { Conquista, Game, ResumoConquistas } from "./api";
+import { contarPorNivel, dataDoDesbloqueio, filtrarOrdenar, nivelRotulo, progressoDe, ultimasConquistas } from "./conquistas";
 
 const a = (id: string, extra: Partial<Conquista> = {}): Conquista => ({
   id,
@@ -50,5 +50,32 @@ describe("conquistas", () => {
     expect(dataDoDesbloqueio(null)).toBeNull();
     expect(dataDoDesbloqueio(0)).toBeNull();
     expect(dataDoDesbloqueio(1700000000)).toContain("2023");
+  });
+});
+
+describe("progresso por jogo", () => {
+  const jogo = (id: number, loja: "steam" | "epic" | null = "steam") => ({ id, name: `Jogo ${id}`, loja: loja && { nome: loja, id: "1", nuvem: "app" } }) as Game;
+  const resumo = (id: number, unlocked: number, total: number, recentes: Conquista[] = [], progress_known = true) => ({ id, unlocked, total, progress_known, fetched_at: 1, recentes }) as ResumoConquistas;
+
+  test("arredonda para baixo: só o jogo completo mostra 100%", () => {
+    expect(progressoDe(jogo(1), resumo(1, 199, 200))).toEqual({ feitas: 199, total: 200, pct: 99 });
+    expect(progressoDe(jogo(1), resumo(1, 200, 200))?.pct).toBe(100);
+  });
+
+  test("não mostra um zero que o app não sabe", () => {
+    expect(progressoDe(jogo(1, "epic"), resumo(1, 0, 30))).toBeNull();
+    expect(progressoDe(jogo(1, null), resumo(1, 0, 30))).toBeNull();
+    expect(progressoDe(jogo(1), resumo(1, 0, 30, [], false))).toBeNull();
+    expect(progressoDe(jogo(1), resumo(1, 0, 0))).toBeNull();
+    expect(progressoDe(jogo(1))).toBeNull();
+    expect(progressoDe(jogo(1), resumo(1, 0, 30))?.feitas).toBe(0);
+    expect(progressoDe(jogo(1, null), resumo(1, 2, 30))?.feitas).toBe(2);
+  });
+
+  test("junta as últimas de todos os jogos, da mais nova para a mais antiga", () => {
+    const c = (id: string, unlock_time: number) => a(id, { unlocked: true, unlock_time });
+    const resumos = { 1: resumo(1, 2, 5, [c("a", 30), c("b", 10)]), 2: resumo(2, 1, 5, [c("c", 20)]), 3: resumo(3, 1, 5, [c("epic", 99)]) };
+    const r = ultimasConquistas([jogo(1), jogo(2), jogo(3, "epic"), jogo(4)], resumos, 2);
+    expect(r.map((x) => [x.jogo.id, x.conquista.id])).toEqual([[1, "a"], [2, "c"]]);
   });
 });

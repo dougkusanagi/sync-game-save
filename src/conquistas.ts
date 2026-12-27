@@ -1,4 +1,4 @@
-import type { Conquista, Nivel } from "./api";
+import type { Conquista, Game, Nivel, ResumoConquistas } from "./api";
 
 export type Filtro = "todas" | "desbloqueadas" | "bloqueadas";
 export type Raridade = Nivel | "todas";
@@ -55,4 +55,25 @@ export function filtrarOrdenar(lista: Conquista[], filtro: Filtro, raridade: Rar
 export function dataDoDesbloqueio(unix: number | null): string | null {
   if (!unix) return null;
   return new Date(unix * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+export type Progresso = { feitas: number; total: number; pct: number };
+
+/**
+ * Progresso da pessoa no jogo, ou null quando ele não é confiável. Os dados vêm da conta da Steam: num jogo da
+ * Epic, ou fora das lojas e sem nada desbloqueado, "0 de 30" diria algo que o app não sabe.
+ */
+export function progressoDe(j: Pick<Game, "loja">, r?: Pick<ResumoConquistas, "unlocked" | "total" | "progress_known">): Progresso | null {
+  if (!r?.progress_known || r.total === 0 || j.loja?.nome === "epic") return null;
+  if (!j.loja && r.unlocked === 0) return null;
+  return { feitas: r.unlocked, total: r.total, pct: Math.floor((r.unlocked * 100) / r.total) };
+}
+
+/** As últimas desbloqueadas entre todos os jogos, da mais nova para a mais antiga. */
+export function ultimasConquistas(jogos: Game[], resumos: Record<number, ResumoConquistas>, total: number): { jogo: Game; conquista: Conquista }[] {
+  return jogos
+    .filter((j) => progressoDe(j, resumos[j.id]))
+    .flatMap((jogo) => resumos[jogo.id].recentes.map((conquista) => ({ jogo, conquista })))
+    .sort((a, b) => (b.conquista.unlock_time ?? 0) - (a.conquista.unlock_time ?? 0))
+    .slice(0, total);
 }

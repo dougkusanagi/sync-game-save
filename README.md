@@ -2,13 +2,17 @@
 
 Launcher/HUB de jogos para PC que sincroniza o save com uma pasta de nuvem (OneDrive, Google Drive etc.) ao abrir e ao fechar cada jogo, sem perder saves.
 
-![Início do Sync Game Save, com a arte do jogo em destaque, os botões Jogar, Versões e Conquistas e a faixa de jogos jogados recentemente](.github/preview.png)
+![Início do Sync Game Save, com a arte do jogo em destaque, a origem do jogo, os botões Jogar e Detalhes, as conquistas, as abas de plataforma e a faixa de capas](.github/preview.png)
 
 ## Estado
 
-As funções planejadas para a primeira geração do app estão prontas. O app usa Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), o perfil do usuário (`internal/perfil`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa de jogos por seção), Biblioteca em grade de capas com busca por nome, filtros por plataforma (Steam, Epic Games ou pasta direta) e estado do jogo, além de ordenação, adicionar jogo, conquistas do jogo, Meu progresso, versões, conflito, configurações e Sobre. Os sons da interface são sintetizados em `src/som.ts`, sem arquivos de áudio: cada ação tem o seu som, com pequenas variações, e os que se repetem em sequência ficam mais baixos. A música ambiente é composta na hora em `src/musica.ts`: peças de cerca de 2 minutos, com acordes, arpejo e melodia que mudam de uma para a outra. O volume e o liga/desliga ficam em Configurações e na Central rápida.
+As funções planejadas para a primeira geração do app estão prontas. O app usa Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), o perfil do usuário (`internal/perfil`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa com os últimos jogados), Biblioteca (grade de capas com busca, estado e ordenação), Conquistas (as últimas desbloqueadas e o progresso de cada jogo), página do jogo (linha do tempo do save, conquistas e ajustes), adicionar jogo, Meu progresso, versões, conflito, configurações e Sobre. O menu do topo reúne o que não é jogar.
 
-As artes de cada jogo (capa, fundo, logo e capa vertical) vêm da Steam CDN. Quando o catálogo não conhece o jogo, o app procura o nome na loja da Steam. Sem arte, o app mostra as iniciais do jogo sobre uma cor. As conquistas da Steam usam a conta da Steam instalada neste PC e o perfil público, sem chave de API; o perfil precisa mostrar os detalhes dos jogos como públicos. Os temas trocam as cores e medidas da interface; o app traz o escuro (padrão) e o claro, e o botão de sol ou lua no topo alterna entre os dois. A tela de adicionar jogo permite procurar jogos em uma pasta, revisar os resultados e selecionar os caminhos de save antes de adicioná-los. Depois de adicionar cada jogo, o app guarda a primeira cópia do save na pasta de sincronização, sem abrir o jogo. Ele recusa se o jogo estiver aberto ou se outro PC estiver jogando, e nunca restaura nem troca uma versão que já exista: nesse caso, a escolha fica para quando você abrir o jogo.
+Cada jogo mostra de onde veio: Steam, Epic Games ou pasta. As abas de plataforma, no Início e na Biblioteca, filtram por essa origem; Q e E no teclado, ou LB e RB no controle, andam por elas. As abas só aparecem quando há jogos de mais de uma origem. No Início, as setas ou o primeiro clique escolhem o jogo; Enter ou o segundo clique abre.
+
+Os sons da interface são sintetizados em `src/som.ts`, sem arquivos de áudio: cada ação tem o seu som, com pequenas variações, e os que se repetem em sequência ficam mais baixos. A música ambiente é composta na hora em `src/musica.ts`: peças de cerca de 2 minutos, com acordes, arpejo e melodia que mudam de uma para a outra. O volume e o liga/desliga ficam em Configurações e na Central rápida.
+
+As artes de cada jogo (capa, fundo, logo e capa vertical) vêm da Steam CDN. Quando o catálogo não conhece o jogo, o app procura o nome na loja da Steam. Sem arte, o app mostra as iniciais do jogo sobre uma cor. As conquistas da Steam usam a conta da Steam instalada neste PC e o perfil público, sem chave de API; o perfil precisa mostrar os detalhes dos jogos como públicos. Os temas trocam as cores e medidas da interface; o app traz o escuro (padrão) e o claro, e o menu do topo alterna entre os dois. A tela de adicionar jogo permite procurar jogos em uma pasta, revisar os resultados e selecionar os caminhos de save antes de adicioná-los. Depois de adicionar cada jogo, o app guarda a primeira cópia do save na pasta de sincronização, sem abrir o jogo. Ele recusa se o jogo estiver aberto ou se outro PC estiver jogando, e nunca restaura nem troca uma versão que já exista: nesse caso, a escolha fica para quando você abrir o jogo.
 
 A Central rápida (tecla F1 ou R3 no controle) mostra o estado real de cada jogo, envia os saves que mudaram neste PC (“Sincronizar tudo agora”, sem restaurar nem trocar versões), ajusta o volume e fecha o app, só quando nenhum jogo está aberto ou sincronizando.
 
@@ -18,11 +22,11 @@ Quando o save mudou neste PC e também na pasta de sincronização, o diálogo d
 
 Com o app aberto, mesmo só na bandeja, cada save é comparado com a pasta de sincronização a cada minuto. Um save que mudou fora do app (jogo aberto pelo atalho ou direto pela loja) é enviado sozinho depois de 2 minutos sem mudanças, desde que o jogo já tenha sido sincronizado neste PC, esteja fechado e nenhum arquivo do save tenha sumido. O Início também mostra quando outro PC enviou um save mais novo. Se outro PC enviar um save durante a sua partida, o app não troca nada e pergunta qual manter ([ADR 0015](docs/adr/0015-envio-automatico-e-conflito-ao-fechar.md)).
 
-Quando o último save não chegou à pasta de sincronização, o jogo aparece como "Save não enviado" e entra na seção "Precisam de atenção"; o botão "Enviar agora" faz o envio sem abrir o jogo.
+Quando o último save não chegou à pasta de sincronização, o jogo aparece como "Save não enviado" e o topo avisa quantos jogos precisam de atenção; o botão "Enviar agora" faz o envio sem abrir o jogo.
 
 Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Em Versões, cada item mostra o tamanho, o tempo de jogo naquele momento e qual é igual ao save deste PC; uma versão guardada, com ou sem nome, fica fora desse limite ([ADR 0016](docs/adr/0016-notas-e-versoes-guardadas.md)). Todos os PCs precisam estar atualizados para respeitar as versões guardadas. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
 
-O modo imersivo (F11, o botão no topo ou Start no controle) usa a tela cheia, esconde o menu lateral e o cursor, traz o app de volta quando o jogo fecha e, depois de 90 segundos sem uso, deixa só a arte, o relógio e a música. O menu lateral volta ao mover o foco ou o mouse para a esquerda. Em Configurações, é possível abrir o app sempre em tela cheia. L3 no controle, ou `?` no teclado, mostra todos os comandos; nos campos de texto, o controle abre um teclado na tela.
+O modo imersivo (F11, o menu do topo ou Start no controle) usa a tela cheia, esconde o cursor, traz o app de volta quando o jogo fecha e, depois de 90 segundos sem uso, deixa só a arte, o relógio e a música. Em Configurações, é possível abrir o app sempre em tela cheia. L3 no controle, ou `?` no teclado, mostra todos os comandos; nos campos de texto, o controle abre um teclado na tela.
 
 No Windows, ao parar um jogo o app pede que ele feche normalmente. Se continuar aberto após 10 segundos, é possível confirmar o fechamento forçado, que pode danificar o save. O sync espera o grupo de processos terminar e verifica se os arquivos pararam de mudar antes de criar uma nova versão.
 
@@ -40,6 +44,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 ### Limites conhecidos
 
 - Saves guardados no Registro do Windows não são sincronizados; o app só avisa.
+- O progresso das conquistas vem da conta da Steam. O app ainda não lê o da Epic Games: esses jogos não mostram contagem.
 - Emuladores e Steam Deck não são suportados.
 - O app não percebe se você desligou o Steam Cloud de um jogo; nesse caso, escolha "Sync Game Save" em Editar jogo.
 - Partidas abertas fora do app só são enviadas enquanto ele estiver aberto, mesmo que na bandeja.
@@ -48,7 +53,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 
 ## Meu progresso
 
-Em **Meu progresso**, o app mostra marcos válidos para qualquer jogo: horas jogadas, jogos na biblioteca, sequência de sincronizações concluídas sem erro e jogos com todas as conquistas da Steam desbloqueadas. O progresso é calculado da biblioteca local e do cache de conquistas; a sequência atual zera quando uma sincronização falha, e o melhor resultado fica guardado.
+Em Conquistas → **Meu progresso**, o app mostra marcos válidos para qualquer jogo: horas jogadas, jogos na biblioteca, sequência de sincronizações concluídas sem erro e jogos com todas as conquistas da Steam desbloqueadas. O progresso é calculado da biblioteca local e do cache de conquistas; a sequência atual zera quando uma sincronização falha, e o melhor resultado fica guardado.
 
 ## Capas
 

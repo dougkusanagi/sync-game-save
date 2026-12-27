@@ -59,11 +59,12 @@ export function Descanso({ jogo, agora }: { jogo: Game | null; agora: Date }) {
 const COMANDOS: [string, string][] = [
   ["confirm", "Escolher"],
   ["back", "Voltar"],
-  ["options", "Opções do jogo"],
-  ["prevTab", "Seção anterior"],
-  ["nextTab", "Próxima seção"],
+  ["options", "Detalhes do jogo"],
+  ["prevTab", "Plataforma anterior"],
+  ["nextTab", "Próxima plataforma"],
   ["pageUp", "Voltar vários itens"],
   ["pageDown", "Avançar vários itens"],
+  ["details", "Versões do save"],
   ["search", "Buscar jogo"],
   ["filter", "Filtros da biblioteca"],
   ["quick", "Central rápida"],
@@ -76,7 +77,7 @@ export function Comandos({ dispositivo, onClose }: { dispositivo: "keyboard" | "
   return (
     <Dialog titulo="Comandos" onClose={onClose}>
       <dl className="comandos">
-        {COMANDOS.map(([acao, texto]) => (
+        {COMANDOS.filter(([acao]) => g[acao]).map(([acao, texto]) => (
           <div key={acao}>
             <dt>
               <kbd className="glyph">{g[acao]}</kbd>

@@ -10,10 +10,12 @@ type Props = {
   /** Muda quando o conteúdo carrega, para o foco ir ao primeiro item. */
   focoKey?: unknown;
   largo?: boolean;
+  /** Painel preso à direita da janela. */
+  lateral?: boolean;
 };
 
 /** Camada modal: o foco fica dentro dela e volta ao botão de origem ao fechar. */
-export function Dialog({ titulo, onClose, children, focoKey, largo }: Props) {
+export function Dialog({ titulo, onClose, children, focoKey, largo, lateral }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const fechar = useRef(onClose);
   fechar.current = onClose;
@@ -38,8 +40,8 @@ export function Dialog({ titulo, onClose, children, focoKey, largo }: Props) {
   }, [focoKey]);
 
   return (
-    <div className="veu" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={`dialogo${largo ? " largo" : ""}`} role="dialog" aria-modal="true" aria-label={titulo}>
+    <div className={`veu${lateral ? " veu-lateral" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} className={`dialogo${largo ? " largo" : ""}${lateral ? " lateral" : ""}`} role="dialog" aria-modal="true" aria-label={titulo}>
         <header className="dialogo-topo">
           <h2>{titulo}</h2>
           <button className="btn fraco btn-fechar" data-f onClick={onClose} aria-label="Fechar" title="Fechar">

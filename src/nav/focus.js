@@ -5,6 +5,7 @@
 
 let base = null;
 let cur = null;
+let mouse = false;
 const layers = [];
 const memory = new WeakMap();
 
@@ -26,9 +27,12 @@ export function init(baseEl) {
 		lastX = e.clientX;
 		lastY = e.clientY;
 		const el = e.target.closest?.("[data-f]");
-		if (el && el !== cur && scope().contains(el) && !el.matches("input")) focus(el, { scroll: false });
+		if (el && el !== cur && scope().contains(el) && !el.matches("input") && !digitando()) focus(el, { scroll: false, porMouse: true });
 	});
 }
+
+/** O foco atual veio de passar o mouse. Serve para o mouse não escolher coisas só por passar por cima. */
+export const peloMouse = () => mouse;
 
 export const scope = () => layers.at(-1)?.el ?? base;
 export const current = () => cur;
@@ -39,17 +43,22 @@ function visible(el) {
 	return r.width > 0 && r.height > 0;
 }
 
+/** Enquanto a pessoa digita, passar o mouse por um botão não pode tirar o cursor do campo. */
+const digitando = () => document.activeElement?.matches("input[type=text], input[type=password], input:not([type])");
+
 const groupOf = (el) => el.closest("[data-group]");
 
 export function focusables(root = scope()) {
 	return [...root.querySelectorAll("[data-f]")].filter((el) => visible(el) && !el.matches(":disabled"));
 }
 
-export function focus(el, { scroll = true } = {}) {
+export function focus(el, { scroll = true, porMouse = false } = {}) {
 	if (!el) return;
+	mouse = porMouse;
 	if (cur && cur !== el) cur.classList.remove("is-focused");
 	cur = el;
-	el.classList.add("is-focused");
+	// O destaque forte é para quem navega sem mouse; com o mouse, basta o :hover.
+	el.classList.toggle("is-focused", !porMouse);
 	if (document.activeElement !== el) el.focus({ preventScroll: true });
 	const g = groupOf(el);
 	if (g) memory.set(g, el);

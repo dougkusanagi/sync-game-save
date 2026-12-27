@@ -23,6 +23,13 @@ async function aguardarDepurador(url, app) {
   throw new Error("O depurador do WebView2 não iniciou.");
 }
 
+/** O primeiro clique numa capa escolhe o jogo; o segundo abriria. */
+async function destacar(page, nome) {
+  const capa = page.locator(".shelf").getByRole("button", { name: nome });
+  await capa.waitFor();
+  if ((await capa.getAttribute("aria-current")) !== "true") await capa.click();
+}
+
 (async () => {
   if (process.platform !== "win32") throw new Error("Este teste requer Windows e WebView2.");
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "sgs-wails-e2e-"));
@@ -153,8 +160,8 @@ async function aguardarDepurador(url, app) {
     await page.reload();
     await page.getByRole("heading", { name: "Jogo de teste" }).waitFor({ timeout: 15000 });
     console.log("ok   jogo salvo aparece na interface após recarregar");
-    await page.getByRole("button", { name: /^Jogo Exemplo/ }).hover();
-    await page.getByRole("button", { name: "Mais opções" }).click();
+    await destacar(page, /^Jogo Exemplo/);
+    await page.getByRole("button", { name: "Detalhes" }).click();
     await page.getByRole("button", { name: "Editar jogo" }).click();
     const editar = page.getByRole("dialog", { name: "Editar Jogo Exemplo" });
     await editar.getByLabel("Nome do jogo").fill("Jogo Editado");
@@ -167,7 +174,6 @@ async function aguardarDepurador(url, app) {
     await editar.getByRole("button", { name: "Salvar alterações" }).click();
     await page.getByRole("heading", { name: "Jogo Editado" }).waitFor();
     console.log("ok   edição é salva e exibida pela interface Wails");
-    await page.getByRole("button", { name: "Mais opções" }).click();
     await page.getByRole("button", { name: "Remover da biblioteca" }).click();
     await page.getByRole("button", { name: "Remover", exact: true }).click();
     await page.getByText(/continuam onde estavam/).waitFor();
@@ -182,7 +188,7 @@ async function aguardarDepurador(url, app) {
     }, [cmd, saveDir.replaceAll("\\", "/")]);
     await page.reload();
     await page.getByRole("heading", { name: "Jogo Real" }).waitFor({ timeout: 15000 });
-    await page.getByRole("button", { name: /^Jogo Real/ }).hover();
+    await destacar(page, /^Jogo Real/);
     await page.getByRole("button", { name: "Jogar" }).first().click();
     const snaps = path.join(nuvem, "SyncGameSave", "games", "Jogo Real", "snapshots");
     for (let i = 0; i < 160 && !(fs.existsSync(snaps) && fs.readdirSync(snaps).length > 0); i++) await new Promise((r) => setTimeout(r, 500));
@@ -207,8 +213,8 @@ async function aguardarDepurador(url, app) {
     await page.keyboard.press("Escape");
     console.log("ok   a central rápida abre no app real com os avisos e o foco sem jogo aberto devolve falso");
 
-    await page.getByRole("button", { name: /^Jogo Real/ }).hover();
-    await page.getByRole("button", { name: "Versões" }).first().click();
+    await destacar(page, /^Jogo Real/);
+    await page.keyboard.press("h");
     await page.getByRole("button", { name: "Restaurar" }).waitFor({ timeout: 15000 });
     console.log("ok   o diálogo de versões lista o snapshot criado pelo backend Go");
     await page.keyboard.press("Escape");
@@ -235,7 +241,7 @@ async function aguardarDepurador(url, app) {
       await runtime.Call.ByName("main.App.DefinirNomePc", "PC-TESTE");
     });
     fs.writeFileSync(save, "progresso local modificado neste PC");
-    await page.getByRole("button", { name: /^Jogo Real/ }).hover();
+    await destacar(page, /^Jogo Real/);
     await page.getByRole("button", { name: "Jogar" }).first().click();
     const dlgConflito = page.getByRole("dialog", { name: "Dois saves diferentes" });
     await dlgConflito.waitFor({ timeout: 15000 });

@@ -56,19 +56,29 @@ export function PararJogo({ jogo, onClose }: { jogo: Game; onClose: () => void }
 const LOTE_VERSOES = 20;
 
 /** Versões guardadas de um jogo, com restauração. O save atual vai antes para a pasta de backups. */
-export function Versoes({ jogo, onClose }: { jogo: Game; onClose: () => void }) {
+/** Com `restaurar`, abre já pedindo a confirmação dessa versão. */
+export function Versoes({ jogo, restaurar: inicial, onClose }: { jogo: Game; restaurar?: string; onClose: () => void }) {
   const [lista, setLista] = useState<VersaoSave[] | null>(null);
   const [soGuardadas, setSoGuardadas] = useState(false);
   const [visiveis, setVisiveis] = useState(LOTE_VERSOES);
+  const [confirmar, setConfirmar] = useState<string | null>(null);
   // Versão com o nome em edição.
   const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
-  const [confirmar, setConfirmar] = useState<string | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    api.versoes(jogo.id).then(setLista).catch((e) => setErro(textoDoErro(e)));
+    api
+      .versoes(jogo.id)
+      .then((l) => {
+        setLista(l);
+        const i = l.findIndex((v) => v.id === inicial);
+        if (i < 0) return;
+        setVisiveis((n) => Math.max(n, i + 1));
+        setConfirmar(l[i].id);
+      })
+      .catch((e) => setErro(textoDoErro(e)));
   }, [jogo.id]);
 
   async function restaurar(v: string) {
@@ -371,49 +381,6 @@ export function Remover({ jogo, onConfirmar, onClose }: { jogo: Game; onConfirma
 }
 
 /** Ações menos frequentes de um jogo, abertas por "Mais opções" ou pelo botão Opções. */
-export function Opcoes({
-  jogo,
-  onClose,
-  onJogar,
-  onVersoes,
-  onConquistas,
-  onRemover,
-  onEditar,
-}: {
-  jogo: Game;
-  onClose: () => void;
-  onJogar: () => void;
-  onVersoes: () => void;
-  onConquistas: () => void;
-  onRemover: () => void;
-  onEditar: () => void;
-}) {
-  return (
-    <Dialog titulo={jogo.name} onClose={onClose}>
-      <div className="coluna opcoes-jogo">
-        {(
-          [
-            ["play", "Jogar", onJogar],
-            ["history", "Versões do save", onVersoes],
-            ["trophy", "Conquistas", onConquistas],
-            ["edit", "Editar jogo", onEditar],
-          ] as const
-        ).map(([icone, rotulo, acao], i) => (
-          <button key={icone} className={`btn ${i === 0 ? "primario" : "fraco"}`} data-f data-autofocus={i === 0 || undefined} onClick={acao}>
-            <Icone nome={icone} />
-            <span>{rotulo}</span>
-          </button>
-        ))}
-        <hr />
-        <button className="btn fraco sair" data-f onClick={onRemover}>
-          <Icone nome="trash" />
-          <span>Remover da biblioteca</span>
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
 /** Edita os dados da biblioteca sem mover nem alterar arquivos de save. */
 export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: () => void; onSaved: () => void }) {
   const [nome, setNome] = useState(jogo.name);

@@ -44,3 +44,14 @@ export function dataHoraLegivel(unix: number | null): string {
   if (unix === null || !Number.isFinite(unix) || unix <= 0) return "data desconhecida";
   return new Date(unix * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
+
+/** "Hoje, 22:14", "Ontem, 22:14" ou "5 de novembro, 22:14". De outro ano, só o dia. */
+export function quandoLegivel(unix: number | null, agora = new Date()): string {
+  if (!unix) return "Data desconhecida";
+  const d = new Date(unix * 1000);
+  const dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((dia(agora) - dia(d)) / 86400000);
+  if (d.getFullYear() !== agora.getFullYear() && dias > 1) return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  const texto = dias === 0 ? "Hoje" : dias === 1 ? "Ontem" : d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  return `${texto}, ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+}

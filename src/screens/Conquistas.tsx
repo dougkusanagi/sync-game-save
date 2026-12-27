@@ -3,6 +3,8 @@ import { Dialog } from "../Dialog";
 import { api, textoDoErro, type Conquista, type Conquistas as Dados, type Game, type Nivel } from "../api";
 import { contarPorNivel, dataDoDesbloqueio, filtrarOrdenar, nivelRotulo, NIVEIS, type Filtro, type Ordem, type Raridade } from "../conquistas";
 import { haQuanto } from "../format";
+import { Icone } from "../Icone";
+import { origemDe } from "../Plataforma";
 
 function Anel({ pct, completo }: { pct: number; completo: boolean }) {
   return (
@@ -16,29 +18,28 @@ function Anel({ pct, completo }: { pct: number; completo: boolean }) {
   );
 }
 
-function Icone({ a }: { a: Conquista }) {
+export function IconeConquista({ a }: { a: Conquista }) {
   const [falhou, setFalhou] = useState(false);
   const src = a.unlocked ? a.icon : a.icon_gray || a.icon;
-  const inicial = a.name.trim().charAt(0).toUpperCase() || "?";
   return (
-    <span className="conquista-icone" aria-hidden="true">
-      {src && !falhou ? <img src={src} alt="" onError={() => setFalhou(true)} /> : <span>{inicial}</span>}
+    <span className="conquista-icone" data-nivel={a.tier ?? "sem"} data-bloqueada={!a.unlocked || undefined} aria-hidden="true">
+      {src && !falhou ? <img src={src} alt="" onError={() => setFalhou(true)} /> : <Icone nome="trophy" />}
     </span>
   );
 }
 
-function Item({ a, revelada, onRevelar }: { a: Conquista; revelada: boolean; onRevelar: () => void }) {
+function Item({ a, revelada, semProgresso, onRevelar }: { a: Conquista; revelada: boolean; semProgresso: boolean; onRevelar: () => void }) {
   const oculta = a.hidden && !a.unlocked && !revelada;
   const data = dataDoDesbloqueio(a.unlock_time);
   return (
     <li className="conquista" data-nivel={a.tier ?? "sem"} data-bloqueada={!a.unlocked || undefined}>
-      <Icone a={a} />
+      <IconeConquista a={a} />
       <div className="conquista-texto">
         <strong>{oculta ? "Conquista oculta" : a.name}</strong>
         <small>{oculta ? "Jogue para descobrir o que fazer." : a.description || "Sem descrição."}</small>
         <span className="conquista-meta">
           {a.unlocked && <span className="selo ok">Desbloqueada{data ? ` em ${data}` : ""}</span>}
-          {!a.unlocked && <span className="selo">Bloqueada</span>}
+          {!a.unlocked && !semProgresso && <span className="selo">Bloqueada</span>}
           <span className="selo" data-nivel={a.tier ?? "sem"}>
             {nivelRotulo(a.tier)}
           </span>
@@ -98,6 +99,8 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
     () => (dados ? filtrarOrdenar(dados.set.achievements, filtro, raridade, ordem) : []),
     [dados, filtro, raridade, ordem],
   );
+  // Os dados vêm da conta da Steam: num jogo da Epic, "0 desbloqueadas" seria falso.
+  const daEpic = origemDe(jogo) === "epic";
   const filtrando = filtro !== "todas" || raridade !== "todas";
   const pct = dados ? Math.round(dados.summary.percent) : 0;
 
@@ -122,6 +125,9 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
       )}
       {dados && (
         <>
+          {daEpic ? (
+            <p className="caixa">O app ainda não consegue ler o seu progresso na Epic Games. Esta é a lista de conquistas da versão da Steam.</p>
+          ) : (
           <div className="resumo-conquistas">
             <Anel pct={pct} completo={dados.summary.complete} />
             <div>
@@ -143,10 +149,11 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
               {ocupado ? "Atualizando…" : "Atualizar"}
             </button>
           </div>
+          )}
 
-          <BarraNiveis lista={dados.set.achievements} />
+          {!daEpic && <BarraNiveis lista={dados.set.achievements} />}
 
-          <div className="filtros" role="group" aria-label="Filtrar conquistas">
+          {!daEpic && <div className="filtros" role="group" aria-label="Filtrar conquistas">
             {(
               [
                 ["todas", "Todas"],
@@ -158,7 +165,7 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
                 {rotulo}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="linha filtros-select">
             <label className="campo">
               Raridade
@@ -200,7 +207,7 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
           ) : (
             <ul className="conquistas-lista">
               {lista.map((a) => (
-                <Item key={a.id} a={a} revelada={reveladas.has(a.id)} onRevelar={() => revelar(a.id)} />
+                <Item key={a.id} a={a} revelada={reveladas.has(a.id)} semProgresso={daEpic} onRevelar={() => revelar(a.id)} />
               ))}
             </ul>
           )}

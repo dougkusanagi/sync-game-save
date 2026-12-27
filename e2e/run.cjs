@@ -49,6 +49,31 @@ async function jogoTerminouSemAviso(page, partidas = 1) {
   assert.equal(await page.locator(".toast").count(), 0, "não mostra aviso quando deu tudo certo");
 }
 
+/** Configurações, tema, tela cheia e o restante ficam no menu do topo. */
+async function peloMenu(page, item) {
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: item }).click();
+}
+
+async function adicionarJogo(page) {
+  await page.locator(".cap, .hero-title").first().waitFor();
+  await page.keyboard.press("n");
+}
+
+/** O primeiro clique numa capa escolhe o jogo; o segundo abriria. */
+async function destacar(page, nome) {
+  const capa = page.locator(".shelf").getByRole("button", { name: nome });
+  await capa.waitFor();
+  if ((await capa.getAttribute("aria-current")) !== "true") await capa.click();
+}
+
+/** Abre a página do jogo pelo Início. */
+async function abrirPagina(page, nome) {
+  await destacar(page, nome);
+  await page.getByRole("button", { name: "Detalhes" }).click();
+  await page.locator(".pagina-jogo").waitFor();
+}
+
 const testes = [];
 const teste = (nome, fn) => testes.push([nome, fn]);
 
@@ -77,7 +102,7 @@ teste("adicionar jogo: reconhece, marca o save e o jogo aparece na lista", async
 
 async function abrirImportacao(page, cenario) {
   await page.goto(`${BASE}?cenario=${cenario}`);
-  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await adicionarJogo(page);
   await page.getByRole("button", { name: /Importar da Steam e da Epic/ }).click();
   return page.getByRole("dialog", { name: "Importar da Steam e da Epic" });
 }
@@ -87,7 +112,7 @@ teste("lojas: importa todos das duas lojas e ignora os já importados na próxim
   await dlg.getByRole("button", { name: "Importar todos (4)" }).click();
   await dlg.getByText("4 jogos adicionados.").waitFor();
   await dlg.getByRole("button", { name: "Concluir" }).click();
-  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await adicionarJogo(page);
   await page.getByRole("button", { name: /Importar da Steam e da Epic/ }).click();
   await dlg.getByText(/4 jogos já foram importados/).waitFor();
   await dlg.getByRole("button", { name: "Ligar Celeste à Steam" }).waitFor();
@@ -130,9 +155,9 @@ teste("lojas: liga à Steam um jogo adicionado à mão e permite trocar quem sin
 
 teste("lojas: jogo na nuvem da Steam aparece em dia e a escolha pode mudar em Editar", async (page) => {
   await page.goto(`${BASE}?cenario=lojas`);
-  await page.getByRole("button", { name: /^Hades/ }).first().hover();
+  await destacar(page, /^Hades/);
   await page.locator(".hero").getByText("Nuvem da Steam", { exact: true }).waitFor();
-  await page.getByRole("button", { name: /Mais opções|Opções/ }).first().click();
+  await page.getByRole("button", { name: "Detalhes" }).click();
   await page.getByRole("button", { name: /Editar/ }).first().click();
   const dlg = page.getByRole("dialog", { name: "Editar Hades" });
   assert.equal(await dlg.getByRole("radio", { name: /Nuvem da Steam/ }).isChecked(), true);
@@ -211,7 +236,7 @@ teste("varredura: primeiro backup informa o resultado de cada jogo sem abrir nad
 
 teste("varredura: backup recusado por outro PC pode ser repetido sem recriar o jogo", async (page) => {
   await page.goto(BASE + "?cenario=backup-ocupado");
-  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await adicionarJogo(page);
   await page.getByRole("button", { name: /Procurar jogos em uma pasta/ }).click();
   await page.getByRole("button", { name: /Escolher pasta e procurar/ }).click();
   await page.getByRole("checkbox", { name: "Adicionar Jogo encontrado" }).check();
@@ -284,7 +309,7 @@ teste("save que sumiu deste PC: oferece restaurar antes de abrir o jogo", async 
 
 teste("configurações: limita as versões guardadas e liga a abertura com o sistema", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   const dlg = page.getByRole("dialog", { name: "Configurações" });
   const limite = dlg.getByLabel("Versões guardadas por jogo");
   assert.equal(await limite.inputValue(), "0", "por padrão, nenhuma versão é apagada");
@@ -299,10 +324,10 @@ teste("configurações: limita as versões guardadas e liga a abertura com o sis
 
 teste("configurações: mostra os PCs com o tempo somado e o que falta ler", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   await page.getByRole("dialog", { name: "Configurações" }).getByText("Somado de PC-SALA e PC-QUARTO.").waitFor();
   await page.goto(`${BASE}?cenario=perfil-problema`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   await page.getByRole("status").getByText("Ainda não consegui ler os dados de outro PC.").waitFor();
 });
 
@@ -317,7 +342,7 @@ teste("nuvem indisponível: avisa e oferece jogar sem sincronizar", async (page)
 
 teste("adicionar jogo: mostra tamanho dos candidatos, avisa sobre Registro e permite escolher arquivo", async (page) => {
   await page.goto(`${BASE}?cenario=registro`);
-  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await adicionarJogo(page);
   const dlg = page.getByRole("dialog", { name: "Adicionar jogo" });
   await dlg.getByRole("button", { name: /Escolher pasta do jogo/ }).click();
   await dlg.getByText(/Registro do Windows/).waitFor();
@@ -332,7 +357,7 @@ teste("adicionar jogo: mostra tamanho dos candidatos, avisa sobre Registro e per
 
 teste("configurações: permite configurar e remover chave do SteamGridDB e abrir pasta de registros", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   const dlg = page.getByRole("dialog", { name: "Configurações" });
   await dlg.getByText("Nenhuma chave do SteamGridDB configurada.").waitFor();
   await dlg.getByText("Configurar chave").click();
@@ -350,6 +375,7 @@ teste("configurações: permite configurar e remover chave do SteamGridDB e abri
 
 teste("jogo aberto em outro PC: pede confirmação antes de abrir", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
+  await destacar(page, /^Hollow Knight/);
   await page.getByRole("button", { name: /^Hollow Knight/ }).click();
   await page.getByRole("dialog", { name: "Jogo aberto em outro PC" }).getByText("PC-QUARTO").waitFor();
   await page.getByRole("button", { name: "Abrir mesmo assim" }).click();
@@ -358,7 +384,8 @@ teste("jogo aberto em outro PC: pede confirmação antes de abrir", async (page)
 
 teste("versões: restaurar pede confirmação e informa onde ficou o backup", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Versões" }).first().click();
+  await abrirPagina(page, /^Rogue Legacy/);
+  await page.getByRole("button", { name: "Todas as versões" }).click();
   await page.getByRole("button", { name: "Restaurar" }).first().click();
   await page.getByRole("button", { name: "Confirmar" }).click();
   await page.getByText(/foi guardado em/).waitFor();
@@ -369,7 +396,8 @@ teste("versões: restaurar pede confirmação e informa onde ficou o backup", as
 teste("versões: mostra detalhes, guarda com nome e filtra as guardadas", async (page) => {
   const apertar = await comControle(page);
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Versões" }).first().click();
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("h");
   const dlg = page.getByRole("dialog", { name: /^Versões de/ });
   const itens = dlg.locator(".item-versao");
   await itens.first().getByText(/4 arquivos · 412 KB · 11 h 23 min de jogo · igual ao save deste PC/).waitFor();
@@ -397,8 +425,8 @@ teste("versões: mostra detalhes, guarda com nome e filtra as guardadas", async 
 
 teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: /^Rogue Legacy./ }).hover();
-  await page.getByRole("button", { name: "Conquistas" }).first().click();
+  await destacar(page, /^Rogue Legacy./);
+  await page.getByRole("button", { name: /^Conquistas do jogo/ }).click();
   const dlg = page.getByRole("dialog", { name: "Conquistas de Rogue Legacy" });
   await dlg.getByRole("heading", { name: "2 de 3 conquistas · 66%" }).waitFor();
   await dlg.locator(".filtros").getByRole("button", { name: "Bloqueadas", exact: true }).click();
@@ -409,6 +437,7 @@ teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page)
 
 teste("meu progresso: mostra marcos e o resumo do progresso", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
+  await page.getByRole("button", { name: "Conquistas", exact: true }).click();
   await page.getByRole("button", { name: "Meu progresso" }).click();
   const dlg = page.getByRole("dialog", { name: "Meu progresso" });
   await dlg.getByRole("heading", { name: "Faltam 7 marcos para completar." }).waitFor();
@@ -418,7 +447,7 @@ teste("meu progresso: mostra marcos e o resumo do progresso", async (page) => {
 
 teste("configurações: sem chave, usa a conta da Steam deste PC e permite trocar", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   const dlg = page.getByRole("dialog", { name: "Configurações" });
   const steam = dlg.locator("fieldset", { hasText: "Conquistas da Steam" });
   await steam.getByText("Conta da Steam encontrada (SteamID 76561198000000000).").waitFor();
@@ -436,7 +465,7 @@ teste("configurações: sem chave, usa a conta da Steam deste PC e permite troca
 
 teste("tema: troca para o claro e a escolha fica guardada", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   const dlg = page.getByRole("dialog", { name: "Configurações" });
   const aparencia = dlg.getByLabel("Aparência");
   await aparencia.selectOption({ label: "Claro" });
@@ -447,15 +476,15 @@ teste("tema: troca para o claro e a escolha fica guardada", async (page) => {
   await page.reload();
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--sgs-bg").trim() === "#f5f3fc");
 
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   await page.getByRole("dialog", { name: "Configurações" }).getByLabel("Aparência").selectOption({ label: "Escuro (padrão)" });
   await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--sgs-bg") === "");
 });
 
 teste("remover: confirma, o jogo some e os saves não são apagados", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: /^Rogue Legacy./ }).hover();
-  await page.getByRole("button", { name: "Mais opções" }).click();
+  await destacar(page, /^Rogue Legacy./);
+  await page.getByRole("button", { name: "Detalhes" }).click();
   await page.getByRole("button", { name: "Remover da biblioteca" }).click();
   await page.getByText(/Nada é apagado/).waitFor();
   await page.getByRole("button", { name: "Remover" }).last().click();
@@ -465,7 +494,7 @@ teste("remover: confirma, o jogo some e os saves não são apagados", async (pag
 
 teste("som: desligar e mudar o volume fica guardado depois de recarregar", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   const musica = page.getByRole("checkbox", { name: "Música ambiente" });
   assert.equal(await musica.isChecked(), true, "música ligada por padrão, em volume baixo");
   await musica.uncheck();
@@ -476,7 +505,7 @@ teste("som: desligar e mudar o volume fica guardado depois de recarregar", async
   assert.equal(salvo.fundo, false);
   assert.ok(salvo.volEfeitos > 0.3 && salvo.volEfeitos < 0.4, `volume dos efeitos: ${salvo.volEfeitos}`);
   await page.reload();
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   assert.equal(await page.getByRole("checkbox", { name: "Música ambiente" }).isChecked(), false);
 });
 
@@ -505,7 +534,7 @@ teste("música: toca depois do primeiro clique e silencia ao ser desligada", asy
     };
   });
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   await page.waitForFunction(() => window.__pico() > 0.01);
   await page.getByRole("checkbox", { name: "Sons da interface" }).uncheck();
   await page.getByRole("checkbox", { name: "Música ambiente" }).uncheck();
@@ -549,13 +578,15 @@ teste("música: toca trechos prontos, sem emendas, e com um acorde inteiro de fo
 
 teste("teclado: Esc fecha o diálogo e devolve o foco ao botão de origem", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  const botao = page.getByRole("button", { name: "Configurações" });
-  await botao.focus();
-  await botao.press("Enter");
+  await page.getByRole("button", { name: "Abrir menu" }).focus();
+  await page.keyboard.press("Enter");
+  const item = page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Configurações" });
+  await item.focus();
+  await page.keyboard.press("Enter");
   await page.getByRole("dialog", { name: "Configurações" }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Configurações");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Abrir menu");
 });
 
 teste("teclado: setas movem o foco entre os botões", async (page) => {
@@ -567,23 +598,98 @@ teste("teclado: setas movem o foco entre os botões", async (page) => {
   assert.notEqual(antes, depois);
 });
 
-teste("início: Q e E trocam a seção; L abre a biblioteca e Esc volta", async (page) => {
-  await page.goto(`${BASE}?cenario=jogos`);
+teste("plataformas: Q e E andam pelas abas no Início e na Biblioteca", async (page) => {
+  await page.goto(`${BASE}?cenario=plataformas`);
   await page.waitForSelector(".cap.is-focused");
+  const aba = page.getByRole("tab", { selected: true });
+  const nomes = () => page.locator(".cap[data-game]").evaluateAll((l) => l.map((e) => e.getAttribute("aria-label").split(".")[0]));
+  assert.match(await aba.textContent(), /^Todos/);
   await page.keyboard.press("e");
-  await page.getByRole("heading", { name: "Adicionados" }).waitFor();
-  await page.keyboard.press("q");
-  await page.getByRole("heading", { name: "Jogados recentemente" }).waitFor();
+  await page.getByRole("tab", { name: /^Steam/, selected: true }).waitFor();
+  assert.deepEqual(await nomes(), ["Hades"]);
+  await page.getByRole("heading", { name: "Hades" }).waitFor();
+  await page.locator(".hero [data-origem=steam]").getByText("Steam").waitFor();
+  await page.keyboard.press("e");
+  assert.deepEqual(await nomes(), ["Control"]);
+  await page.locator(".hero [data-origem=epic]").getByText("Epic Games").waitFor();
+  // A escolha continua na Biblioteca, e Esc volta ao Início.
   await page.keyboard.press("l");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
-  assert.equal(await page.locator(".card").count(), 4);
+  assert.deepEqual(await page.locator(".card-name").allTextContents(), ["Control"]);
+  await page.keyboard.press("q");
+  await page.keyboard.press("q");
+  await page.getByRole("tab", { name: /^Todos/, selected: true }).waitFor();
+  assert.equal(await page.locator(".card").count(), 6);
   await page.keyboard.press("Escape");
-  await page.getByRole("heading", { name: "Jogados recentemente" }).waitFor();
+  await page.locator(".shelf").waitFor();
+});
+
+teste("plataformas: LB e RB andam pelas abas e dão a volta", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=plataformas`);
+  await page.waitForSelector(".cap.is-focused");
+  await apertar(4);
+  await page.getByRole("tab", { name: /^Pasta/, selected: true }).waitFor();
+  assert.equal(await page.locator(".cap[data-game]").count(), 4);
+  await apertar(5);
+  await page.getByRole("tab", { name: /^Todos/, selected: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.matches(".cap[aria-current]")), true, "o foco fica no jogo destacado");
+});
+
+teste("plataformas: com uma origem só, as abas não aparecem", async (page) => {
+  await page.goto(`${BASE}?cenario=jogos`);
+  await page.locator(".hero [data-origem=pasta]").waitFor();
+  assert.equal(await page.getByRole("tab").count(), 0);
+});
+
+teste("início: passar o mouse não troca o jogo; o primeiro clique escolhe e o segundo joga", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  const capa = page.locator(".shelf").getByRole("button", { name: /^Celeste/ });
+  await capa.hover();
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByRole("heading", { name: "Animal Well" }).count(), 1);
+  await capa.click();
+  await page.getByRole("heading", { name: "Celeste" }).waitFor();
+  assert.equal(await page.evaluate(() => window.__partidas), 0, "o primeiro clique não abre o jogo");
+  await capa.click();
+  await jogoTerminouSemAviso(page);
+});
+
+teste("página do jogo: restaura um ponto da linha do tempo e volta para onde estava", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("l");
+  await page.waitForSelector(".card.is-focused");
+  await page.locator(".card", { hasText: "Hades" }).focus();
+  await page.keyboard.press("o");
+  await page.locator(".pagina-jogo").getByRole("heading", { name: "Hades" }).waitFor();
+  await page.locator(".ponto").first().getByText("Save deste PC").waitFor();
+  assert.equal(await page.locator(".ponto").count(), 5);
+  await page.locator(".ponto").nth(1).click();
+  const dlg = page.getByRole("dialog", { name: /^Versões de/ });
+  await dlg.getByRole("button", { name: "Confirmar" }).click();
+  await dlg.getByText(/foi guardado em/).waitFor();
+  await page.keyboard.press("Escape");
+  await dlg.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.textContent.includes("Hades"));
+});
+
+teste("conquistas: a tela soma os jogos, leva ao jogo e não inventa progresso da Epic", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("c");
+  await page.getByText("169 desbloqueadas").waitFor();
+  assert.equal(await page.locator(".jogo-trofeu").filter({ hasText: "Epic Games" }).count(), 0);
+  await page.getByText(/ainda não consegue ler o progresso dos jogos da Epic Games/).waitFor();
+  await page.locator(".jogo-trofeu").filter({ hasText: "Celeste" }).click();
+  await page.locator(".pagina-jogo").getByRole("heading", { name: "Celeste" }).waitFor();
 });
 
 teste("sobre: mostra a versão e procura atualização", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Configurações" }).click();
+  await peloMenu(page, "Configurações");
   await page.getByRole("dialog", { name: "Configurações" }).getByRole("button", { name: "Sobre" }).click();
   const dlg = page.getByRole("dialog", { name: "Sobre" });
   await dlg.getByText(/Versão 2.5.0/).waitFor();
@@ -637,9 +743,11 @@ teste("central rápida: lista avisos e volta ao jogo aberto", async (page) => {
 teste("save não enviado: avisa, leva ao jogo e envia sem abrir", async (page) => {
   await page.goto(`${BASE}?cenario=pendente`);
   await page.getByRole("button", { name: "2 jogos precisam de atenção" }).click();
-  await page.getByRole("heading", { name: "Precisam de atenção" }).waitFor();
-  assert.equal(await page.locator(".cap[data-game]").count(), 2);
-  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Estado" }).inputValue(), "atencao");
+  assert.equal(await page.locator(".card").count(), 2);
+  await page.keyboard.press("Escape");
+  await destacar(page, /^Rogue Legacy/);
   await page.locator(".hero").getByText("Save não enviado").waitFor();
   await page.getByRole("button", { name: "Enviar agora" }).click();
   await page.getByText("Rogue Legacy: Save enviado.").waitFor();
@@ -648,32 +756,47 @@ teste("save não enviado: avisa, leva ao jogo e envia sem abrir", async (page) =
 
 teste("jogar sem sincronizar deixa o jogo marcado depois que o aviso some", async (page) => {
   await page.goto(`${BASE}?cenario=nuvem-indisponivel`);
-  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await destacar(page, /^Rogue Legacy/);
   await page.locator(".hero").getByText("Sincronizado", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Jogar" }).first().click();
   await page.getByRole("button", { name: "Jogar sem sincronizar" }).click();
-  await page.getByRole("button", { name: "Rogue Legacy. Save não enviado" }).waitFor();
+  await page.getByRole("button", { name: /^Rogue Legacy. Save não enviado/ }).waitFor();
 });
 
-teste("janela estreita: seções e central rápida têm botão, com área de toque de 40 px ou mais", async (page) => {
+teste("janela estreita: todas as telas têm área de toque de 40 px ou mais e não rolam para os lados", async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("tab", { name: /Precisam de atenção/ }).click();
-  await page.getByRole("heading", { name: "Precisam de atenção" }).waitFor();
-  const baixos = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetWidth > 0 && b.offsetHeight < 40).map((b) => b.textContent));
-  assert.deepEqual(baixos, []);
-  await page.getByRole("button", { name: "Central rápida" }).click();
+  await page.goto(`${BASE}?cenario=preview`);
+  const conferir = async (tela) => {
+    const r = await page.evaluate(() => ({
+      baixos: [...document.querySelectorAll("button, select, input")].filter((b) => b.offsetWidth > 0 && b.offsetHeight < 40).map((b) => b.textContent),
+      sobra: document.documentElement.scrollWidth - innerWidth,
+    }));
+    assert.deepEqual(r, { baixos: [], sobra: 0 }, tela);
+  };
+  await page.waitForSelector(".cap");
+  await conferir("início");
+  await page.getByRole("button", { name: "Detalhes" }).click();
+  await page.locator(".ponto").first().waitFor();
+  await conferir("página do jogo");
+  await page.getByRole("button", { name: "Biblioteca", exact: true }).click();
+  await page.locator(".card").first().waitFor();
+  await conferir("biblioteca");
+  await page.getByRole("button", { name: "Conquistas", exact: true }).click();
+  await page.locator(".jogo-trofeu").first().waitFor();
+  await conferir("conquistas");
+  await peloMenu(page, "Central rápida");
   await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
 });
 
-teste("tema: o botão do topo alterna entre claro e escuro", async (page) => {
+teste("tema: o menu alterna entre claro e escuro", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: "Mudar para o tema claro" }).click();
-  await page.getByRole("button", { name: "Mudar para o tema escuro" }).waitFor();
+  await peloMenu(page, "Mudar para o tema claro");
   await page.waitForFunction(() => localStorage.getItem("sgs.mock.tema") === "claro");
   await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(245, 243, 252)");
-  await page.getByRole("button", { name: "Configurações" }).click();
-  assert.equal(await page.getByLabel("Aparência").inputValue(), "claro", "as Configurações acompanham o botão");
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Mudar para o tema escuro" }).waitFor();
+  await page.keyboard.press("Escape");
+  await peloMenu(page, "Configurações");
+  assert.equal(await page.getByLabel("Aparência").inputValue(), "claro", "as Configurações acompanham o menu");
 });
 
 teste("som: cada efeito tem volume seguro, sem estourar nem ficar mudo", async (page) => {
@@ -803,7 +926,7 @@ teste("descobrir save: compara as pastas depois do jogo e marca a sugestão", as
 
 teste("descobrir save: sem mudanças avisa com o que fazer e mantém o formulário", async (page) => {
   await page.goto(`${BASE}?cenario=sem-descoberta`);
-  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await adicionarJogo(page);
   await page.getByRole("button", { name: /Escolher pasta do jogo/ }).click();
   await page.getByText("Reconheci este jogo").waitFor();
   const dlg = page.getByRole("dialog", { name: "Adicionar jogo" });
@@ -816,7 +939,7 @@ teste("descobrir save: sem mudanças avisa com o que fazer e mantém o formulár
 
 teste("descobrir save: cancelar durante o jogo devolve o formulário", async (page) => {
   await page.goto(`${BASE}?cenario=descoberta-enrolada`);
-  await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
+  await adicionarJogo(page);
   await page.getByRole("button", { name: /Escolher pasta do jogo/ }).click();
   await page.getByText("Reconheci este jogo").waitFor();
   const dlg = page.getByRole("dialog", { name: "Adicionar jogo" });
@@ -856,26 +979,26 @@ teste("biblioteca: plataforma combina com busca e estado e persiste ao voltar", 
   await page.goto(`${BASE}?cenario=plataformas`);
   await page.waitForSelector(".cap");
   await page.keyboard.press("l");
-  const plataforma = page.getByRole("combobox", { name: "Plataforma" });
+  const plataforma = (nome) => page.getByRole("tab", { name: nome });
   const nomes = page.locator(".card-name");
-  await plataforma.waitFor();
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
   await page.keyboard.press("f");
-  assert.ok(await plataforma.evaluate((el) => el === document.activeElement));
-  await plataforma.selectOption({ label: "Steam" });
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Estado");
+  await plataforma(/^Steam/).click();
   assert.deepEqual(await nomes.allTextContents(), ["Hades"]);
   await page.keyboard.press("Escape");
-  await page.getByRole("heading", { name: "Jogados recentemente" }).waitFor();
+  await page.locator(".shelf").waitFor();
   await page.keyboard.press("l");
-  assert.equal(await plataforma.inputValue(), "steam");
-  await plataforma.selectOption({ label: "Epic Games" });
+  assert.equal(await plataforma(/^Steam/).getAttribute("aria-selected"), "true");
+  await plataforma(/^Epic Games/).click();
   assert.deepEqual(await nomes.allTextContents(), ["Control"]);
-  await plataforma.selectOption({ label: "Pasta direta" });
+  await plataforma(/^Pasta/).click();
   await page.getByText("4 de 6 jogos").waitFor();
-  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sem sincronização" });
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Precisam de atenção" });
   assert.deepEqual(await nomes.allTextContents(), ["Celeste"]);
   await page.getByLabel("Buscar jogo pelo nome").fill("Hades");
   await page.getByRole("button", { name: "Limpar filtros" }).click();
-  assert.equal(await plataforma.inputValue(), "todas");
+  assert.equal(await plataforma(/^Todos/).getAttribute("aria-selected"), "true");
   assert.equal(await nomes.count(), 6);
 });
 
@@ -884,18 +1007,18 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   await page.waitForSelector(".cap");
   await page.keyboard.press("l");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
-  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sem sincronização" });
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Precisam de atenção" });
   await page.getByText("1 de 4 jogos").waitFor();
   assert.equal(await page.locator(".card-name").first().textContent(), "Celeste");
-  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Todos" });
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Todos os jogos" });
   await page.getByLabel("Ordenar por").selectOption({ label: "Mais tempo de jogo" });
   assert.equal(await page.locator(".card-name").first().textContent(), "Rogue Legacy");
-  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Sem sincronização" });
+  await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Precisam de atenção" });
   await page.keyboard.press("Escape");
-  await page.getByRole("heading", { name: "Jogados recentemente" }).waitFor();
+  await page.locator(".shelf").waitFor();
   await page.keyboard.press("l");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
-  assert.equal(await page.getByRole("combobox", { name: "Estado" }).inputValue(), "sem-sync", "o filtro continua marcado ao voltar");
+  assert.equal(await page.getByRole("combobox", { name: "Estado" }).inputValue(), "atencao", "o filtro continua marcado ao voltar");
   assert.equal(await page.locator(".card").count(), 1);
 });
 
@@ -963,22 +1086,19 @@ teste("controle: busca com o teclado na tela, salta itens e mostra os comandos",
   assert.equal(await page.getByLabel("Buscar jogo pelo nome").inputValue(), "had");
 });
 
-teste("tela cheia: F11, Start e botão alternam, e o menu lateral aparece com o foco", async (page) => {
+teste("tela cheia: F11, Start e o menu alternam", async (page) => {
   const apertar = await comControle(page);
   await page.goto(`${BASE}?cenario=preview`);
   await page.waitForSelector(".cap");
   const app = page.locator(".app");
   await page.keyboard.press("F11");
   await page.locator(".app[data-imersivo]").waitFor();
-  await page.waitForFunction(() => getComputedStyle(document.querySelector(".rail")).opacity === "0");
-  await page.getByRole("button", { name: "Biblioteca", exact: true }).first().focus();
-  await page.waitForFunction(() => getComputedStyle(document.querySelector(".rail")).opacity === "1");
   await apertar(9);
   await page.locator(".app:not([data-imersivo])").waitFor();
-  await page.getByRole("button", { name: "Tela cheia" }).click();
-  await page.getByRole("button", { name: "Sair da tela cheia" }).waitFor();
+  await peloMenu(page, "Tela cheia");
+  await page.locator(".app[data-imersivo]").waitFor();
   // Em tela cheia, o fim do jogo é confirmado na tela.
-  await page.getByRole("button", { name: /^Hades/ }).hover();
+  await destacar(page, /^Hades/);
   await page.locator(".hero").getByRole("button", { name: "Jogar" }).click();
   await page.locator(".toast").getByText("Hades: Save enviado para a pasta de sincronização.").waitFor();
   assert.equal(await app.getAttribute("data-imersivo"), "true");
@@ -1005,7 +1125,7 @@ teste("tela cheia: descansa sem uso e o primeiro botão só acorda", async (page
 
 teste("conflito achado fora do jogo: avisa e resolve sem abrir", async (page) => {
   await page.goto(`${BASE}?cenario=conflito-fora`);
-  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await destacar(page, /^Rogue Legacy/);
   await page.locator(".hero").getByText("Dois saves diferentes").waitFor();
   await page.getByRole("button", { name: "Escolher save" }).click();
   const dlg = page.getByRole("dialog", { name: "Dois saves diferentes" });
@@ -1017,7 +1137,7 @@ teste("conflito achado fora do jogo: avisa e resolve sem abrir", async (page) =>
 
 teste("conflito ao fechar o jogo: pergunta na hora, sem trocar o save", async (page) => {
   await page.goto(`${BASE}?cenario=conflito-ao-fechar`);
-  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await destacar(page, /^Rogue Legacy/);
   await page.locator(".hero").getByRole("button", { name: "Jogar" }).click();
   const dlg = page.getByRole("dialog", { name: "Dois saves diferentes" });
   await dlg.getByRole("button", { name: "Cancelar" }).click();
@@ -1026,15 +1146,15 @@ teste("conflito ao fechar o jogo: pergunta na hora, sem trocar o save", async (p
 
 teste("save mais novo em outro PC aparece antes de abrir o jogo", async (page) => {
   await page.goto(`${BASE}?cenario=outro-pc-novo`);
-  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
+  await destacar(page, /^Rogue Legacy/);
   await page.locator(".hero").getByText("Save mais novo na pasta").waitFor();
   await page.locator(".hero").getByText(/PC-QUARTO enviou/).waitFor();
 });
 
 teste("editar jogo salva nome e caminhos de save", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
-  await page.getByRole("button", { name: /^Rogue Legacy/ }).hover();
-  await page.getByRole("button", { name: "Mais opções" }).click();
+  await destacar(page, /^Rogue Legacy/);
+  await page.getByRole("button", { name: "Detalhes" }).click();
   await page.getByRole("button", { name: "Editar jogo" }).click();
   await page.getByLabel("Nome do jogo").fill("Rogue Legacy Editado");
   await page.getByRole("button", { name: "Salvar alterações" }).click();

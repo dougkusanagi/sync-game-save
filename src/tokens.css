@@ -43,9 +43,6 @@
 	--sgs-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--sgs-focus-scale: 1.06;
 	--sgs-focus-ring: 0 0 0 0.1875rem #fff, 0 0.75rem 2.5rem rgb(0 0 0 / 0.55);
-
-	--sgs-rail-w: 6rem;
-	--sgs-gutter: 11rem;
 }
 
 html[data-glass="off"] {

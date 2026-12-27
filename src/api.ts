@@ -66,6 +66,9 @@ export type Conquistas = {
   notice: string | null;
 };
 
+/** Progresso já guardado neste PC. Falta para os jogos que o app ainda não consultou. */
+export type ResumoConquistas = { id: number; unlocked: number; total: number; progress_known: boolean; fetched_at: number; recentes: Conquista[] };
+
 export type Tema = {
   id: string;
   name: string;
@@ -186,6 +189,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       capa_do_jogo: { metodo: "CapaDoJogo", argumentos: [args?.id] },
       arte_do_jogo: { metodo: "ArteDoJogo", argumentos: [args?.id, args?.tipo] },
       conquistas: { metodo: "Conquistas", argumentos: [args?.id, args?.forcar ?? null] },
+      resumos_conquistas: { metodo: "ResumosConquistas", argumentos: [] },
       conquistas_hub: { metodo: "ConquistasHub", argumentos: [] },
       definir_credenciais_steam: { metodo: "DefinirCredenciaisSteam", argumentos: [args?.chave, args?.steamId] },
       definir_chave_steamgriddb: { metodo: "DefinirChaveSteamGridDB", argumentos: [args?.chave] },
@@ -274,6 +278,7 @@ export const api = {
   ladosDoConflito: (id: number) => call<{ local: ResumoLadoConflito; cloud: ResumoLadoConflito }>("lados_do_conflito", { id }),
   resolverConflito: (id: number, escolha: "local" | "nuvem") => call<void>("resolver_conflito", { id, escolha }),
   abrirBackups: (id: number) => call<void>("abrir_backups", { id }),
+  resumosConquistas: () => call<ResumoConquistas[]>("resumos_conquistas"),
   conquistasHub: () => call<ConquistasHub>("conquistas_hub"),
   temas: () => call<Temas>("temas"),
   definirTema: (id: string) => call<Temas>("definir_tema", { id }),

@@ -33,7 +33,7 @@ export function precisaDeAtencao(j: Game): boolean {
 
 /** Estado do save do jogo, em texto curto e em detalhe. */
 export function infoSync(j: Game, st?: EstadoCard): InfoSync {
-  if (st) return { tom: "info", icone: "cloudSync", rotulo: andamento[st], detalhe: "Não feche o app enquanto isso acontece." };
+  if (st) return { tom: "info", icone: st === "jogando" ? "gamepad" : "cloudSync", rotulo: andamento[st], detalhe: st === "jogando" ? "O save é enviado quando você fechar o jogo. Deixe o app aberto." : "Não feche o app enquanto isso acontece." };
   if (j.loja && nuvemDaLoja(j) && !naoEnviado(j)) {
     const nome = NOME_LOJA[j.loja.nome];
     const copia = j.save_paths.length === 0 ? "O app não conhece a pasta do save e não guarda cópias." : j.last_sync_at === null ? "O app guarda uma cópia quando você fechar o jogo." : `Última cópia do app: ${haQuanto(j.last_sync_at)}.`;

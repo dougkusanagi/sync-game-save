@@ -26,7 +26,7 @@ Não perder conquistas nem dados do usuário e deixar a interface mais limpa. Te
 
 - [ ] Buscar a lista de conquistas na página pública da Steam (nome, descrição, ícone e raridade), sem precisar ter o jogo.
 - [ ] Permitir marcar e desmarcar cada conquista, com a data, gravando em `itens` do perfil. Mostrar como "acompanhada por você", separada das oficiais.
-- [ ] Em jogos da Epic, não mostrar o progresso da conta Steam como se fosse o da Epic (hoje, Rogue Legacy aparece com 0 de 29).
+- [x] Em jogos da Epic, não mostrar o progresso da conta Steam como se fosse o da Epic. O mesmo vale para jogos sem loja com zero conquistas.
 - [ ] Pesquisar se dá para ler as conquistas da Epic.
 - [ ] Depois: detectar pelo save, só nos jogos em que ele mostra claramente o que foi desbloqueado.
 
@@ -40,9 +40,10 @@ Não perder conquistas nem dados do usuário e deixar a interface mais limpa. Te
 ### 5. Interface focada no jogo
 
 - [x] Mock navegável (`prototype/foco-no-jogo.html`, sem commit porque contém artes dos jogos).
-- [ ] Aprovar o mock.
-- [ ] Início e abertura do jogo; depois detalhes do jogo, Biblioteca e menu.
-- [ ] Desenhar o que falta no mock: tema claro, janela estreita e conflito de saves.
+- [x] Mock aceito como ponto de partida em 2026-12-26, com liberdade para melhorar.
+- [x] Início, página do jogo, Biblioteca, Conquistas e menu, com a origem de cada jogo e abas de plataforma (Q e E, LB e RB).
+- [x] Tema claro, janela estreita e conflito de saves.
+- [ ] Conferir com um controle físico.
 
 ## Descartado
 

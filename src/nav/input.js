@@ -22,6 +22,7 @@ const KEYS = {
 	"?": "help",
 	g: "home",
 	l: "library",
+	c: "trophies",
 	n: "addGame",
 	h: "details",
 	PageUp: "pageUp",
