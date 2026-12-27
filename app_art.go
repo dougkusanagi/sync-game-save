@@ -67,6 +67,30 @@ func (t tipoArte) arquivoSteam() string {
 	return "header.jpg"
 }
 
+// arquivosNoPC são os nomes que a Steam usa para esta arte no cache dela, do melhor ao reserva.
+func (t tipoArte) arquivosNoPC() []string {
+	switch t {
+	case arteCover:
+		return []string{"library_capsule.jpg", "library_600x900.jpg"}
+	case arteHeader:
+		return []string{"header.jpg", "library_header.jpg"}
+	}
+	return []string{t.arquivoSteam()}
+}
+
+// naFicha é o nome desta arte na ficha da loja. A ficha não traz o logo.
+func (t tipoArte) naFicha() string {
+	switch t {
+	case arteHero:
+		return "library_hero"
+	case arteCover:
+		return "library_capsule"
+	case arteHeader:
+		return "header"
+	}
+	return ""
+}
+
 func (t tipoArte) caminhoSGDB(jogo uint64) string {
 	switch t {
 	case arteHero:
@@ -243,7 +267,7 @@ func arteSteamGridDB(chave, nome string, t tipoArte) (string, bool) {
 	return primeiraURLSGDB(grades)
 }
 
-// baixarArte baixa a imagem para dest por troca atômica. Só aceita JPEG ou PNG.
+// baixarArte baixa a imagem para dest.
 func baixarArte(urlImagem, dest string) (string, bool) {
 	resp, err := clienteArte.Get(urlImagem)
 	if err != nil {
@@ -253,6 +277,11 @@ func baixarArte(urlImagem, dest string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	return gravarArte(corpo, dest)
+}
+
+// gravarArte só aceita JPEG ou PNG e troca o arquivo de uma vez.
+func gravarArte(corpo []byte, dest string) (string, bool) {
 	if !bytes.HasPrefix(corpo, []byte{0xFF, 0xD8, 0xFF}) && !bytes.HasPrefix(corpo, []byte{0x89, 'P', 'N', 'G'}) {
 		return "", false
 	}
@@ -268,6 +297,62 @@ func baixarArte(urlImagem, dest string) (string, bool) {
 		return "", false
 	}
 	return dest, true
+}
+
+// arteDaSteamNoPC copia a arte que a própria Steam já baixou. Funciona sem internet e também para
+// jogos que saíram da loja. Os jogos novos têm uma subpasta por arte.
+func arteDaSteamNoPC(steamID uint64, t tipoArte, dest string) (string, bool) {
+	raiz := raizSteam()
+	if raiz == "" {
+		return "", false
+	}
+	pasta := filepath.Join(raiz, "appcache", "librarycache", strconv.FormatUint(steamID, 10))
+	for _, nome := range t.arquivosNoPC() {
+		achados := []string{filepath.Join(pasta, nome), pasta + "_" + nome}
+		for _, sub := range subpastas(pasta) {
+			achados = append(achados, filepath.Join(pasta, sub, nome))
+		}
+		for _, p := range achados {
+			if info, err := os.Stat(p); err != nil || info.Size() > 5<<20 {
+				continue
+			}
+			if corpo, err := os.ReadFile(p); err == nil {
+				if p, ok := gravarArte(corpo, dest); ok {
+					return p, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// arteDaSteam tenta o cache da Steam, o endereço antigo e o da ficha da loja, nesta ordem.
+func arteDaSteam(steamID uint64, t tipoArte, dest string) (string, bool) {
+	if p, ok := arteDaSteamNoPC(steamID, t, dest); ok {
+		return p, true
+	}
+	if p, ok := baixarArte(urlArteSteam(steamID, t), dest); ok {
+		return p, true
+	}
+	if t.naFicha() == "" {
+		return "", false
+	}
+	if u := fichasSteam(steamID)[steamID].Artes[t.naFicha()]; u != "" {
+		return baixarArte(u, dest)
+	}
+	return "", false
+}
+
+// jogoCompleto acha o jogo de uma demonstração, para usar a arte dele quando a dela não existe.
+func jogoCompleto(steamID uint64, nome string) (uint64, bool) {
+	if pai := fichasSteam(steamID)[steamID].Pai; pai > 0 {
+		return pai, true
+	}
+	if base := semDemo(nome); base != strings.TrimSpace(nome) {
+		id, r := buscarNaLoja(base)
+		return id, r == buscaAchou
+	}
+	return 0, false
 }
 
 // idSteamDoJogo é o id do catálogo; sem ele, o da busca da loja pelo nome exato. O resultado da
@@ -328,8 +413,13 @@ func arteDoJogo(id int64, t tipoArte) (*string, error) {
 		return nil, err
 	}
 	if steam != nil {
-		if p, ok := baixarArte(urlArteSteam(*steam, t), cache); ok {
+		if p, ok := arteDaSteam(*steam, t, cache); ok {
 			return &p, nil
+		}
+		if pai, ok := jogoCompleto(*steam, game.Name); ok {
+			if p, ok := arteDaSteam(pai, t, cache); ok {
+				return &p, nil
+			}
 		}
 	}
 	chave, err := lib.Setting("steamgriddb_api_key")

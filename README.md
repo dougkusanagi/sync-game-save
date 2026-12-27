@@ -60,7 +60,7 @@ Em Conquistas → **Meu progresso**, o app mostra marcos válidos para qualquer 
 
 ## Capas
 
-As capas são baixadas uma vez e ficam no cache local (`art` na pasta de dados do app). A Steam é a primeira fonte. Para os demais jogos, o SteamGridDB é consultado pelo nome quando há uma chave configurada em Configurações → Capas dos jogos. A chave fica só neste PC, no banco local, e nunca volta para a tela.
+As capas são baixadas uma vez e ficam no cache local (`art` na pasta de dados do app). A Steam é a primeira fonte: o app copia as imagens que ela já guardou neste PC e baixa as que faltam. Uma demonstração sem arte própria usa a do jogo completo. Para os demais jogos, o SteamGridDB é consultado pelo nome quando há uma chave configurada em Configurações → Capas dos jogos. A chave fica só neste PC, no banco local, e nunca volta para a tela.
 
 ## Temas
 
