@@ -8,3 +8,4 @@
 - `windows.EnumWindows` em Go (`x/sys/windows`) devolve `syscall.EINVAL` quando retorna 0 com `GetLastError() == 0` (processos sem janelas); `requestClose` ignora `EINVAL` e `ERROR_INVALID_PARAMETER`.
 - O toast do Windows pode não aparecer com um app em tela cheia aberto; confira o histórico de notificações (`wpndatabase.db-wal`) antes de procurar defeito no app. O que falta validar com hardware está em "Limites conhecidos", no README.
 - A instalação e a desinstalação silenciosas (`/S`) do instalador NSIS funcionam; o instalador por usuário usa `%LOCALAPPDATA%\Sync Game Save`. Teste de toast: provoque um erro em `Jogar` (executável inexistente) com o build `sgs_e2e` e uma pasta de dados temporária.
+- O CSS compilado pode diferir do servidor de desenvolvimento (na 2.6.0, a conversão de `light-dark()` deixou as cores inválidas). Confira mudanças visuais também com `bun run build` e `vite preview`.

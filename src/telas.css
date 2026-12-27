@@ -89,8 +89,8 @@
 	position: absolute;
 	inset: 0;
 	background:
-		linear-gradient(90deg, color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 66%, transparent) 30%, transparent 60%),
-		linear-gradient(color-mix(in srgb, var(--amb) 78%, transparent), transparent 18%);
+		linear-gradient(90deg, color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 72%, transparent) 30%, transparent 62%),
+		linear-gradient(color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 76%, transparent) 5.8rem, transparent 13rem);
 }
 
 .app[data-tela="jogo"] .fundo-arte {
@@ -360,8 +360,8 @@
 	max-height: 10rem;
 	object-fit: contain;
 	object-position: left bottom;
-	/* Muitos logos são brancos: no tema claro, a sombra desenha o contorno. */
-	filter: drop-shadow(0 0 0.12rem light-dark(rgb(0 0 0 / 0.75), transparent)) drop-shadow(0 0.25rem 1.2rem light-dark(transparent, rgb(0 0 0 / 0.4)));
+	/* Há logos brancos e pretos: um contorno na cor oposta ao fundo mantém os dois legíveis. */
+	filter: drop-shadow(0 0 0.12rem light-dark(rgb(0 0 0 / 0.75), rgb(255 255 255 / 0.6))) drop-shadow(0 0.25rem 1.2rem light-dark(transparent, rgb(0 0 0 / 0.4)));
 }
 
 .hero-title {
@@ -1579,7 +1579,7 @@
 	.fundo-veu {
 		background:
 			linear-gradient(0deg, var(--amb) 42%, color-mix(in srgb, var(--amb) 55%, transparent) 60%, transparent 85%),
-			linear-gradient(color-mix(in srgb, var(--amb) 85%, transparent), transparent 18%);
+			linear-gradient(color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 76%, transparent) 4.25rem, transparent 11rem);
 	}
 
 	.home {

@@ -7,6 +7,11 @@ export default defineConfig(() => ({
 
   // O `wails3 dev` espera o Vite numa porta fixa e falha se ela estiver ocupada.
   clearScreen: false,
+  build: {
+    // Mantém light-dark() no CSS. A conversão para navegadores antigos exige color-scheme com valor fixo, e o nosso
+    // vem do tema: as cores ficavam inválidas só no app compilado.
+    cssTarget: ["chrome123", "safari17.5"],
+  },
   server: {
     // O proxy do Wails só usa IPv4. No Windows, o padrão do Vite escuta só em IPv6 e o app mostra erro 502.
     host: "127.0.0.1",

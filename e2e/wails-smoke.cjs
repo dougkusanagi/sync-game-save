@@ -132,6 +132,9 @@ async function destacar(page, nome) {
     await page.getByRole("button", { name: "Concluir" }).click();
     await page.getByText("Sua biblioteca está vazia").waitFor({ timeout: 15000 });
     if (!fs.existsSync(path.join(nuvem, "SyncGameSave", "devices.json"))) throw new Error("A configuração não registrou o PC na nuvem.");
+    // Só o CSS compilado pode perder a cor do jogo, que também escurece ou clareia a arte atrás do texto.
+    const fundo = await page.evaluate(() => getComputedStyle(document.querySelector(".app")).backgroundColor);
+    if (fundo === "rgba(0, 0, 0, 0)") throw new Error("A cor de fundo do jogo ficou inválida no app compilado.");
     console.log("ok   primeiro uso configura uma pasta temporária no WebView Wails real");
     await page.getByRole("button", { name: "Adicionar jogo" }).first().click();
     const dialogo = page.getByRole("dialog", { name: "Adicionar jogo" });
