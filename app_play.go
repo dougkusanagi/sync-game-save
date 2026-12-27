@@ -245,6 +245,16 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 	if game.Store != nil && jogoAberto(game) {
 		return ResultadoJogar{}, errors.New("Este jogo já está aberto. Feche-o e abra por aqui, para o app guardar o save quando você terminar.")
 	}
+	if len(game.SavePaths) == 0 {
+		// O save pode ter surgido desde que o jogo entrou na biblioteca, ou haver um para restaurar.
+		if caminhos := savesConhecidos(game); len(caminhos) > 0 {
+			if ok, err := guardarSaves(dados, id, caminhos); err != nil {
+				return ResultadoJogar{}, err
+			} else if ok {
+				game.SavePaths = caminhos
+			}
+		}
+	}
 	executar := func(beat func()) (int, error) {
 		var code int
 		var tempo time.Duration
@@ -280,10 +290,14 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		return ResultadoJogar{Kind: "finished", ExitCode: &code, Synced: &synced, Notice: &notice}
 	}
 	pelaLoja := game.Store != nil && game.Store.Cloud == library.CloudStore
-	if game.Store != nil && len(game.SavePaths) == 0 {
+	if len(game.SavePaths) == 0 {
+		inicio := time.Now()
 		code, err := executar(nil)
 		if err != nil {
 			return ResultadoJogar{}, err
+		}
+		if synced, notice, ok := aprenderSave(dados, game, inicio); ok {
+			return finalizado(code, synced, notice), nil
 		}
 		if pelaLoja {
 			return finalizado(code, true, "O save fica com a nuvem da "+nomesDasLojas[game.Store.Name]+"."), nil
@@ -413,6 +427,31 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		aoFechar = "Save enviado para a pasta de sincronização."
 	}
 	return finalizado(code, true, aoAbrir+aoFechar), nil
+}
+
+// aprenderSave procura o save depois da primeira partida e guarda a primeira cópia dele.
+func aprenderSave(dados string, game library.Game, inicio time.Time) (synced bool, notice string, ok bool) {
+	caminhos := savesConhecidos(game)
+	if len(caminhos) == 0 {
+		caminhos = savesDaPartida(game, inicio)
+	}
+	if ok, err := guardarSaves(dados, game.ID, caminhos); err != nil || !ok {
+		if err != nil {
+			registrar(dados, "ERRO", "jogo %d: não consegui guardar a pasta de save: %v", game.ID, err)
+		}
+		return false, "", false
+	}
+	const achei = "Descobri onde este jogo guarda o save"
+	r, err := primeiroBackupReservado(dados, game.ID)
+	switch {
+	case err != nil:
+		return false, achei + ", mas não consegui fazer a primeira cópia: " + err.Error(), true
+	case r.Kind == "created" || r.Kind == "already_synced" || r.Kind == "store_decides":
+		return true, achei + " e guardei a primeira cópia.", true
+	case r.Kind == "needs_decision":
+		return false, achei + ". A pasta de sincronização já tem outra versão: abra o jogo de novo para escolher qual manter.", true
+	}
+	return false, achei + ". A primeira cópia ainda não foi feita: envie o save pela página do jogo.", true
 }
 
 // montarEngine reúne pasta de sync, saves e estado local de um jogo. pasta é o nome da pasta do

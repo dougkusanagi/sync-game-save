@@ -22,13 +22,20 @@ func (App) ReconhecerPasta(dir string) (Reconhecimento, error) {
 		if name == "" {
 			name = folder
 		}
-		return Reconhecimento{Name: name, Confidence: catalog.ConfidenceNone, Exe: catalog.GuessExe(dir), SaveCandidates: []catalog.SaveCandidate{}, Alternatives: []catalog.Hit{}}, nil
+		rec := Reconhecimento{Name: name, Confidence: catalog.ConfidenceNone, Exe: catalog.GuessExe(dir), SaveCandidates: []catalog.SaveCandidate{}, Alternatives: []catalog.Hit{}}
+		comSavesDoMotor(&rec, dir, core.SystemEnv(dir))
+		return rec, nil
 	}
 	if err != nil {
 		return Reconhecimento{}, err
 	}
 	defer cat.Close()
-	return cat.Recognize(dir, core.SystemEnv(dir), runtime.GOOS == "windows")
+	env := core.SystemEnv(dir)
+	rec, err := cat.Recognize(dir, env, runtime.GOOS == "windows")
+	if err == nil {
+		comSavesDoMotor(&rec, dir, env)
+	}
+	return rec, err
 }
 
 func (App) ConverterCaminho(path string) string {

@@ -41,6 +41,7 @@ flowchart LR
 - **Biblioteca** (`internal/library`): `library.db` deste PC (jogos, configurações, tempo jogado, cache de conquistas). Fica fora da pasta da nuvem.
 - **Perfil** (`internal/perfil`, `app_perfil.go`): `perfil.db` deste PC com o que vale em qualquer computador: tempo de jogo por PC e itens por jogo (a base para conquistas marcadas e notas, que ainda não têm tela). A cada minuto e depois de cada partida, junta os arquivos de `SyncGameSave/perfil/` e grava o deste PC ([ADR 0018](adr/0018-perfil-na-pasta-de-sincronizacao.md)).
 - **Lojas** (`internal/lojas`, `app_lojas.go`): lê os jogos instalados pela Steam e pela Epic, sem gravar nada nelas. O app abre esses jogos pela loja e os acompanha pela pasta de instalação ([ADR 0014](adr/0014-saves-de-jogos-de-lojas.md), [ADR 0017](adr/0017-leitura-do-launcher-novo-da-epic.md)).
+- **Descoberta do save** (`internal/catalog/motor.go`, `app_descobrir.go`, `app_steam_ficha.go`): deduz a pasta de save pelo motor do jogo ou pelo que mudou na partida, e consulta a ficha pública da Steam para saber se há Steam Cloud ([ADR 0019](adr/0019-descoberta-automatica-do-save.md)).
 - **Conquistas** (`internal/achievements`): provedores da Steam (perfil público ou chave de API) e cálculo de raridade.
 - **Controle** (`internal/gamepad`): botões viram as mesmas ações do teclado; leitura por XInput no Windows.
 - **Atualização** (`internal/atualizacao`, `cmd/assinar`): manifesto assinado com Ed25519 que o atualizador do Wails confere antes de trocar o executável.

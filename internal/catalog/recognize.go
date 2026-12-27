@@ -164,6 +164,9 @@ func ExistingCandidate(logical string, env core.Env) *SaveCandidate {
 	return &SaveCandidate{Logical: logical, Resolved: resolved, Exists: true, Files: files, Bytes: bytes, Selected: true}
 }
 
+// Small diz se a pasta tem um tamanho plausível para um save escolhido sem o usuário confirmar.
+func (c *SaveCandidate) Small() bool { return c != nil && c.Bytes <= maxSaveSuposto }
+
 func hasTag(tags, tag string) bool {
 	for _, t := range strings.Split(tags, ",") {
 		if t == tag {

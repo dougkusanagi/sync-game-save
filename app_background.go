@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"sync-game-save/internal/achievements"
@@ -80,6 +81,14 @@ func atualizarConquistasEmSegundoPlano(http achievements.HTTP) error {
 func iniciarTarefasEmSegundoPlano() {
 	go limparLogsAntigos(pastaDados(), time.Now())
 	go vigiarSaves()
+	go func() {
+		if completarBiblioteca(pastaDados()) {
+			// A interface relê a biblioteca com este aviso.
+			if app := application.Get(); app != nil {
+				app.Event.Emit("perfil-mudou", true)
+			}
+		}
+	}()
 	go vigiarPerfil()
 	go func() {
 		for {

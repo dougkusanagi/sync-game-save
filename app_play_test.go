@@ -25,6 +25,8 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(5)
 	}
+	// Nenhum teste consulta a loja de verdade.
+	enderecoFichaSteam = "http://127.0.0.1:1/"
 	os.Exit(m.Run())
 }
 

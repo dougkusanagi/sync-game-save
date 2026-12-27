@@ -26,6 +26,11 @@ func primeiroBackup(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 		return ResultadoPrimeiroBackup{Kind: "in_use"}, nil
 	}
 	defer fim()
+	return primeiroBackupReservado(dados, id)
+}
+
+// primeiroBackupReservado é o primeiro backup para quem já reservou o jogo com iniciarOperacao.
+func primeiroBackupReservado(dados string, id int64) (ResultadoPrimeiroBackup, error) {
 	game, eng, err := engineDoId(dados, id)
 	if err != nil {
 		return ResultadoPrimeiroBackup{}, err

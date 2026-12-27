@@ -16,7 +16,9 @@ As artes de cada jogo (capa, fundo, logo e capa vertical) vêm da Steam CDN. Qua
 
 A Central rápida (tecla F1 ou R3 no controle) mostra o estado real de cada jogo, envia os saves que mudaram neste PC (“Sincronizar tudo agora”, sem restaurar nem trocar versões), ajusta o volume e fecha o app, só quando nenhum jogo está aberto ou sincronizando.
 
-Na tela de adicionar jogo, além de escolher pastas ou arquivos individuais de save, o app exibe o tamanho encontrado em cada caminho e avisa quando o catálogo indica dados no Registro do Windows (ainda não sincronizados). Quando o catálogo não indica onde o jogo salva, o botão “Descobrir onde o jogo salva” abre o jogo, espera ele fechar e lista as pastas com arquivos novos ou alterados, ignorando caches e logs. O caminho só entra no jogo após a sua confirmação; nada é salvo por conta própria.
+Na tela de adicionar jogo, além de escolher pastas ou arquivos individuais de save, o app exibe o tamanho encontrado em cada caminho e avisa quando o catálogo indica dados no Registro do Windows (ainda não sincronizados). Quando o catálogo não indica onde o jogo salva, o botão “Descobrir onde o jogo salva” abre o jogo, espera ele fechar e lista as pastas com arquivos novos ou alterados, ignorando caches e logs. Nessa tela, o caminho só entra no jogo após a sua confirmação.
+
+Se um jogo da biblioteca ficar sem pasta de save, o app tenta descobri-la sozinho: pelos arquivos do motor do jogo (GameMaker, Unity ou Unreal) ou, depois da partida, por uma pasta com o nome exato do jogo que acabou de ser gravada. Ele avisa, guarda a primeira cópia e nunca troca uma pasta que você indicou ([ADR 0019](docs/adr/0019-descoberta-automatica-do-save.md)).
 
 Quando o save mudou neste PC e também na pasta de sincronização, o diálogo de conflito mostra a data de alteração, a quantidade de arquivos, o tamanho e o PC de origem de cada lado, mantendo o outro guardado em backup. O app também pergunta quando o save sumiu deste PC e quando o serviço de nuvem criou uma cópia de conflito ([ADR 0012](docs/adr/0012-base-ligada-a-pasta-e-conflitos-do-servico-de-nuvem.md)). Renomear um jogo não muda a pasta dele na nuvem.
 
@@ -36,7 +38,7 @@ O tempo de jogo é somado entre os PCs que usam a mesma pasta de sincronização
 
 Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instalados por essas lojas (só no Windows; na Epic, tanto no launcher novo quanto no antigo). Use **Importar todos** para adicionar de uma vez os jogos reconhecidos das duas lojas. Para incluir jogos fora do catálogo, marque **Incluir não reconhecidos** após revisar a lista, que pode conter programas. Abra a importação novamente após instalar jogos novos. O app verifica as duas lojas a cada abertura e preserva os cadastros existentes. Os jogos importados abrem pela própria loja. Quem sincroniza o save depende do jogo:
 
-- **A loja tem o save na nuvem dela:** a loja sincroniza. O app só guarda uma cópia depois de cada partida e nunca troca o save ao abrir. Vale também quando não dá para saber.
+- **A loja tem o save na nuvem dela:** a loja sincroniza. O app só guarda uma cópia depois de cada partida e nunca troca o save ao abrir. Vale também quando não dá para saber. Na Steam, a ficha pública do jogo na loja ajuda a decidir.
 - **A loja não tem:** o app sincroniza, como nos demais jogos.
 
 A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que já estava na biblioteca pode ser ligado à loja na mesma tela ([ADR 0014](docs/adr/0014-saves-de-jogos-de-lojas.md)).
@@ -44,6 +46,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 ### Limites conhecidos
 
 - Saves guardados no Registro do Windows não são sincronizados; o app só avisa.
+- A descoberta automática do save foi conferida com jogos GameMaker e Unity instalados. A de jogos Unreal só tem teste automatizado.
 - O progresso das conquistas vem da conta da Steam. O app ainda não lê o da Epic Games: esses jogos não mostram contagem.
 - Emuladores e Steam Deck não são suportados.
 - O app não percebe se você desligou o Steam Cloud de um jogo; nesse caso, escolha "Sync Game Save" em Editar jogo.

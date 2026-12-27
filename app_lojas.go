@@ -312,6 +312,14 @@ func (App) JogosDasLojas() (JogosDasLojas, error) {
 		return out, err
 	}
 	_, conta := contaSteamLocal()
+	// O catálogo não conhece todos os jogos: a ficha da loja completa. Um pedido só para todos.
+	var ids []uint64
+	for _, a := range achados {
+		if id, err := strconv.ParseUint(a.ID, 10, 64); err == nil && a.Loja == lojas.Steam {
+			ids = append(ids, id)
+		}
+	}
+	naLoja := fichasSteam(ids...)
 	for _, a := range achados {
 		j, err := prepararJogoDaLoja(cat, a)
 		if err != nil {
@@ -321,6 +329,14 @@ func (App) JogosDasLojas() (JogosDasLojas, error) {
 			j.Nuvem = "sim"
 		} else if j.Nuvem == "desconhecida" && a.Nuvem != "" {
 			j.Nuvem = a.Nuvem
+		}
+		if a.Loja == lojas.Steam && j.Nuvem != "sim" {
+			id, _ := strconv.ParseUint(a.ID, 10, 64)
+			if f, ok := naLoja[id]; ok && f.Nuvem {
+				j.Nuvem = "sim"
+			} else if ok {
+				j.Nuvem = "nao"
+			}
 		}
 		// Na dúvida, a loja cuida do save: assim o app nunca disputa o arquivo com ela.
 		j.Loja.Cloud = library.CloudStore
@@ -375,6 +391,7 @@ func prepararJogoDaLoja(cat *catalog.Catalog, a lojas.Jogo) (JogoDaLoja, error) 
 			rec.SaveCandidates = append([]catalog.SaveCandidate{*c}, rec.SaveCandidates...)
 		}
 	}
+	comSavesDoMotor(rec, a.Pasta, env)
 	semRepetidos(rec.SaveCandidates)
 	if a.Exe != "" {
 		rec.Exe = &a.Exe
