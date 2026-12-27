@@ -837,6 +837,8 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
   await page.goto(`${BASE}?cenario=jogos`);
   await page.getByRole("heading", { name: "Vamos guardar seus saves com segurança" }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Rogue Legacy" }).count(), 0);
+  // Os pedidos da própria abertura precisam terminar antes de a contagem começar.
+  await page.waitForLoadState("networkidle");
   testePonte = true;
   const resultado = await page.evaluate(async () => {
     const ponte = await import("/src/api.ts");
