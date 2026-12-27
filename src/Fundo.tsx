@@ -66,21 +66,22 @@ export function Fundo({ jogo }: { jogo: Game | null }) {
   const hero = useArte(jogo, "hero");
   const capa = useArte(jogo, "header");
   const src = hero ?? capa;
-  const [camadas, setCamadas] = useState<Camada[]>([]);
-  const [pronta, setPronta] = useState<string | null>(null);
+  // Uma imagem que continua na tela não carrega de novo: por isso, guarda-se quais já carregaram.
+  const [{ camadas, prontas }, setFundo] = useState<{ camadas: Camada[]; prontas: string[] }>({ camadas: [], prontas: [] });
   useEffect(() => {
-    if (!src) {
-      setCamadas([]);
-      setPronta(null);
-      return;
-    }
-    setCamadas((l) => [...l.filter((c) => c.src !== src).slice(-1), { src, larga: src === hero }]);
+    setFundo((f) => {
+      if (!src) return { camadas: [], prontas: [] };
+      const novas = [...f.camadas.filter((c) => c.src !== src).slice(-1), { src, larga: src === hero }];
+      return { camadas: novas, prontas: f.prontas.filter((p) => novas.some((c) => c.src === p)) };
+    });
   }, [src, hero]);
+  const visivel = camadas.filter((c) => prontas.includes(c.src)).at(-1)?.src;
+  const carregou = (s: string) => setFundo((f) => ({ ...f, prontas: [...f.prontas.filter((p) => p !== s), s] }));
   return (
     <div className="fundo" aria-hidden="true">
       <div className="fundo-arte">
         {camadas.map((c) => (
-          <img key={c.src} src={c.src} alt="" data-larga={c.larga || undefined} data-pronta={pronta === c.src || undefined} onLoad={() => setPronta(c.src)} />
+          <img key={c.src} src={c.src} alt="" data-larga={c.larga || undefined} data-pronta={visivel === c.src || undefined} onLoad={() => carregou(c.src)} onError={() => carregou(c.src)} />
         ))}
       </div>
       <div className="fundo-veu" />

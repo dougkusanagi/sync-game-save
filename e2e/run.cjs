@@ -1153,6 +1153,19 @@ teste("save mais novo em outro PC aparece antes de abrir o jogo", async (page) =
   await page.locator(".hero").getByText(/PC-QUARTO enviou/).waitFor();
 });
 
+teste("fundo: voltar a um jogo já visto mostra a arte dele, e não a do anterior", async (page) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.route("**/steam/apps/**", (r) => r.fulfill({ contentType: "image/png", body: png, headers: { "access-control-allow-origin": "*" } }));
+  // Hades sem arte: o fundo do jogo anterior também não pode ficar.
+  await page.route("**/steam/apps/1145360/library_hero.jpg", (r) => r.abort());
+  await page.goto(`${BASE}?cenario=preview`);
+  const mostra = (id) => page.waitForFunction((n) => document.querySelector(".fundo-arte img[data-pronta]")?.src.includes(`/${n}/`), id);
+  for (const [nome, id] of [["Celeste", 504230], ["Rogue Legacy", 241600], ["Celeste", 504230], ["Rogue Legacy", 241600], ["Celeste", 504230], ["Rogue Legacy", 241600], ["Hades", 1145360], ["Celeste", 504230]]) {
+    await destacar(page, new RegExp(`^${nome}`));
+    await mostra(id);
+  }
+});
+
 teste("editar jogo salva nome e caminhos de save", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await destacar(page, /^Rogue Legacy/);
