@@ -3,6 +3,7 @@ import type { Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
 import { emConflito, infoSync, type EstadoCard } from "../estadoSync";
 import { duracao, haQuanto } from "../format";
+import { useTomDoLogo } from "../Fundo";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
 import { NOME_PLATAFORMA, Origem, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
@@ -44,9 +45,10 @@ export function TituloDoJogo({ jogo }: { jogo: Game }) {
   const logo = useArte(jogo, "logo");
   const [pronto, setPronto] = useState<string | null>(null);
   const comLogo = !!logo && pronto === logo;
+  const tom = useTomDoLogo(logo);
   return (
     <div className="hero-logo">
-      {logo && <img src={logo} alt="" hidden={!comLogo} onLoad={() => setPronto(logo)} onError={() => setPronto(null)} />}
+      {logo && <img src={logo} alt="" data-tom={tom ?? undefined} hidden={!comLogo} onLoad={() => setPronto(logo)} onError={() => setPronto(null)} />}
       <h1 className={`hero-title${comLogo ? " sr-only" : ""}`}>{jogo.name}</h1>
     </div>
   );

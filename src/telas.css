@@ -32,6 +32,54 @@
 	initial-value: #1c1838;
 }
 
+@property --veu-lado-e {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-lado-c {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-esq-e {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-esq-c {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-meio-e {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-dir-e {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-meio-c {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
+@property --veu-dir-c {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 80%;
+}
+
 .app {
 	/* O tema escuro recebe a cor do jogo quase cheia; o claro, só um tom. */
 	--amb: light-dark(color-mix(in srgb, var(--amb-cor) 13%, var(--sgs-bg)), color-mix(in srgb, var(--amb-cor) 52%, var(--sgs-bg)));
@@ -40,12 +88,27 @@
 	--vidro: color-mix(in srgb, var(--sgs-text) 11%, transparent);
 	--vidro-forte: color-mix(in srgb, var(--sgs-text) 20%, transparent);
 	background: radial-gradient(90rem 50rem at 85% 0%, color-mix(in srgb, var(--amb-cor) 45%, transparent), transparent) var(--amb);
-	transition: --amb-cor 700ms ease;
+	/* Véu de cada parte da arte, com a força do tema em uso. */
+	--veu-lado: light-dark(color-mix(in srgb, var(--amb) var(--veu-lado-c), transparent), color-mix(in srgb, var(--amb) var(--veu-lado-e), transparent));
+	--veu-esq: light-dark(color-mix(in srgb, var(--amb) var(--veu-esq-c), transparent), color-mix(in srgb, var(--amb) var(--veu-esq-e), transparent));
+	--veu-dir: light-dark(color-mix(in srgb, var(--amb) var(--veu-dir-c), transparent), color-mix(in srgb, var(--amb) var(--veu-dir-e), transparent));
+	--veu-meio: light-dark(color-mix(in srgb, var(--amb) var(--veu-meio-c), transparent), color-mix(in srgb, var(--amb) var(--veu-meio-e), transparent));
+	transition:
+		--amb-cor 700ms ease,
+		--veu-lado-e 700ms ease,
+		--veu-lado-c 700ms ease,
+		--veu-esq-e 700ms ease,
+		--veu-esq-c 700ms ease,
+		--veu-dir-e 700ms ease,
+		--veu-dir-c 700ms ease,
+		--veu-meio-e 700ms ease,
+		--veu-meio-c 700ms ease;
 }
 
 .fundo {
 	position: absolute;
 	inset: 0;
+	isolation: isolate;
 	overflow: hidden;
 }
 
@@ -85,16 +148,36 @@
 	transform: none;
 }
 
+/* Uma sombra na cor do fundo apaga os traços finos da arte só em volta das letras. */
+:is(.topbar, .hero-meta, .btn-glass, .home .plataformas) {
+	text-shadow:
+		0 0 0.3rem var(--amb),
+		0 0 0.7rem var(--amb);
+}
+
+/*
+ * O véu tinge a arte em vez de cobri-la: no tema escuro ele multiplica (escurece os claros) e no claro faz o inverso
+ * (clareia os escuros). O desenho continua nítido, sem parecer neblina. A força vem da própria arte: veusDaArte().
+ */
 .fundo-veu {
 	position: absolute;
 	inset: 0;
 	background:
-		linear-gradient(90deg, color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 72%, transparent) 30%, transparent 62%),
-		linear-gradient(color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 76%, transparent) 5.8rem, transparent 13rem);
+		radial-gradient(44% 19rem at 8% 0, var(--veu-esq) 46%, color-mix(in srgb, var(--veu-esq) 72%, transparent) 60%, color-mix(in srgb, var(--veu-esq) 34%, transparent) 76%, color-mix(in srgb, var(--veu-esq) 9%, transparent) 90%, transparent),
+		radial-gradient(44% 19rem at 92% 0, var(--veu-dir) 46%, color-mix(in srgb, var(--veu-dir) 72%, transparent) 60%, color-mix(in srgb, var(--veu-dir) 34%, transparent) 76%, color-mix(in srgb, var(--veu-dir) 9%, transparent) 90%, transparent),
+		radial-gradient(66% 78% at 0 78%, var(--veu-lado) 52%, color-mix(in srgb, var(--veu-lado) 72%, transparent) 64%, color-mix(in srgb, var(--veu-lado) 34%, transparent) 78%, color-mix(in srgb, var(--veu-lado) 9%, transparent) 91%, transparent);
+	mix-blend-mode: multiply;
 }
 
+@container style(--sgs-color-scheme: light) {
+	.fundo-veu {
+		mix-blend-mode: screen;
+	}
+}
+
+/* Aqui há texto na largura toda, inclusive sobre a parte da arte sem véu. */
 .app[data-tela="jogo"] .fundo-arte {
-	opacity: 0.42;
+	opacity: 0.26;
 }
 
 .app:is([data-tela="biblioteca"], [data-tela="conquistas"]) .fundo-arte {
@@ -360,8 +443,21 @@
 	max-height: 10rem;
 	object-fit: contain;
 	object-position: left bottom;
-	/* Há logos brancos e pretos: um contorno na cor oposta ao fundo mantém os dois legíveis. */
-	filter: drop-shadow(0 0 0.12rem light-dark(rgb(0 0 0 / 0.75), rgb(255 255 255 / 0.6))) drop-shadow(0 0.25rem 1.2rem light-dark(transparent, rgb(0 0 0 / 0.4)));
+	/* A sombra na cor do fundo separa o logo da arte. No tema claro, um contorno fino segura as partes brancas. */
+	filter: drop-shadow(0 0 0.12rem light-dark(rgb(0 0 0 / 0.75), transparent)) drop-shadow(0 0 1.1rem color-mix(in srgb, var(--amb) 70%, transparent));
+}
+
+/* Um logo do mesmo tom do fundo sumiria: ele troca o claro pelo escuro e mantém os matizes. */
+@container style(--sgs-color-scheme: dark) {
+	.hero-logo img[data-tom="escuro"] {
+		filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 1.1rem color-mix(in srgb, var(--amb) 70%, transparent));
+	}
+}
+
+@container style(--sgs-color-scheme: light) {
+	.hero-logo img[data-tom="claro"] {
+		filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 1.1rem color-mix(in srgb, var(--amb) 70%, transparent));
+	}
 }
 
 .hero-title {
@@ -1577,9 +1673,8 @@
 	}
 
 	.fundo-veu {
-		background:
-			linear-gradient(0deg, var(--amb) 42%, color-mix(in srgb, var(--amb) 55%, transparent) 60%, transparent 85%),
-			linear-gradient(color-mix(in srgb, var(--amb) 92%, transparent), color-mix(in srgb, var(--amb) 76%, transparent) 4.25rem, transparent 11rem);
+		background: var(--veu-meio);
+		mask-image: linear-gradient(#000 4.6rem, rgb(0 0 0 / 0.72) 6.5rem, rgb(0 0 0 / 0.34) 8.8rem, rgb(0 0 0 / 0.09) 11rem, transparent 13rem);
 	}
 
 	.home {

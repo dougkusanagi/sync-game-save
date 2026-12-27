@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, aoMudarEstadoDoJogo, aoMudarPerfil, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoConquistas, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { Marca } from "./Marca";
-import { Fundo, useCorDoJogo } from "./Fundo";
+import { Fundo, useAmbiente } from "./Fundo";
 import { daPlataforma, plataformasCom, type PlataformaLib } from "./Plataforma";
 import { useArte } from "./useCapa";
 import { GLYPHS } from "./nav/input.js";
@@ -85,7 +85,7 @@ export default function App() {
   const destaque = (escolhido && (tela !== "inicio" || daAba.some((j) => j.id === escolhido.id)) ? escolhido : jogosDoInicio(daAba, null)[0]) ?? null;
   const heroFundo = useArte(destaque, "hero");
   const capaFundo = useArte(destaque, "header");
-  const cor = useCorDoJogo(heroFundo ?? capaFundo, destaque ? corDoNome(destaque.name) : "hsl(255 40% 26%)");
+  const ambiente = useAmbiente(heroFundo ?? capaFundo, destaque ? corDoNome(destaque.name) : "hsl(255 40% 26%)");
   const acoes = useRef<(acao: string) => void>(() => {});
 
   const [imersivo, setImersivo] = useState(false);
@@ -565,7 +565,7 @@ export default function App() {
   const telaDaAba = tela === "jogo" ? origem : tela;
 
   return (
-    <div ref={raiz} className="app" data-tela={tela} data-input={dispositivo} data-imersivo={imersivo || undefined} style={{ "--amb-cor": cor } as CSSProperties} data-descanso={descansando || undefined} data-sem-mouse={(imersivo && semMouse) || undefined}>
+    <div ref={raiz} className="app" data-tela={tela} data-input={dispositivo} data-imersivo={imersivo || undefined} style={ambiente} data-descanso={descansando || undefined} data-sem-mouse={(imersivo && semMouse) || undefined}>
       <Fundo jogo={destaque} />
 
       <header className="topbar">

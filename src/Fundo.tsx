@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Game } from "./api";
-import { corDoFundo } from "./cor";
+import { corDoFundo, tomDoLogo, veusDaArte } from "./cor";
 import { useArte } from "./useCapa";
 
-const cores = new Map<string, string>();
-
-/** Lê a cor principal da arte, numa cópia minúscula. Sem permissão para ler os pontos, fica a cor do nome. */
-function lerCor(src: string): Promise<string | null> {
+/** Lê os pontos de uma cópia pequena da imagem. Sem permissão para ler, devolve null. */
+function lerPontos(src: string, largura: number, altura: number): Promise<Uint8ClampedArray | null> {
   return new Promise((ok) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -14,12 +12,13 @@ function lerCor(src: string): Promise<string | null> {
     img.onload = () => {
       try {
         const tela = document.createElement("canvas");
-        tela.width = 32;
-        tela.height = 12;
+        tela.width = largura;
+        tela.height = altura;
         const c = tela.getContext("2d");
         if (!c) return ok(null);
-        c.drawImage(img, 0, 0, 32, 12);
-        ok(corDoFundo(c.getImageData(0, 0, 32, 12).data));
+        c.imageSmoothingQuality = "high";
+        c.drawImage(img, 0, 0, largura, altura);
+        ok(c.getImageData(0, 0, largura, altura).data);
       } catch {
         ok(null);
       }
@@ -28,23 +27,37 @@ function lerCor(src: string): Promise<string | null> {
   });
 }
 
-/** Cor do jogo, que pinta a tela inteira. O tema decide se ela aparece escura ou clara. */
-export function useCorDoJogo(src: string | null, reserva: string): string {
-  const [cor, setCor] = useState<string | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    setCor(src ? (cores.get(src) ?? null) : null);
-    if (src && !cores.has(src))
-      void lerCor(src).then((c) => {
-        if (c) cores.set(src, c);
-        if (vivo) setCor(c);
-      });
-    return () => {
-      vivo = false;
-    };
-  }, [src]);
-  return cor ?? reserva;
+/** Cria um hook que resume uma imagem e guarda o resultado, para voltar a um jogo sem ler de novo. */
+function criarLeitura<T>(largura: number, altura: number, resumir: (pontos: Uint8ClampedArray) => T) {
+  const lidos = new Map<string, T>();
+  return function useLeitura(src: string | null): T | null {
+    const [valor, setValor] = useState<T | null>(null);
+    useEffect(() => {
+      let vivo = true;
+      setValor(src ? (lidos.get(src) ?? null) : null);
+      if (src && !lidos.has(src))
+        void lerPontos(src, largura, altura).then((p) => {
+          if (!p) return;
+          const r = resumir(p);
+          lidos.set(src, r);
+          if (vivo) setValor(r);
+        });
+      return () => {
+        vivo = false;
+      };
+    }, [src]);
+    return valor;
+  };
 }
+
+const useLeituraDaArte = criarLeitura(128, 48, (p) => ({ "--amb-cor": corDoFundo(p), ...veusDaArte(p, 128) }));
+
+/** Cor do jogo e força do véu sobre a arte, em variáveis de CSS. O tema decide se a cor aparece escura ou clara. */
+export function useAmbiente(src: string | null, reserva: string): CSSProperties {
+  return (useLeituraDaArte(src) ?? { "--amb-cor": reserva }) as CSSProperties;
+}
+
+export const useTomDoLogo = criarLeitura(96, 48, tomDoLogo);
 
 type Camada = { src: string; larga: boolean };
 
