@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 
 	"sync-game-save/internal/achievements"
@@ -128,4 +129,54 @@ func conquistasDoJogo(id int64, forcar bool, http achievements.HTTP, agora int64
 		aviso = &msg
 	}
 	return novaVista(set, agora, false, aviso), nil
+}
+
+// ResumoConquistas é o progresso guardado de um jogo, para as telas que mostram vários de uma vez.
+type ResumoConquistas struct {
+	ID            int64 `json:"id"`
+	Unlocked      int   `json:"unlocked"`
+	Total         int   `json:"total"`
+	ProgressKnown bool  `json:"progress_known"`
+	FetchedAt     int64 `json:"fetched_at"`
+	// Recentes traz as últimas desbloqueadas com data conhecida, da mais nova para a mais antiga.
+	Recentes []achievements.Achievement `json:"recentes"`
+}
+
+const maximoRecentes = 6
+
+// ResumosConquistas lê só o que já está guardado neste PC. Não usa a rede.
+func (App) ResumosConquistas() ([]ResumoConquistas, error) {
+	lib, err := abrirBiblioteca()
+	if err != nil {
+		return nil, err
+	}
+	defer lib.Close()
+	jogos, err := lib.List()
+	if err != nil {
+		return nil, err
+	}
+	resumos := []ResumoConquistas{}
+	for _, g := range jogos {
+		cache, err := lib.AchievementsCache(g.ID)
+		if err != nil {
+			return nil, err
+		}
+		var set achievements.Set
+		if cache == nil || json.Unmarshal([]byte(cache.JSON), &set) != nil {
+			continue
+		}
+		recentes := []achievements.Achievement{}
+		for _, a := range set.Achievements {
+			if a.Unlocked && a.UnlockTime != nil {
+				recentes = append(recentes, a)
+			}
+		}
+		sort.SliceStable(recentes, func(i, j int) bool { return *recentes[i].UnlockTime > *recentes[j].UnlockTime })
+		soma := set.Summary()
+		resumos = append(resumos, ResumoConquistas{
+			ID: g.ID, Unlocked: soma.Unlocked, Total: soma.Total, ProgressKnown: set.ProgressKnown, FetchedAt: cache.FetchedAt,
+			Recentes: recentes[:min(len(recentes), maximoRecentes)],
+		})
+	}
+	return resumos, nil
 }

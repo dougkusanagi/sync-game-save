@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -193,6 +194,31 @@ func TestConquistasUsamCacheComErroEPerfilPrivado(t *testing.T) {
 	// A conta do jogo completo conta nos marcos do HUB.
 	if h, _ := app.ConquistasHub(); h.JogosCompletos != 1 {
 		t.Fatal(h)
+	}
+}
+
+func TestResumosConquistasLeSoOGuardado(t *testing.T) {
+	t.Setenv("SGS_DATA_DIR", t.TempDir())
+	app := App{}
+	id, _ := app.AdicionarJogo(library.NewGame{Name: "Com cache", Exe: "x.exe"})
+	estragado, _ := app.AdicionarJogo(library.NewGame{Name: "Cache estragado", Exe: "y.exe"})
+	app.AdicionarJogo(library.NewGame{Name: "Sem cache", Exe: "z.exe"})
+	set := achievements.Set{ProgressKnown: true, Achievements: []achievements.Achievement{{ID: "bloqueada"}, {ID: "sem-data", Unlocked: true}}}
+	for i := uint64(1); i <= 8; i++ {
+		set.Achievements = append(set.Achievements, achievements.Achievement{ID: itoa(int64(i)), Unlocked: true, UnlockTime: &i})
+	}
+	bruto, _ := json.Marshal(set)
+	lib, _ := abrirBiblioteca()
+	lib.SaveAchievements(id, string(bruto), 1000)
+	lib.SaveAchievements(estragado, "{", 1000)
+	lib.Close()
+
+	r, err := app.ResumosConquistas()
+	if err != nil || len(r) != 1 || r[0].ID != id || r[0].Unlocked != 9 || r[0].Total != 10 || !r[0].ProgressKnown || r[0].FetchedAt != 1000 {
+		t.Fatal(r, err)
+	}
+	if len(r[0].Recentes) != maximoRecentes || r[0].Recentes[0].ID != "8" || r[0].Recentes[5].ID != "3" {
+		t.Fatal(r[0].Recentes)
 	}
 }
 
