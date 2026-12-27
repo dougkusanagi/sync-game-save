@@ -1106,9 +1106,9 @@ teste("tela cheia: F11, Start e o menu alternam", async (page) => {
 
 teste("tela cheia: descansa sem uso e o primeiro botão só acorda", async (page) => {
   const apertar = await comControle(page);
-  await page.goto(`${BASE}?cenario=preview&descanso=900`);
+  await page.goto(`${BASE}?cenario=preview&descanso=2500`);
   await page.waitForSelector(".cap");
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(3000);
   assert.equal(await page.locator(".descanso").count(), 0, "em janela não há tela de descanso");
   await apertar(9);
   await page.locator(".descanso").waitFor();
@@ -1119,7 +1119,7 @@ teste("tela cheia: descansa sem uso e o primeiro botão só acorda", async (page
   assert.equal(await page.locator(".hero").getByRole("button", { name: "Jogar" }).isEnabled(), true, "o botão que acorda não abre o jogo");
   await page.keyboard.press("F1");
   await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(3000);
   assert.equal(await page.locator(".descanso").count(), 0, "um diálogo aberto impede o descanso");
 });
 

@@ -111,16 +111,22 @@ async function destacar(page, nome) {
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`Rolagem horizontal inesperada: ${nome}`);
       await page.screenshot({ path: path.join(pasta, `${nome}.png`) });
     }
-    const chamadasDialogo = [];
-    await page.route("**/wails/runtime", async (route) => {
-      const request = route.request().postDataJSON();
-      if (request.object === 5) chamadasDialogo.push(request);
-      if (request.object === 5 && request.method === 4) await route.fulfill({ json: request.args.Title.includes("executável") ? executavel : request.args.Title.includes("onde o jogo guarda o save") ? saveDir : nuvem });
-      else await route.continue();
-    });
+    // Responde pelos seletores nativos dentro da página. O page.route às vezes não intercepta os pedidos do
+    // WebView2, e aí o seletor de verdade abre e trava o teste.
+    await page.evaluate(({ executavel, saveDir, nuvem }) => {
+      window.__dialogos = [];
+      const buscar = window.fetch;
+      window.fetch = (url, opcoes) => {
+        const pedido = String(url).includes("/wails/runtime") && opcoes?.body ? JSON.parse(opcoes.body) : null;
+        if (pedido?.object !== 5 || pedido.method !== 4) return buscar(url, opcoes);
+        window.__dialogos.push(pedido);
+        const titulo = pedido.args.Title;
+        return Promise.resolve(Response.json(titulo.includes("executável") ? executavel : titulo.includes("onde o jogo guarda o save") ? saveDir : nuvem));
+      };
+    }, { executavel, saveDir, nuvem });
     await page.getByRole("button", { name: "Escolher a pasta" }).click();
     await page.getByRole("button", { name: "Escolher pasta…" }).click();
-    await page.getByText("Pasta pronta").waitFor({ timeout: 10000 }).catch(async (err) => { throw new Error(`${err.message} Tela: ${(await page.locator("body").innerText()).slice(0, 500)}; diálogos: ${JSON.stringify(chamadasDialogo)}`); });
+    await page.getByText("Pasta pronta").waitFor({ timeout: 10000 }).catch(async (err) => { throw new Error(`${err.message} Tela: ${(await page.locator("body").innerText()).slice(0, 500)}; diálogos: ${JSON.stringify(await page.evaluate(() => window.__dialogos))}`); });
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByLabel("Nome deste PC").fill("PC-TESTE");
     await page.getByRole("button", { name: "Concluir" }).click();
