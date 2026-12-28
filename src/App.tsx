@@ -13,12 +13,13 @@ import { som } from "./som";
 import { precisaDeAtencao, textoDoEnvio, type EstadoCard } from "./estadoSync";
 import { acharTema, aplicarTema, revelarTema } from "./temas";
 import { AddGame } from "./screens/AddGame";
-import { Biblioteca, type FiltroLib, type OrdemLib } from "./screens/Biblioteca";
+import { Biblioteca, type FiltroLib } from "./screens/Biblioteca";
 import { Central } from "./screens/Central";
 import { Conquistas } from "./screens/Conquistas";
 import { ConquistasHub } from "./screens/ConquistasHub";
 import { Conflito, Configuracoes, EditarJogo, PararJogo, Remover, SemSync, Sobre, Travado, Versoes } from "./screens/Dialogos";
 import { jogosDoInicio } from "./inicio";
+import { guardarOrdem, lerOrdem, type Instalacao, type OrdemLib } from "./ordem";
 import { corDoNome, Inicio } from "./screens/Inicio";
 import { Jogo } from "./screens/Jogo";
 import { Menu, type ItemDoMenu } from "./screens/Menu";
@@ -79,7 +80,8 @@ export default function App() {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroLib>("todos");
   const [plataforma, setPlataforma] = useState<PlataformaLib>("todas");
-  const [ordem, setOrdem] = useState<OrdemLib>("nome");
+  const [ordem, setOrdem] = useState<OrdemLib>(lerOrdem);
+  const [instalacoes, setInstalacoes] = useState<Record<number, Instalacao>>({});
   const ultimaTroca = useRef(0);
   const [dispositivo, setDispositivo] = useState<"keyboard" | "xbox" | "ps">("keyboard");
   // A plataforma escolhida pode ter perdido o último jogo.
@@ -150,6 +152,20 @@ export default function App() {
       vivo = false;
     };
   }, [ids, lerResumos]);
+
+  // O tamanho e a data de instalação só servem à Biblioteca, e ler as pastas pode demorar.
+  const naBiblioteca = tela === "biblioteca";
+  useEffect(() => {
+    if (!naBiblioteca || !ids) return;
+    let vivo = true;
+    api.instalacoes().then(
+      (l) => vivo && setInstalacoes(Object.fromEntries((l ?? []).map((i) => [i.id, i]))),
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [naBiblioteca, ids]);
 
   useEffect(() => {
     const tirar = [aoMudarSaves(() => void carregar()), aoMudarPerfil(() => void carregar()), aoMudarTelaCheia(setImersivo)];
@@ -663,7 +679,11 @@ export default function App() {
             ordem={ordem}
             onBusca={setBusca}
             onFiltro={setFiltro}
-            onOrdem={setOrdem}
+            onOrdem={(o) => {
+              setOrdem(o);
+              guardarOrdem(o);
+            }}
+            instalacoes={instalacoes}
             onAbrir={verJogo}
             onDestacar={setDestaque}
             onAdicionar={() => abrir({ tipo: "adicionar" })}

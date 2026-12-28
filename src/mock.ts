@@ -485,6 +485,9 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       estado = { ...estado, steamgriddb_configurada: chave !== "" };
       return r(undefined);
     }
+    case "instalacoes":
+      // O jogo 4 fica sem dados, como um jogo que não está mais instalado.
+      return r(jogos.filter((j) => j.id !== 4).map((j) => ({ id: j.id, bytes: ((j.id * 37) % 23) * 1.3e9 + 4e8, instalado_em: agora0 - ((j.id * 5) % 11) * 86400 })));
     case "conquistas_hub":
       return r(conquistasHub());
     case "temas":

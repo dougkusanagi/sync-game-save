@@ -30,6 +30,8 @@ type Jogo struct {
 	Exe string
 	// Nuvem é o que a própria loja informa sobre guardar o save: "sim", "nao" ou vazio, se não informa.
 	Nuvem string
+	// Tamanho é o espaço em disco, em bytes; 0 quando a loja não informa.
+	Tamanho int64
 }
 
 // JogosSteam lista os jogos instalados em todas as bibliotecas da Steam.
@@ -116,7 +118,8 @@ func jogoSteam(biblioteca, manifesto string) (Jogo, bool) {
 	if !ehPasta(dir) {
 		return Jogo{}, false
 	}
-	return Jogo{Loja: Steam, ID: id, Nome: nome, Pasta: dir}, true
+	tamanho, _ := strconv.ParseInt(app.texto("sizeondisk"), 10, 64)
+	return Jogo{Loja: Steam, ID: id, Nome: nome, Pasta: dir, Tamanho: max(0, tamanho)}, true
 }
 
 // AppidValido confere o identificador antes de usá-lo em caminhos e endereços.
@@ -145,6 +148,34 @@ func UsaSteamCloud(raiz, conta, appid string) bool {
 		}
 	}
 	return false
+}
+
+// Uso é quanto e quando a conta jogou, segundo a loja.
+type Uso struct{ UltimaVez, Segundos int64 }
+
+// UsoSteam lê o tempo de jogo que a Steam mostra na biblioteca dela, por número do jogo.
+func UsoSteam(raiz, conta string) map[string]Uso {
+	out := map[string]Uso{}
+	if raiz == "" || conta == "" {
+		return out
+	}
+	bruto, err := os.ReadFile(filepath.Join(raiz, "userdata", conta, "config", "localconfig.vdf"))
+	if err != nil {
+		return out
+	}
+	apps := lerVDF(string(bruto)).bloco("userlocalconfigstore").bloco("software").bloco("valve").bloco("steam").bloco("apps")
+	for id, v := range apps {
+		app, ok := v.(vdf)
+		if !ok {
+			continue
+		}
+		ultima, _ := strconv.ParseInt(app.texto("lastplayed"), 10, 64)
+		minutos, _ := strconv.ParseInt(app.texto("playtime"), 10, 64)
+		if ultima > 0 || minutos > 0 {
+			out[id] = Uso{UltimaVez: max(0, ultima), Segundos: max(0, minutos) * 60}
+		}
+	}
+	return out
 }
 
 // ContaSteam converte o SteamID64 no número usado pela pasta userdata.

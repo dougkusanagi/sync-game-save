@@ -15,6 +15,9 @@ export type Game = {
   playtime_secs: number;
   last_played_at: number | null;
   loja?: Loja;
+  /** O que a Steam registrou, com partidas abertas fora do app. Não decide nada sobre o save. */
+  jogado_na_loja?: number;
+  tempo_na_loja?: number;
   /** Comparação real com a pasta de sincronização. Falta enquanto o app ainda não conferiu. */
   save?: EstadoSave;
 };
@@ -190,6 +193,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       arte_do_jogo: { metodo: "ArteDoJogo", argumentos: [args?.id, args?.tipo] },
       conquistas: { metodo: "Conquistas", argumentos: [args?.id, args?.forcar ?? null] },
       resumos_conquistas: { metodo: "ResumosConquistas", argumentos: [] },
+      instalacoes: { metodo: "Instalacoes", argumentos: [] },
       conquistas_hub: { metodo: "ConquistasHub", argumentos: [] },
       definir_credenciais_steam: { metodo: "DefinirCredenciaisSteam", argumentos: [args?.chave, args?.steamId] },
       definir_chave_steamgriddb: { metodo: "DefinirChaveSteamGridDB", argumentos: [args?.chave] },
@@ -279,6 +283,7 @@ export const api = {
   resolverConflito: (id: number, escolha: "local" | "nuvem") => call<void>("resolver_conflito", { id, escolha }),
   abrirBackups: (id: number) => call<void>("abrir_backups", { id }),
   resumosConquistas: () => call<ResumoConquistas[]>("resumos_conquistas"),
+  instalacoes: () => call<{ id: number; bytes: number; instalado_em: number }[]>("instalacoes"),
   conquistasHub: () => call<ConquistasHub>("conquistas_hub"),
   temas: () => call<Temas>("temas"),
   definirTema: (id: string) => call<Temas>("definir_tema", { id }),

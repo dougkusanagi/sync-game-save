@@ -35,6 +35,9 @@ type Game struct {
 	PlaytimeSecs int64    `json:"playtime_secs"`
 	LastPlayedAt *int64   `json:"last_played_at"`
 	Store        *Store   `json:"loja,omitempty"`
+	// O que a loja registrou, com partidas abertas fora do app. Não fica no banco nem decide a sincronização.
+	StorePlayedAt *int64 `json:"jogado_na_loja,omitempty"`
+	StorePlaySecs int64  `json:"tempo_na_loja,omitempty"`
 }
 
 func gameWriteError(err error) error {

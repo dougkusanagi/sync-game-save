@@ -106,3 +106,30 @@ func TestJogosEpicIgnoraDLCEngineEInstalacaoIncompleta(t *testing.T) {
 		t.Fatal("aceitou um executável fora da pasta do jogo", jogos[0].Exe)
 	}
 }
+
+func TestUsoSteamLeTempoEUltimaPartida(t *testing.T) {
+	raiz := t.TempDir()
+	gravar(t, filepath.Join(raiz, "userdata", "1", "config", "localconfig.vdf"), `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+		"10" { "LastPlayed" "1700000000" "Playtime" "90" }
+		"20" { "LastPlayed" "0" }
+		"30" { "LastPlayed" "-5" "Playtime" "2" }
+		"40" "solto" } } } } }`)
+	uso := UsoSteam(raiz, "1")
+	if len(uso) != 2 || uso["10"] != (Uso{1700000000, 5400}) || uso["30"] != (Uso{0, 120}) {
+		t.Fatal(uso)
+	}
+	if len(UsoSteam(raiz, "2")) != 0 || len(UsoSteam("", "1")) != 0 || len(UsoSteam(raiz, "")) != 0 {
+		t.Fatal("sem o arquivo não há uso")
+	}
+}
+
+func TestJogoSteamInformaOTamanho(t *testing.T) {
+	raiz := t.TempDir()
+	gravar(t, filepath.Join(raiz, "steamapps", "libraryfolders.vdf"), `"libraryfolders" { }`)
+	gravar(t, filepath.Join(raiz, "steamapps", "appmanifest_10.acf"), `"AppState" { "appid" "10" "name" "Um" "StateFlags" "4" "installdir" "Um" "SizeOnDisk" "52428800000" }`)
+	gravar(t, filepath.Join(raiz, "steamapps", "common", "Um", "a.txt"), "x")
+	jogos, err := JogosSteam(raiz)
+	if err != nil || len(jogos) != 1 || jogos[0].Tamanho != 52428800000 {
+		t.Fatal(jogos, err)
+	}
+}

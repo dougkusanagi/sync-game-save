@@ -6,6 +6,7 @@ import { duracao, haQuanto } from "../format";
 import { useTomDoLogo } from "../Fundo";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
+import { tempoDeJogo, ultimaPartida } from "../ordem";
 import { NOME_PLATAFORMA, Origem, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
 import { useArte } from "../useCapa";
 import { IconeConquista } from "./Conquistas";
@@ -58,11 +59,12 @@ export function TituloDoJogo({ jogo }: { jogo: Game }) {
 /** Uma linha com o essencial: de onde veio, quanto jogou e, se estiver tudo certo, o estado do save. */
 export function DadosDoJogo({ jogo, st }: { jogo: Game; st?: EstadoCard }) {
   const s = infoSync(jogo, st);
+  const ultima = ultimaPartida(jogo);
   return (
     <div className="hero-meta">
       <Origem jogo={jogo} />
-      <span>{duracao(jogo.playtime_secs)}</span>
-      {jogo.last_played_at !== null && <span>Jogado {haQuanto(jogo.last_played_at)}</span>}
+      <span>{duracao(tempoDeJogo(jogo))}</span>
+      {ultima !== null && <span>Jogado {haQuanto(ultima)}</span>}
       {s.tom === "ok" && (
         <span className="hero-ok" role="status" title={s.detalhe}>
           <Icone nome="check" />

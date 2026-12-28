@@ -1049,7 +1049,7 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   await page.getByText("1 de 4 jogos").waitFor();
   assert.equal(await page.locator(".card-name").first().textContent(), "Celeste");
   await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Todos os jogos" });
-  await page.getByLabel("Ordenar por").selectOption({ label: "Mais tempo de jogo" });
+  await page.getByLabel("Ordenar por").selectOption({ label: "Mais jogados" });
   assert.equal(await page.locator(".card-name").first().textContent(), "Rogue Legacy");
   await page.getByRole("combobox", { name: "Estado" }).selectOption({ label: "Precisam de atenção" });
   await page.keyboard.press("Escape");
@@ -1058,6 +1058,29 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
   assert.equal(await page.getByRole("combobox", { name: "Estado" }).inputValue(), "atencao", "o filtro continua marcado ao voltar");
   assert.equal(await page.locator(".card").count(), 1);
+});
+
+teste("biblioteca: a ordem mostra o dado que a explica e fica lembrada", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("l");
+  const ordem = page.getByLabel("Ordenar por");
+  const nomes = () => page.locator(".card-name").allTextContents();
+  assert.equal(await ordem.inputValue(), "recentes");
+  assert.equal((await nomes())[0], "Animal Well");
+  assert.equal(await page.locator(".card").first().locator(".card-tempo").textContent(), "há 10 min");
+  await ordem.selectOption({ label: "Maiores no disco" });
+  const tamanhos = await page.locator(".card-tempo").allTextContents();
+  const gb = tamanhos.map((t) => Number(/^([\d,.]+) GB$/.exec(t)?.[1].replace(",", ".") ?? 0)).filter(Boolean);
+  assert.ok(gb.length > 5, tamanhos.join(" | "));
+  assert.deepEqual(gb, [...gb].sort((a, b) => b - a));
+  assert.equal((await nomes()).at(-1), "Hades", "sem o tamanho, o jogo fica no fim");
+  await page.reload();
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("l");
+  assert.equal(await ordem.inputValue(), "tamanho");
+  await ordem.selectOption({ label: "Nome (A a Z)" });
+  assert.equal((await nomes())[1], "Celeste");
 });
 
 teste("início: o cartão mostra as conquistas do jogo em destaque e abre a lista", async (page) => {

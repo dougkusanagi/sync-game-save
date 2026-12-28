@@ -10,7 +10,7 @@ As funções planejadas para a primeira geração do app estão prontas. O app u
 
 Cada jogo mostra de onde veio: Steam, Epic Games ou pasta. As abas de plataforma, no Início e na Biblioteca, filtram por essa origem; Z e X no teclado, ou LT e RT no controle, andam por elas. As abas só aparecem quando há jogos de mais de uma origem. No Início, as setas ou o primeiro clique escolhem o jogo; Enter ou o segundo clique abre.
 
-Q e E, ou LB e RB no controle, alternam entre Início, Biblioteca e Conquistas; 1, 2 e 3 vão direto a cada tela.
+Q e E, ou LB e RB no controle, alternam entre Início, Biblioteca e Conquistas; 1, 2 e 3 vão direto a cada tela. A Biblioteca ordena por última partida (padrão), instalação, tempo de jogo, conquistas, tamanho no disco ou nome, mostra em cada jogo o dado da ordem e lembra a escolha. Nos jogos da Steam, a última partida e o tempo incluem o que foi jogado fora do app.
 
 Os sons da interface são sintetizados em `src/som.ts`, sem arquivos de áudio: cada ação tem o seu som, com pequenas variações, e os que se repetem em sequência ficam mais baixos. A música ambiente é composta na hora em `src/musica.ts`: peças de cerca de 2 minutos, com acordes, arpejo e melodia que mudam de uma para a outra. O volume e o liga/desliga ficam em Configurações e na Central rápida.
 
@@ -49,6 +49,7 @@ A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que j�
 
 - Saves guardados no Registro do Windows não são sincronizados; o app só avisa.
 - A descoberta automática do save foi conferida com jogos GameMaker e Unity instalados. A de jogos Unreal só tem teste automatizado.
+- "Instalados recentemente" usa a data da pasta do jogo. A data da compra não está nos arquivos da Steam nem da Epic, e mover um jogo de disco pode mudar a data da pasta.
 - A Steam só guarda neste PC as conquistas de um jogo depois de abri-lo ou de mostrar a página dele. Sem isso, o app depende do perfil público.
 - O progresso das conquistas vem da conta da Steam. O app ainda não lê o da Epic Games: esses jogos não mostram contagem.
 - Emuladores e Steam Deck não são suportados.

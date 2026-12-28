@@ -191,10 +191,10 @@ async function destacar(page, nome) {
 
     // Jogar pela interface: o programa de teste (cmd.exe) fecha logo, e o save sobe para a nuvem.
     const cmd = path.join(process.env.SystemRoot || "C:\Windows", "System32", "cmd.exe");
-    const idReal = await page.evaluate(async ([exe, saves]) => {
+    const idReal = await page.evaluate(async ([exe, saves, pastaDoJogo]) => {
       const runtime = await import("/wails/runtime.js");
-      return runtime.Call.ByName("main.App.AdicionarJogo", { name: "Jogo Real", exe, install_dir: null, catalog_id: null, save_paths: [saves] });
-    }, [cmd, saveDir.replaceAll("\\", "/")]);
+      return runtime.Call.ByName("main.App.AdicionarJogo", { name: "Jogo Real", exe, install_dir: pastaDoJogo, catalog_id: null, save_paths: [saves] });
+    }, [cmd, saveDir.replaceAll("\\", "/"), jogoDir]);
     await page.reload();
     await page.getByRole("heading", { name: "Jogo Real" }).waitFor({ timeout: 15000 });
     await destacar(page, /^Jogo Real/);
@@ -227,6 +227,14 @@ async function destacar(page, nome) {
     await page.getByRole("button", { name: "Restaurar" }).waitFor({ timeout: 15000 });
     console.log("ok   o diálogo de versões lista o snapshot criado pelo backend Go");
     await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+
+    await page.keyboard.press("2");
+    await page.getByLabel("Ordenar por").selectOption({ label: "Maiores no disco" });
+    await page.locator(".card-tempo").getByText(/\d (B|KB|MB)$/).first().waitFor({ timeout: 15000 });
+    await page.keyboard.press("1");
+    await page.locator(".shelf").waitFor();
+    console.log("ok   a biblioteca ordena pelo tamanho medido pelo backend Go");
 
     // Conflito real no app Wails: outro PC publica na nuvem e este PC também altera o save local.
     fs.writeFileSync(save, "progresso de outro PC na nuvem");

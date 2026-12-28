@@ -1039,10 +1039,22 @@
 	font-size: 1.1rem;
 }
 
+.lib-head-acoes {
+	align-self: center;
+	display: flex;
+	gap: 0.7rem;
+	margin-left: auto;
+}
+
 .lib-head-acao {
 	align-self: center;
-	min-height: 2.75rem;
 	margin-left: auto;
+}
+
+.lib-head-acao,
+.lib-head-acoes .btn {
+	flex: none;
+	min-height: 2.75rem;
 	padding: 0 1.2rem;
 	font-size: 1rem;
 }
@@ -1063,7 +1075,7 @@
 	position: relative;
 	display: flex;
 	align-items: center;
-	flex: 0 1 11rem;
+	flex: 0 1 16rem;
 	min-width: 0;
 }
 
@@ -1076,7 +1088,7 @@
 	pointer-events: none;
 }
 
-.lib-bar :is(input[type="text"], select) {
+.lib :is(.lib-busca input, .lib-bar select) {
 	min-height: 2.75rem;
 	border: 0;
 	border-radius: 999px;
@@ -1084,18 +1096,31 @@
 	color: var(--sgs-text);
 }
 
-.lib-bar input[type="text"] {
+.lib-busca input[type="text"] {
 	width: 100%;
 	padding-left: 2.7rem;
 }
 
-.lib-bar input::placeholder {
+.lib-busca input::placeholder {
 	color: var(--sgs-text-dim);
 }
 
 .lib-bar select {
 	flex: 0 1 10.5rem;
 	padding-left: 1.1rem;
+	text-overflow: ellipsis;
+}
+
+.lib-ordem {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	color: var(--texto-suave);
+	white-space: nowrap;
+}
+
+.lib-ordem select {
+	flex: 0 1 15rem;
 }
 
 .lib-bar select[data-ativo] {
@@ -1731,10 +1756,6 @@
 	.lib-bar .plataformas {
 		flex: 1 1 100%;
 	}
-
-	.lib-busca {
-		flex: 1 1 13rem;
-	}
 }
 
 /* Janela estreita ou celular. */
@@ -1857,12 +1878,19 @@
 		font-size: 1.8rem;
 	}
 
-	.lib-busca {
+	.lib-head-acoes {
 		flex: 1 1 100%;
+		margin-top: 0.7rem;
+	}
+
+	.lib-busca {
+		flex: 1;
 	}
 
 	.lib-bar select {
-		flex: 1 1 8rem;
+		flex: 1 1 8.4rem;
+		padding: 0 1.9rem 0 0.9rem;
+		font-size: 0.98rem;
 	}
 
 	/* As quatro abas cabem em 390 px. */

@@ -2,18 +2,19 @@ import type { Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
 import { infoSync, precisaDeAtencao, type EstadoCard } from "../estadoSync";
 import { duracao } from "../format";
+import { dadoDaOrdem, ordenarJogos, ORDENS, tempoDeJogo, ultimaPartida, type Instalacao, type OrdemLib } from "../ordem";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
 import { daPlataforma, NOME_PLATAFORMA, Origem, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
 import { Arte } from "./Inicio";
 
 export type FiltroLib = "todos" | "atencao" | "sincronizados" | "nunca-jogados";
-export type OrdemLib = "nome" | "recentes" | "adicionados" | "tempo";
 
 type Props = {
   jogos: Game[];
   estados: Record<number, EstadoCard>;
   resumos: Record<number, ResumoConquistas>;
+  instalacoes: Record<number, Instalacao>;
   busca: string;
   filtro: FiltroLib;
   plataforma: PlataformaLib;
@@ -38,33 +39,18 @@ const FILTROS: [FiltroLib, string][] = [
   ["nunca-jogados", "Nunca jogados"],
 ];
 
-const nomeRecente = (j: Game) => j.last_played_at ?? Number.NEGATIVE_INFINITY;
-
-function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, plataforma: PlataformaLib, ordem: OrdemLib): Game[] {
+function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, plataforma: PlataformaLib): Game[] {
   let lista = daPlataforma(jogos, plataforma);
   if (busca.trim() !== "") lista = lista.filter((j) => limpa(j.name).includes(limpa(busca.trim())));
   if (filtro === "sincronizados") lista = lista.filter((j) => infoSync(j).tom === "ok");
   else if (filtro === "atencao") lista = lista.filter(precisaDeAtencao);
-  else if (filtro === "nunca-jogados") lista = lista.filter((j) => j.last_played_at === null);
-  switch (ordem) {
-    case "recentes":
-      lista = [...lista].sort((a, b) => nomeRecente(b) - nomeRecente(a) || a.name.localeCompare(b.name, "pt-BR"));
-      break;
-    case "adicionados":
-      lista = [...lista].sort((a, b) => b.id - a.id);
-      break;
-    case "tempo":
-      lista = [...lista].sort((a, b) => b.playtime_secs - a.playtime_secs || a.name.localeCompare(b.name, "pt-BR"));
-      break;
-    default:
-      lista = [...lista].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  }
+  else if (filtro === "nunca-jogados") lista = lista.filter((j) => ultimaPartida(j) === null && tempoDeJogo(j) === 0);
   return lista;
 }
 
-export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma, teclas, onPlataforma, ordem, onBusca, onFiltro, onOrdem, onAbrir, onDestacar, onAdicionar }: Props) {
+export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro, plataforma, teclas, onPlataforma, ordem, onBusca, onFiltro, onOrdem, onAbrir, onDestacar, onAdicionar }: Props) {
   const filtrando = busca.trim() !== "" || filtro !== "todos" || plataforma !== "todas";
-  const visiveis = listaFiltrada(jogos, busca, filtro, plataforma, ordem);
+  const visiveis = ordenarJogos(listaFiltrada(jogos, busca, filtro, plataforma), ordem, { instalacoes, resumos });
   return (
     <div className="lib">
       <div className="lib-head">
@@ -77,10 +63,24 @@ export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma,
               : `${jogos.length} ${jogos.length === 1 ? "jogo" : "jogos"}`}
         </span>
         {jogos.length > 0 && (
-          <button className="btn btn-glass lib-head-acao" data-f onClick={onAdicionar}>
-            <Icone nome="plus" />
-            <span>Adicionar jogo</span>
-          </button>
+          <div className="lib-head-acoes">
+            <label className="lib-busca">
+              <Icone nome="search" />
+              <input
+                data-f
+                type="text"
+                autoComplete="off"
+                placeholder="Buscar"
+                aria-label="Buscar jogo pelo nome"
+                value={busca}
+                onChange={(e) => onBusca(e.target.value)}
+              />
+            </label>
+            <button className="btn btn-glass" data-f onClick={onAdicionar}>
+              <Icone nome="plus" />
+              <span>Adicionar jogo</span>
+            </button>
+          </div>
         )}
       </div>
       {jogos.length === 0 ? (
@@ -97,20 +97,8 @@ export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma,
         </section>
       ) : (
         <>
-          <div className="lib-bar" data-group="lib-tools" aria-label="Plataforma, busca, filtros e ordenação">
+          <div className="lib-bar" data-group="lib-tools" aria-label="Plataforma, filtro e ordenação">
             <Plataformas jogos={jogos} valor={plataforma} onMudar={onPlataforma} teclas={teclas} />
-            <label className="lib-busca">
-              <Icone nome="search" />
-              <input
-                data-f
-                type="text"
-                autoComplete="off"
-                placeholder="Buscar"
-                aria-label="Buscar jogo pelo nome"
-                value={busca}
-                onChange={(e) => onBusca(e.target.value)}
-              />
-            </label>
             <select data-f data-libtab="estado" aria-label="Estado" title="Mostrar" data-ativo={filtro !== "todos" || undefined} value={filtro} onChange={(e) => onFiltro(e.target.value as FiltroLib)}>
               {FILTROS.map(([v, rotulo]) => (
                 <option key={v} value={v}>
@@ -118,12 +106,16 @@ export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma,
                 </option>
               ))}
             </select>
-            <select data-f data-libtab="ordem" aria-label="Ordenar por" title="Ordenar por" value={ordem} onChange={(e) => onOrdem(e.target.value as OrdemLib)}>
-              <option value="nome">Nome</option>
-              <option value="recentes">Jogado recentemente</option>
-              <option value="adicionados">Adicionado recentemente</option>
-              <option value="tempo">Mais tempo de jogo</option>
-            </select>
+            <label className="lib-ordem">
+              <span>Ordenar por</span>
+              <select data-f data-libtab="ordem" aria-label="Ordenar por" value={ordem} onChange={(e) => onOrdem(e.target.value as OrdemLib)}>
+                {ORDENS.map(([v, rotulo]) => (
+                  <option key={v} value={v}>
+                    {rotulo}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           {visiveis.length === 0 ? (
             <section className="empty" aria-labelledby="sem-resultado-titulo">
@@ -151,6 +143,7 @@ export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma,
               {visiveis.map((j, i) => {
                 const s = infoSync(j, estados[j.id]);
                 const p = progressoDe(j, resumos[j.id]);
+                const dado = dadoDaOrdem(j, ordem, { instalacoes });
                 return (
                   <li key={j.id}>
                     <button
@@ -159,7 +152,7 @@ export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma,
                       data-game={j.id}
                       data-autofocus={i === 0 || undefined}
                       title={j.name}
-                      aria-label={`${j.name}. ${NOME_PLATAFORMA[origemDe(j)]}. ${s.rotulo}${p ? `. ${p.feitas} de ${p.total} conquistas` : ""}`}
+                      aria-label={`${j.name}. ${NOME_PLATAFORMA[origemDe(j)]}. ${s.rotulo}${dado ? `. ${dado}` : ""}${p ? `. ${p.feitas} de ${p.total} conquistas` : ""}`}
                       onFocus={() => !focus.peloMouse() && onDestacar(j)}
                       onClick={() => onAbrir(j)}
                     >
@@ -175,13 +168,15 @@ export function Biblioteca({ jogos, estados, resumos, busca, filtro, plataforma,
                       <span className="card-name">{j.name}</span>
                       <span className="card-sub">
                         <Origem jogo={j} />
-                        {p ? (
+                        {dado ? (
+                          <span className="card-tempo">{dado}</span>
+                        ) : p ? (
                           <span className="card-trofeus" data-completo={p.feitas === p.total || undefined}>
                             <Icone nome="trophy" />
                             {p.feitas}/{p.total}
                           </span>
                         ) : (
-                          j.playtime_secs >= 60 && <span className="card-tempo">{duracao(j.playtime_secs)}</span>
+                          tempoDeJogo(j) >= 60 && <span className="card-tempo">{duracao(tempoDeJogo(j))}</span>
                         )}
                       </span>
                     </button>

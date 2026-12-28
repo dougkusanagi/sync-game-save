@@ -20,7 +20,12 @@ func (App) ListarJogos() ([]library.Game, error) {
 		return nil, err
 	}
 	defer lib.Close()
-	return listarComTempoTotal(pastaDados(), lib)
+	jogos, err := listarComTempoTotal(pastaDados(), lib)
+	if err != nil {
+		return nil, err
+	}
+	comUsoDaLoja(jogos)
+	return jogos, nil
 }
 
 func (App) AdicionarJogo(jogo library.NewGame) (int64, error) {
