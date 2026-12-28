@@ -672,6 +672,19 @@ teste("telas: Q e E, os números e LB e RB alternam entre Início, Biblioteca e 
   await naTela("Início");
 });
 
+teste("controle: um quadro lento não transforma um toque em dois", async (page) => {
+  await comControle(page);
+  await page.goto(`${BASE}?cenario=plataformas`);
+  await page.waitForSelector(".cap.is-focused");
+  await page.evaluate(async () => {
+    await window.__botao(7, true);
+    for (const fim = performance.now() + 500; performance.now() < fim; );
+    await window.__botao(7, true);
+    await window.__botao(7, false);
+  });
+  assert.match(await page.getByRole("tab", { selected: true }).textContent(), /^Steam/);
+});
+
 teste("plataformas: com uma origem só, as abas não aparecem", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await page.locator(".hero [data-origem=pasta]").waitFor();

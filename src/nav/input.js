@@ -101,7 +101,12 @@ export function initInput({ onAction, onDevice, gamepad = true }) {
 		}
 	}
 
-	function loop(t) {
+	// O tempo segurando o botão conta no máximo 50 ms por quadro: um quadro lento não transforma um toque em vários.
+	let anterior = 0;
+	let t = 0;
+	function loop(agora) {
+		t += Math.min(agora - anterior, 50);
+		anterior = agora;
 		const pads = navigator.getGamepads?.() ?? [];
 		const active = new Set();
 		for (const pad of pads) {
