@@ -80,7 +80,8 @@ export default function App() {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroLib>("todos");
   const [plataforma, setPlataforma] = useState<PlataformaLib>("todas");
-  const [ordem, setOrdem] = useState<OrdemLib>(lerOrdem);
+  const [ordem, setOrdem] = useState<OrdemLib>(() => lerOrdem("biblioteca"));
+  const [ordemInicio, setOrdemInicio] = useState<OrdemLib>(() => lerOrdem("inicio"));
   const [instalacoes, setInstalacoes] = useState<Record<number, Instalacao>>({});
   const ultimaTroca = useRef(0);
   const [dispositivo, setDispositivo] = useState<"keyboard" | "xbox" | "ps">("keyboard");
@@ -88,7 +89,7 @@ export default function App() {
   const plataformaAtual = plataformasCom(jogos).includes(plataforma) ? plataforma : "todas";
   const daAba = daPlataforma(jogos, plataformaAtual);
   // Sem escolha (ou com a escolhida fora da aba do Início), o destaque é o último jogo jogado.
-  const destaque = (escolhido && (tela !== "inicio" || daAba.some((j) => j.id === escolhido.id)) ? escolhido : jogosDoInicio(daAba, null)[0]) ?? null;
+  const destaque = (escolhido && (tela !== "inicio" || daAba.some((j) => j.id === escolhido.id)) ? escolhido : jogosDoInicio(daAba, null, ordemInicio, { instalacoes, resumos })[0]) ?? null;
   const heroFundo = useArte(destaque, "hero");
   const capaFundo = useArte(destaque, "header");
   const ambiente = useAmbiente(heroFundo ?? capaFundo, destaque ? corDoNome(destaque.name) : "hsl(255 40% 26%)");
@@ -153,10 +154,24 @@ export default function App() {
     };
   }, [ids, lerResumos]);
 
-  // O tamanho e a data de instalação só servem à Biblioteca, e ler as pastas pode demorar.
-  const naBiblioteca = tela === "biblioteca";
+  // O que foi desbloqueado fora do app aparece ao voltar para ele e a cada minuto. Só lê arquivos deste PC.
   useEffect(() => {
-    if (!naBiblioteca || !ids) return;
+    if (!ids) return;
+    const reler = () => {
+      if (!document.hidden) void lerResumos();
+    };
+    const relogio = window.setInterval(reler, 60_000);
+    window.addEventListener("focus", reler);
+    return () => {
+      window.clearInterval(relogio);
+      window.removeEventListener("focus", reler);
+    };
+  }, [ids, lerResumos]);
+
+  // Ler as pastas pode demorar: só busca o tamanho e a data de instalação quando a tela usa.
+  const usaInstalacoes = tela === "biblioteca" || ordemInicio === "tamanho" || ordemInicio === "instalados";
+  useEffect(() => {
+    if (!usaInstalacoes || !ids) return;
     let vivo = true;
     api.instalacoes().then(
       (l) => vivo && setInstalacoes(Object.fromEntries((l ?? []).map((i) => [i.id, i]))),
@@ -165,7 +180,7 @@ export default function App() {
     return () => {
       vivo = false;
     };
-  }, [naBiblioteca, ids]);
+  }, [usaInstalacoes, ids]);
 
   useEffect(() => {
     const tirar = [aoMudarSaves(() => void carregar()), aoMudarPerfil(() => void carregar()), aoMudarTelaCheia(setImersivo)];
@@ -401,7 +416,7 @@ export default function App() {
     som.tocar("aba");
     setPlataforma(p);
     // No Início, a aba nova começa pelo último jogo jogado dela.
-    if (tela === "inicio") setDestaque(jogosDoInicio(daPlataforma(jogos, p), null)[0] ?? null);
+    if (tela === "inicio") setDestaque(jogosDoInicio(daPlataforma(jogos, p), null, ordemInicio, { instalacoes, resumos })[0] ?? null);
     window.requestAnimationFrame(() => {
       const lista = raiz.current?.querySelector<HTMLElement>(".shelf, .lib-grid");
       if (!lista) return;
@@ -647,7 +662,7 @@ export default function App() {
         {tela === "inicio" ? (
           <Inicio
             key={String(estado.steamgriddb_configurada)}
-            lista={jogosDoInicio(daAba, destaque)}
+            lista={jogosDoInicio(daAba, destaque, ordemInicio, { instalacoes, resumos })}
             todos={jogos}
             estados={cards}
             resumos={resumos}
@@ -655,6 +670,15 @@ export default function App() {
             plataforma={plataformaAtual}
             teclas={g}
             onPlataforma={trocarPlataforma}
+            ordem={ordemInicio}
+            instalacoes={instalacoes}
+            onOrdem={(o) => {
+              setOrdemInicio(o);
+              guardarOrdem("inicio", o);
+              // O destaque volta a ser o primeiro da faixa.
+              setDestaque(null);
+              document.querySelector(".shelf")?.scrollTo({ left: 0 });
+            }}
             onDestacar={setDestaque}
             onJogar={(j) => void jogar(j)}
             onParar={parar}
@@ -681,7 +705,7 @@ export default function App() {
             onFiltro={setFiltro}
             onOrdem={(o) => {
               setOrdem(o);
-              guardarOrdem(o);
+              guardarOrdem("biblioteca", o);
             }}
             instalacoes={instalacoes}
             onAbrir={verJogo}

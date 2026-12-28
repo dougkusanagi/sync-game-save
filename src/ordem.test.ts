@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { jogosDoInicio } from "./inicio";
 import type { Game, ResumoConquistas } from "./api";
 import { dadoDaOrdem, ordenarJogos, ORDENS, tempoDeJogo, ultimaPartida, type OrdemLib } from "./ordem";
 
@@ -30,5 +31,15 @@ describe("ordem da biblioteca", () => {
     expect(dadoDaOrdem(b, "tamanho", dados)).toBeNull();
     expect(dadoDaOrdem(b, "tempo", dados)).toBe("2 h");
     expect(dadoDaOrdem(c, "recentes", dados)).toBe("Nunca jogado");
+  });
+  test("a faixa do Início segue a ordem, com 12 jogos e o destaque sempre presente", () => {
+    const ids = (o: OrdemLib) => jogosDoInicio([c, b, a], null, o, dados).map((j) => j.id);
+    expect(ids("recentes")).toEqual([2, 1, 3]);
+    expect(ids("tamanho")).toEqual([1, 3, 2]);
+    const muitos = Array.from({ length: 20 }, (_, i) => jogo(i + 1, String.fromCharCode(65 + i)));
+    const faixa = jogosDoInicio(muitos, muitos[19], "nome", dados).map((j) => j.name);
+    expect(faixa.length).toBe(12);
+    expect(faixa[0]).toBe("A");
+    expect(faixa[11]).toBe("T");
   });
 });

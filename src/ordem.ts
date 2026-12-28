@@ -19,7 +19,7 @@ export const ultimaPartida = (j: Game): number | null => Math.max(j.last_played_
 /** A loja conta também o que foi jogado fora do app. Os dois tempos se sobrepõem, por isso não são somados. */
 export const tempoDeJogo = (j: Game): number => Math.max(j.playtime_secs, j.tempo_na_loja ?? 0);
 
-type Dados = { instalacoes: Record<number, Instalacao>; resumos: Record<number, ResumoConquistas> };
+export type Dados = { instalacoes: Record<number, Instalacao>; resumos: Record<number, ResumoConquistas> };
 
 function valor(j: Game, ordem: OrdemLib, { instalacoes, resumos }: Dados): number {
   switch (ordem) {
@@ -53,20 +53,22 @@ export function dadoDaOrdem(j: Game, ordem: OrdemLib, { instalacoes }: Pick<Dado
   return null;
 }
 
-const CHAVE = "sgs-ordem-biblioteca";
+/** O Início e a Biblioteca lembram ordens separadas. */
+export type TelaComOrdem = "inicio" | "biblioteca";
+const chave = (tela: TelaComOrdem) => `sgs-ordem-${tela}`;
 
-export function lerOrdem(): OrdemLib {
+export function lerOrdem(tela: TelaComOrdem): OrdemLib {
   try {
-    const v = localStorage.getItem(CHAVE);
+    const v = localStorage.getItem(chave(tela));
     return ORDENS.find(([o]) => o === v)?.[0] ?? "recentes";
   } catch {
     return "recentes";
   }
 }
 
-export function guardarOrdem(o: OrdemLib) {
+export function guardarOrdem(tela: TelaComOrdem, o: OrdemLib) {
   try {
-    localStorage.setItem(CHAVE, o);
+    localStorage.setItem(chave(tela), o);
   } catch {
     // Sem armazenamento, a escolha vale até fechar o app.
   }

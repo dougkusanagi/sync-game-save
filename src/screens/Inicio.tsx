@@ -6,10 +6,11 @@ import { duracao, haQuanto } from "../format";
 import { useTomDoLogo } from "../Fundo";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
-import { tempoDeJogo, ultimaPartida } from "../ordem";
+import { dadoDaOrdem, ORDENS, tempoDeJogo, ultimaPartida, type Instalacao, type OrdemLib } from "../ordem";
 import { NOME_PLATAFORMA, Origem, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
 import { useArte } from "../useCapa";
 import { IconeConquista } from "./Conquistas";
+import { SeletorOrdem } from "./SeletorOrdem";
 
 export function corDoNome(nome: string): string {
   let h = 0;
@@ -57,7 +58,7 @@ export function TituloDoJogo({ jogo }: { jogo: Game }) {
 }
 
 /** Uma linha com o essencial: de onde veio, quanto jogou e, se estiver tudo certo, o estado do save. */
-export function DadosDoJogo({ jogo, st }: { jogo: Game; st?: EstadoCard }) {
+export function DadosDoJogo({ jogo, st, extra }: { jogo: Game; st?: EstadoCard; extra?: string | null }) {
   const s = infoSync(jogo, st);
   const ultima = ultimaPartida(jogo);
   return (
@@ -65,6 +66,7 @@ export function DadosDoJogo({ jogo, st }: { jogo: Game; st?: EstadoCard }) {
       <Origem jogo={jogo} />
       <span>{duracao(tempoDeJogo(jogo))}</span>
       {ultima !== null && <span>Jogado {haQuanto(ultima)}</span>}
+      {extra && <span>{extra}</span>}
       {s.tom === "ok" && (
         <span className="hero-ok" role="status" title={s.detalhe}>
           <Icone nome="check" />
@@ -128,12 +130,12 @@ type AcoesDoJogo = {
   onDetalhes: (j: Game) => void;
 };
 
-function Heroi({ jogo, st, resumo, ...a }: { jogo: Game; st?: EstadoCard; resumo?: ResumoConquistas } & AcoesDoJogo) {
+function Heroi({ jogo, st, resumo, extra, ...a }: { jogo: Game; st?: EstadoCard; extra?: string | null; resumo?: ResumoConquistas } & AcoesDoJogo) {
   const p = progressoDe(jogo, resumo);
   return (
     <div className="hero" key={jogo.id} data-game-ctx={jogo.id}>
       <TituloDoJogo jogo={jogo} />
-      <DadosDoJogo jogo={jogo} st={st} />
+      <DadosDoJogo jogo={jogo} st={st} extra={extra} />
       <EstadoDoSave jogo={jogo} st={st} onEnviar={() => a.onEnviar(jogo)} onEscolherSave={() => a.onEscolherSave(jogo)} />
       <div className="hero-actions" data-group="hero-actions">
         <BotaoJogar st={st} onJogar={() => a.onJogar(jogo)} onParar={() => a.onParar(jogo)} />
@@ -241,6 +243,9 @@ type Props = AcoesDoJogo & {
   /** Jogos da plataforma escolhida. */
   lista: Game[];
   todos: Game[];
+  ordem: OrdemLib;
+  instalacoes: Record<number, Instalacao>;
+  onOrdem: (o: OrdemLib) => void;
   estados: Record<number, EstadoCard>;
   resumos: Record<number, ResumoConquistas>;
   destaque: Game | null;
@@ -252,7 +257,7 @@ type Props = AcoesDoJogo & {
   onBiblioteca: () => void;
 };
 
-export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, teclas, onPlataforma, onDestacar, onAdicionar, onBiblioteca, ...acoes }: Props) {
+export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, teclas, ordem, instalacoes, onOrdem, onPlataforma, onDestacar, onAdicionar, onBiblioteca, ...acoes }: Props) {
   const faixa = useRef<HTMLDivElement>(null);
 
   // Rolagem vertical do mouse anda pela faixa.
@@ -287,15 +292,20 @@ export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, t
       </div>
     );
 
+  // O tempo e a última partida já aparecem no destaque; o tamanho e a instalação, só quando ordenam a faixa.
+  const dado = ordem === "tamanho" || ordem === "instalados" ? dadoDaOrdem(destaque, ordem, { instalacoes }) : null;
+  const extra = dado && ordem === "instalados" ? `Instalado ${dado}` : dado;
+
   return (
     <div className="home">
       <div className="home-topo">
-        <Heroi jogo={destaque} st={estados[destaque.id]} resumo={resumos[destaque.id]} {...acoes} />
+        <Heroi jogo={destaque} st={estados[destaque.id]} resumo={resumos[destaque.id]} extra={extra} {...acoes} />
         <CartaoConquistas jogo={destaque} resumo={resumos[destaque.id]} onVer={() => acoes.onConquistas(destaque)} />
       </div>
       <div className="shelf-head">
-        <h2 className="sr-only">Jogados recentemente</h2>
+        <h2 className="sr-only">Jogos: {ORDENS.find(([o]) => o === ordem)?.[1]}</h2>
         <Plataformas jogos={todos} valor={plataforma} onMudar={onPlataforma} teclas={teclas} />
+        {todos.length > 1 && <SeletorOrdem ordem={ordem} onOrdem={onOrdem} />}
       </div>
       <div className="shelf" ref={faixa} data-scroll="x" data-group="shelf">
         {lista.map((j) => (

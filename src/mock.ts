@@ -473,6 +473,8 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       return r(conquistasDoJogo(g));
     }
     case "resumos_conquistas":
+      // Os testes simulam uma conquista desbloqueada fora do app.
+      Object.assign(PLACAR, (window as { __placar?: typeof PLACAR }).__placar);
       return r(resumosConquistas());
     case "definir_credenciais_steam": {
       const chave = String(args.chave).trim();

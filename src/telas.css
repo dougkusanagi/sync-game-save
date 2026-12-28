@@ -537,6 +537,13 @@
 	}
 }
 
+/* Sem espaço para o rótulo, o seletor continua na linha das plataformas. */
+@media (max-width: 72rem) {
+	.shelf-head .lib-ordem > span {
+		display: none;
+	}
+}
+
 @media (max-width: 72rem), (max-height: 43rem) {
 	.cartao-trofeus {
 		display: none;
@@ -724,9 +731,17 @@
 
 .shelf-head {
 	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.7rem;
 	min-height: 1.4rem;
 	margin-top: 1.5rem;
 	padding: 0 var(--pad);
+}
+
+.shelf-head .lib-ordem {
+	margin-left: auto;
 }
 
 .home .plataformas {
@@ -1088,7 +1103,8 @@
 	pointer-events: none;
 }
 
-.lib :is(.lib-busca input, .lib-bar select) {
+.lib-busca input,
+:is(.lib-bar, .lib-ordem) select {
 	min-height: 2.75rem;
 	border: 0;
 	border-radius: 999px;
@@ -1105,6 +1121,7 @@
 	color: var(--sgs-text-dim);
 }
 
+.lib-ordem select,
 .lib-bar select {
 	flex: 0 1 10.5rem;
 	padding-left: 1.1rem;
@@ -1756,6 +1773,11 @@
 	.lib-bar .plataformas {
 		flex: 1 1 100%;
 	}
+
+	/* Com os ícones, as abas encostariam no aviso do topo. */
+	.aba-tela .ico {
+		display: none;
+	}
 }
 
 /* Janela estreita ou celular. */
@@ -1797,6 +1819,7 @@
 	.lib-ordem select {
 		flex: 1;
 		min-width: 0;
+		padding: 0 1.9rem 0 0.9rem;
 	}
 
 	.aba-tela {

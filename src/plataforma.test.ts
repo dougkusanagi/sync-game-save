@@ -21,6 +21,6 @@ describe("plataformas", () => {
 
 test("início mostra os últimos jogados e mantém um destaque antigo na lista", () => {
   const jogos = Array.from({ length: 15 }, (_, i) => jogo(i + 1, null, i + 1));
-  expect(jogosDoInicio(jogos, null).map((j) => j.id)).toEqual([15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
-  expect(jogosDoInicio(jogos, jogos[0]).at(-1)?.id).toBe(1);
+  expect(jogosDoInicio(jogos, null, "recentes", { instalacoes: {}, resumos: {} }).map((j) => j.id)).toEqual([15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
+  expect(jogosDoInicio(jogos, jogos[0], "recentes", { instalacoes: {}, resumos: {} }).at(-1)?.id).toBe(1);
 });

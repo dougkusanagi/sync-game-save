@@ -2,11 +2,12 @@ import type { Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
 import { infoSync, precisaDeAtencao, type EstadoCard } from "../estadoSync";
 import { duracao } from "../format";
-import { dadoDaOrdem, ordenarJogos, ORDENS, tempoDeJogo, ultimaPartida, type Instalacao, type OrdemLib } from "../ordem";
+import { dadoDaOrdem, ordenarJogos, tempoDeJogo, ultimaPartida, type Instalacao, type OrdemLib } from "../ordem";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
 import { daPlataforma, NOME_PLATAFORMA, Origem, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
 import { Arte } from "./Inicio";
+import { SeletorOrdem } from "./SeletorOrdem";
 
 export type FiltroLib = "todos" | "atencao" | "sincronizados" | "nunca-jogados";
 
@@ -106,16 +107,7 @@ export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro
                 </option>
               ))}
             </select>
-            <label className="lib-ordem">
-              <span>Ordenar por</span>
-              <select data-f data-libtab="ordem" aria-label="Ordenar por" value={ordem} onChange={(e) => onOrdem(e.target.value as OrdemLib)}>
-                {ORDENS.map(([v, rotulo]) => (
-                  <option key={v} value={v}>
-                    {rotulo}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SeletorOrdem ordem={ordem} onOrdem={onOrdem} />
           </div>
           {visiveis.length === 0 ? (
             <section className="empty" aria-labelledby="sem-resultado-titulo">

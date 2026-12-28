@@ -1098,6 +1098,41 @@ teste("biblioteca: a ordem mostra o dado que a explica e fica lembrada", async (
   assert.equal((await nomes())[1], "Celeste");
 });
 
+teste("início: a faixa segue a ordem escolhida, que é separada da Biblioteca e fica lembrada", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap.is-focused");
+  const ordem = page.getByLabel("Ordenar por");
+  const primeira = (nome) => page.locator(".shelf .cap:first-child[aria-current]").and(page.getByRole("button", { name: nome })).waitFor();
+  assert.equal(await ordem.inputValue(), "recentes");
+  await primeira(/^Animal Well/);
+  await ordem.selectOption({ label: "Maiores no disco" });
+  await primeira(/^Death's Door/);
+  await page.locator(".hero-meta").getByText("24,6 GB").waitFor();
+  await ordem.selectOption({ label: "Mais jogados" });
+  await primeira(/^Dead Cells/);
+  // A plataforma escolhida respeita a ordem.
+  await page.getByRole("tab", { name: /^Epic/ }).click();
+  await primeira(/^Rogue Legacy/);
+  await page.keyboard.press("2");
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+  assert.equal(await ordem.inputValue(), "recentes", "cada tela tem a sua ordem");
+  await page.reload();
+  await page.waitForSelector(".cap");
+  assert.equal(await ordem.inputValue(), "tempo");
+  await primeira(/^Dead Cells/);
+});
+
+teste("início: a conquista desbloqueada fora do app aparece ao voltar para ele", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.locator(".cartao-trofeus").getByText("12 de 28").waitFor();
+  await page.evaluate(() => {
+    window.__placar = { "Animal Well": [13, 28] };
+    window.dispatchEvent(new Event("focus"));
+  });
+  await page.locator(".cartao-trofeus").getByText("13 de 28").waitFor();
+});
+
 teste("início: o cartão mostra as conquistas do jogo em destaque e abre a lista", async (page) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}?cenario=preview`);
