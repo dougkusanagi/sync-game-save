@@ -3,10 +3,17 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 
 	"sync-game-save/internal/achievements"
+	"sync-game-save/internal/library"
+	"sync-game-save/internal/lojas"
 )
 
 // VistaConquistas tem o mesmo formato JSON da versão Rust.
@@ -81,12 +88,25 @@ func conquistasDoJogo(id int64, forcar bool, http achievements.HTTP, agora int64
 			guardado, guardadoEm = &set, cache.FetchedAt
 		}
 	}
-	if guardado != nil && !forcar && agora-guardadoEm < validade {
-		return novaVista(*guardado, guardadoEm, true, nil), nil
+	fresco := guardado != nil && !forcar && agora-guardadoEm < validade
+	// O número da loja já basta; os outros jogos podem precisar da busca pela internet.
+	steamApp := appDaSteam(game)
+	if steamApp == nil && !fresco {
+		if steamApp, err = idSteamDoJogo(lib, game); err != nil {
+			return VistaConquistas{}, err
+		}
 	}
-	steamApp, err := idSteamDoJogo(lib, game)
+	local, err := conquistasLocais(lib, steamApp)
 	if err != nil {
 		return VistaConquistas{}, err
+	}
+	if fresco {
+		if local != nil && guardado.Juntar(*local) {
+			if err := guardarConquistas(lib, id, *guardado, guardadoEm); err != nil {
+				return VistaConquistas{}, err
+			}
+		}
+		return novaVista(*guardado, guardadoEm, true, nil), nil
 	}
 	chave := ""
 	if v, err := lib.Setting("steam_api_key"); err != nil {
@@ -111,6 +131,24 @@ func conquistasDoJogo(id int64, forcar bool, http achievements.HTTP, agora int64
 		provedor = achievements.SteamProvider{APIKey: chave, SteamID: steamID, HTTP: http}
 	}
 	set, err := provedor.Fetch(jogo)
+	if local != nil {
+		if err == nil {
+			set.Juntar(*local)
+		} else {
+			// Perfil privado, sem conta configurada ou sem internet: vale o que a Steam guardou neste PC.
+			set, err = *local, nil
+			set.ComRaridade(http, *steamApp)
+			if guardado != nil {
+				semRaridade := *guardado
+				semRaridade.Achievements = slices.Clone(guardado.Achievements)
+				for i := range semRaridade.Achievements {
+					// O guardado pode ser de outra conta: dele só interessa a raridade.
+					semRaridade.Achievements[i].Unlocked = false
+				}
+				set.Juntar(semRaridade)
+			}
+		}
+	}
 	if err != nil {
 		if guardado != nil {
 			aviso := err.Error()
@@ -118,10 +156,8 @@ func conquistasDoJogo(id int64, forcar bool, http achievements.HTTP, agora int64
 		}
 		return VistaConquistas{}, err
 	}
-	if bruto, err := json.Marshal(set); err == nil {
-		if err := lib.SaveAchievements(id, string(bruto), agora); err != nil {
-			return VistaConquistas{}, err
-		}
+	if err := guardarConquistas(lib, id, set, agora); err != nil {
+		return VistaConquistas{}, err
 	}
 	var aviso *string
 	if !set.ProgressKnown {
@@ -129,6 +165,75 @@ func conquistasDoJogo(id int64, forcar bool, http achievements.HTTP, agora int64
 		aviso = &msg
 	}
 	return novaVista(set, agora, false, aviso), nil
+}
+
+func guardarConquistas(lib *library.Library, id int64, set achievements.Set, em int64) error {
+	bruto, err := json.Marshal(set)
+	if err != nil {
+		return err
+	}
+	return lib.SaveAchievements(id, string(bruto), em)
+}
+
+// appDaSteam é o número do jogo importado da Steam; nil nos demais.
+func appDaSteam(game library.Game) *uint64 {
+	if game.Store == nil || game.Store.Name != lojas.Steam {
+		return nil
+	}
+	id, err := strconv.ParseUint(game.Store.ID, 10, 64)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
+type leituraLocal struct {
+	marca string
+	set   achievements.Set
+	ok    bool
+}
+
+var locais = struct {
+	sync.Mutex
+	lidos map[string]leituraLocal
+}{lidos: map[string]leituraLocal{}}
+
+// conquistasLocais lê o que a Steam guardou neste PC. Só abre os arquivos de novo quando eles mudam.
+// Não vale quando o usuário escolheu ver as conquistas de outra conta.
+func conquistasLocais(lib *library.Library, app *uint64) (*achievements.Set, error) {
+	raiz := raizSteam()
+	id64, conta := contaSteamLocal()
+	if app == nil || raiz == "" || conta == "" {
+		return nil, nil
+	}
+	if v, err := lib.Setting("steam_id"); err != nil {
+		return nil, err
+	} else if v != nil && strings.TrimSpace(*v) != "" && strings.TrimSpace(*v) != id64 {
+		return nil, nil
+	}
+	lista, progresso := achievements.ArquivosLocais(raiz, conta, *app)
+	marca := ""
+	for _, p := range []string{lista, progresso} {
+		info, err := os.Stat(p)
+		if err != nil {
+			return nil, nil
+		}
+		marca += fmt.Sprint(info.Size(), info.ModTime().UnixNano(), ";")
+	}
+	locais.Lock()
+	defer locais.Unlock()
+	l, ok := locais.lidos[progresso]
+	if !ok || l.marca != marca {
+		l = leituraLocal{marca: marca}
+		l.set, l.ok = achievements.Local(raiz, conta, *app)
+		locais.lidos[progresso] = l
+	}
+	if !l.ok {
+		return nil, nil
+	}
+	set := l.set
+	set.Achievements = slices.Clone(l.set.Achievements)
+	return &set, nil
 }
 
 // ResumoConquistas é o progresso guardado de um jogo, para as telas que mostram vários de uma vez.
@@ -140,11 +245,13 @@ type ResumoConquistas struct {
 	FetchedAt     int64 `json:"fetched_at"`
 	// Recentes traz as últimas desbloqueadas com data conhecida, da mais nova para a mais antiga.
 	Recentes []achievements.Achievement `json:"recentes"`
+	// Proxima é a bloqueada que mais jogadores já têm, sem contar as ocultas.
+	Proxima *achievements.Achievement `json:"proxima"`
 }
 
 const maximoRecentes = 6
 
-// ResumosConquistas lê só o que já está guardado neste PC. Não usa a rede.
+// ResumosConquistas lê só o que já está neste PC, no app ou na Steam. Não usa a rede.
 func (App) ResumosConquistas() ([]ResumoConquistas, error) {
 	lib, err := abrirBiblioteca()
 	if err != nil {
@@ -162,20 +269,37 @@ func (App) ResumosConquistas() ([]ResumoConquistas, error) {
 			return nil, err
 		}
 		var set achievements.Set
-		if cache == nil || json.Unmarshal([]byte(cache.JSON), &set) != nil {
+		var em int64
+		local, err := conquistasLocais(lib, appDaSteam(g))
+		if err != nil {
+			return nil, err
+		}
+		if cache != nil && json.Unmarshal([]byte(cache.JSON), &set) == nil {
+			em = cache.FetchedAt
+			if local != nil {
+				set.Juntar(*local)
+			}
+		} else if local != nil {
+			set = *local
+		} else {
 			continue
 		}
 		recentes := []achievements.Achievement{}
-		for _, a := range set.Achievements {
+		var proxima *achievements.Achievement
+		for i, a := range set.Achievements {
 			if a.Unlocked && a.UnlockTime != nil {
 				recentes = append(recentes, a)
+			}
+			if !a.Unlocked && !a.Hidden && (proxima == nil || a.Percent != nil && (proxima.Percent == nil || *a.Percent > *proxima.Percent)) {
+				proxima = &set.Achievements[i]
 			}
 		}
 		sort.SliceStable(recentes, func(i, j int) bool { return *recentes[i].UnlockTime > *recentes[j].UnlockTime })
 		soma := set.Summary()
 		resumos = append(resumos, ResumoConquistas{
-			ID: g.ID, Unlocked: soma.Unlocked, Total: soma.Total, ProgressKnown: set.ProgressKnown, FetchedAt: cache.FetchedAt,
+			ID: g.ID, Unlocked: soma.Unlocked, Total: soma.Total, ProgressKnown: set.ProgressKnown, FetchedAt: em,
 			Recentes: recentes[:min(len(recentes), maximoRecentes)],
+			Proxima:  proxima,
 		})
 	}
 	return resumos, nil

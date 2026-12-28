@@ -39,7 +39,7 @@ export function Trofeus({ jogos, resumos, buscando, onAbrir, onMarcos }: Props) 
         <section className="empty" aria-labelledby="sem-trofeus">
           <Icone nome="trophy" className="ico empty-ico" />
           <h2 id="sem-trofeus">{buscando ? "Buscando suas conquistas na Steam…" : "Nenhuma conquista para mostrar"}</h2>
-          {!buscando && <p>O app mostra as conquistas dos jogos da Steam quando os detalhes dos jogos estão públicos no seu perfil.</p>}
+          {!buscando && <p>O app mostra as conquistas que a Steam guarda neste PC. Abra a página do jogo na Steam uma vez para ela baixar as suas.</p>}
         </section>
       ) : (
         <div className="trofeus-corpo">

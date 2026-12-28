@@ -17,7 +17,7 @@ import (
 // Erros já escritos para o usuário final.
 var (
 	ErrNoCredentials  = errors.New("Não achei a sua conta da Steam neste PC. Entre na Steam neste PC (ou informe o seu SteamID64 em Configurações) para ver as conquistas.")
-	ErrPrivateProfile = errors.New("O seu perfil da Steam não está público, então não consigo ver o que você desbloqueou. Abra o perfil na Steam, vá em Privacidade e deixe os detalhes dos jogos como Públicos. Enquanto isso, mostro só a lista de conquistas do jogo.")
+	ErrPrivateProfile = errors.New("O seu perfil da Steam não está público, e a Steam deste PC ainda não tem as conquistas deste jogo. Abra a página do jogo na Steam e tente de novo, ou deixe os detalhes dos jogos como Públicos na privacidade do perfil.")
 	ErrNoAchievements = errors.New("Este jogo não tem conquistas na Steam.")
 	ErrBadKey         = errors.New("A Steam recusou a chave de API. Confira se ela foi copiada inteira.")
 	ErrBadResponse    = errors.New("A Steam respondeu num formato que não reconheço.")
@@ -386,16 +386,7 @@ func (p CommunityProvider) Fetch(game GameRef) (Set, error) {
 	if err != nil {
 		return Set{}, err
 	}
-	if status, body, err := p.HTTP.Get(fmt.Sprintf("%s/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=%d", base, app)); err == nil && status == 200 {
-		if pct, err := ParsePercentages(body); err == nil {
-			// O XML traz o id em minúsculas; a raridade global usa o id original.
-			lower := make(map[string]float32, len(pct))
-			for k, v := range pct {
-				lower[strings.ToLower(k)] = v
-			}
-			applyPercentages(set.Achievements, lower, true)
-		}
-	}
+	set.ComRaridade(p.HTTP, app)
 	return set, nil
 }
 
