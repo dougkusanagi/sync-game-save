@@ -1118,8 +1118,8 @@ async function comControle(page) {
     });
   });
   return async (i) => {
-    await page.evaluate((n) => window.__botao(n, true), i);
-    await page.evaluate((n) => window.__botao(n, false), i);
+    // Aperta e solta na própria página: com a máquina ocupada, uma ida e volta entre os dois virava botão preso.
+    await page.evaluate((n) => window.__botao(n, true).then(() => window.__botao(n, false)), i);
   };
 }
 
