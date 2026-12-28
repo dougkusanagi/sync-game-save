@@ -417,7 +417,18 @@
 	padding-bottom: 2.4rem;
 }
 
-.home > .hero {
+.home-topo {
+	margin-top: auto;
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 2rem;
+	padding-right: var(--pad);
+}
+
+.home .hero {
+	flex: 1 1 auto;
+	min-width: 0;
 	margin-top: auto;
 	padding-left: var(--pad);
 	padding-right: 1rem;
@@ -427,6 +438,109 @@
 
 .home > .hero:last-child {
 	padding-bottom: 3rem;
+}
+
+/* Conquistas do jogo em destaque. O vidro usa a cor do jogo, para o texto ficar legível sobre a arte. */
+.cartao-trofeus {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+	width: 21rem;
+	padding: 1.1rem 1.2rem;
+	border: 0;
+	border-radius: 1.1rem;
+	background: color-mix(in srgb, var(--amb) 78%, transparent);
+	backdrop-filter: blur(14px);
+	color: var(--sgs-text);
+	text-align: left;
+	cursor: pointer;
+	animation: rise var(--sgs-dur-slow) var(--sgs-ease);
+	transition: background var(--sgs-dur);
+}
+
+.cartao-trofeus:hover {
+	background: color-mix(in srgb, var(--amb) 90%, transparent);
+}
+
+.cartao-trofeus:is(.is-focused, :focus-visible) {
+	outline: 0.16rem solid var(--sgs-text);
+	outline-offset: 0.15rem;
+}
+
+.cartao-trofeus-topo {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	font-size: 1.05rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.cartao-trofeus-topo strong {
+	margin-right: auto;
+	font-weight: 500;
+}
+
+.cartao-trofeus[data-completo] .cartao-trofeus-topo .ico {
+	color: var(--sgs-tier-ultra);
+}
+
+.cartao-trofeus-ultimas {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+}
+
+.cartao-trofeus-ultimas small {
+	margin-left: 0.2rem;
+	font-size: 1rem;
+}
+
+.cartao-trofeus .conquista-icone {
+	width: 3rem;
+	height: 3rem;
+	border-radius: 0.6rem;
+}
+
+.cartao-trofeus-proxima {
+	display: flex;
+	align-items: center;
+	gap: 0.8rem;
+	font-size: 0.95rem;
+	line-height: 1.35;
+}
+
+.cartao-trofeus-proxima > span:last-child {
+	min-width: 0;
+}
+
+.cartao-trofeus-proxima > span:last-child > * {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cartao-trofeus-proxima small {
+	font-size: 0.88rem;
+}
+
+.cartao-trofeus-proxima strong {
+	font-size: 1.05rem;
+	font-weight: 500;
+}
+
+/* O cartão já mostra o que o botão mostraria. Sem espaço para ele, fica o botão. */
+@media (min-width: 72.01rem) and (min-height: 43.01rem) {
+	.home-topo:has(.cartao-trofeus) .btn-trofeus {
+		display: none;
+	}
+}
+
+@media (max-width: 72rem), (max-height: 43rem) {
+	.cartao-trofeus {
+		display: none;
+	}
 }
 
 @keyframes rise {
@@ -1698,14 +1812,14 @@
 		padding-bottom: 1rem;
 	}
 
-	.home > .hero {
+	.home .hero {
 		position: relative;
 		isolation: isolate;
 		padding-right: var(--pad);
 	}
 
 	/* O véu acompanha o texto: com um aviso, o destaque sobe e ficaria sobre a parte nítida da arte. */
-	.home > .hero::before {
+	.home .hero::before {
 		content: "";
 		position: absolute;
 		z-index: -1;

@@ -115,7 +115,7 @@ const resumosConquistas = (): ResumoConquistas[] =>
   jogos.filter((j) => consultadas.has(j.id)).map((j) => {
     const { set, summary, fetched_at } = conquistasDoJogo(j);
     const recentes = set.achievements.filter((a) => a.unlocked).sort((a, b) => (b.unlock_time ?? 0) - (a.unlock_time ?? 0)).slice(0, 6);
-    return { id: j.id, unlocked: summary.unlocked, total: summary.total, progress_known: set.progress_known, fetched_at, recentes };
+    return { id: j.id, unlocked: summary.unlocked, total: summary.total, progress_known: set.progress_known, fetched_at, recentes, proxima: set.achievements.filter((a) => !a.unlocked && !a.hidden).sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))[0] ?? null };
   });
 
 const conquistasDoJogo = (j?: Game): Conquistas => {

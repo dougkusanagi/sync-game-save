@@ -67,7 +67,7 @@ export type Conquistas = {
 };
 
 /** Progresso já guardado neste PC. Falta para os jogos que o app ainda não consultou. */
-export type ResumoConquistas = { id: number; unlocked: number; total: number; progress_known: boolean; fetched_at: number; recentes: Conquista[] };
+export type ResumoConquistas = { id: number; unlocked: number; total: number; progress_known: boolean; fetched_at: number; recentes: Conquista[]; proxima: Conquista | null };
 
 export type Tema = {
   id: string;

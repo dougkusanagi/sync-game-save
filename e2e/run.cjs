@@ -1060,6 +1060,29 @@ teste("biblioteca: filtros contam, ordena e devolve os filtros ao voltar", async
   assert.equal(await page.locator(".card").count(), 1);
 });
 
+teste("início: o cartão mostra as conquistas do jogo em destaque e abre a lista", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  await destacar(page, /^Animal Well/);
+  const cartao = page.locator(".cartao-trofeus");
+  await cartao.getByText("12 de 28").waitFor();
+  await cartao.getByText(/^Próxima/).waitFor();
+  assert.equal(await page.locator(".btn-trofeus").isVisible(), false, "o cartão substitui o botão");
+  await destacar(page, /^Hollow Knight/);
+  await cartao.getByText("Você desbloqueou todas.").waitFor();
+  await destacar(page, /^Death's Door/);
+  await cartao.waitFor({ state: "detached" });
+  await destacar(page, /^Celeste/);
+  await cartao.click();
+  await page.getByRole("dialog", { name: "Conquistas de Celeste" }).waitFor();
+  await page.keyboard.press("Escape");
+  // Sem espaço para o cartão, o botão volta.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".btn-trofeus").waitFor();
+  assert.equal(await cartao.isVisible(), false);
+});
+
 // Controle simulado: o app lê navigator.getGamepads a cada quadro quando roda no navegador.
 async function comControle(page) {
   await page.addInitScript(() => {
