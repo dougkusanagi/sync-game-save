@@ -1083,6 +1083,8 @@ teste("biblioteca: a ordem mostra o dado que a explica e fica lembrada", async (
   assert.equal((await nomes())[0], "Animal Well");
   assert.equal(await page.locator(".card").first().locator(".card-tempo").textContent(), "há 10 min");
   await ordem.selectOption({ label: "Maiores no disco" });
+  // Os tamanhos chegam depois da lista, e os cartões mudam de lugar.
+  await page.locator(".card").first().getByText(/ GB$/).waitFor();
   const tamanhos = await page.locator(".card-tempo").allTextContents();
   const gb = tamanhos.map((t) => Number(/^([\d,.]+) GB$/.exec(t)?.[1].replace(",", ".") ?? 0)).filter(Boolean);
   assert.ok(gb.length > 5, tamanhos.join(" | "));
