@@ -131,6 +131,26 @@ function score(a, b, dir) {
 	return primary + ortho * 4 + off * 0.2;
 }
 
+/**
+ * Uma linha ([data-linha]) entre a origem e o destino de um salto vertical. Sem isto, um controle no canto
+ * da linha ficaria inacessível: o salto escolhe o que está logo acima ou abaixo.
+ */
+function linhaNoCaminho(a, best, dir) {
+	if (dir !== "up" && dir !== "down") return null;
+	const g = groupOf(cur);
+	// Dentro de uma grade que rola, a próxima fileira pode estar escondida atrás da linha.
+	if (best && g && g === groupOf(best)) return null;
+	const sinal = dir === "up" ? -1 : 1;
+	const centro = (r) => (r.top + r.bottom) / 2;
+	const distancia = (el) => (centro(el.getBoundingClientRect()) - centro(a)) * sinal;
+	const limite = best ? distancia(best) : Number.POSITIVE_INFINITY;
+	return [...scope().querySelectorAll("[data-linha]")]
+		.filter((l) => !l.contains(cur) && !l.contains(best) && visible(l) && focusables(l).length > 0)
+		.map((l) => [distancia(l), l])
+		.filter(([d]) => d > 1 && d < limite)
+		.sort((x, y) => x[0] - y[0])[0]?.[1];
+}
+
 /** Move o foco na direção pedida. Devolve false se não houver destino. */
 export function move(dir) {
 	const sc = scope();
@@ -141,13 +161,24 @@ export function move(dir) {
 	const a = cur.getBoundingClientRect();
 	let best = null;
 	let bestScore = Number.POSITIVE_INFINITY;
-	for (const el of focusables(sc)) {
+	// Para os lados, o foco não sai da linha: o vizinho dela pode perder para um controle mais perto na diagonal.
+	const daLinha = dir === "left" || dir === "right" ? cur.closest("[data-linha]") : null;
+	for (const el of focusables(daLinha ?? sc)) {
 		if (el === cur) continue;
 		const s = score(a, el.getBoundingClientRect(), dir);
 		if (s < bestScore) {
 			bestScore = s;
 			best = el;
 		}
+	}
+	const linha = linhaNoCaminho(a, best, dir);
+	if (linha) {
+		const longe = (el) => {
+			const r = el.getBoundingClientRect();
+			return gap(a.left, a.right, r.left, r.right);
+		};
+		focus(focusables(linha).reduce((x, y) => (longe(y) < longe(x) ? y : x)));
+		return true;
 	}
 	if (!best) return false;
 	const g = groupOf(best);

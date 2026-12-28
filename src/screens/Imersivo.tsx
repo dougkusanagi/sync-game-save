@@ -68,7 +68,7 @@ const COMANDOS: [string, string][] = [
   ["pageDown", "Avançar vários itens"],
   ["details", "Versões do save"],
   ["search", "Buscar jogo"],
-  ["filter", "Filtros da biblioteca"],
+  ["filter", "Ordenar os jogos"],
   ["quick", "Central rápida"],
   ["menu", "Entrar ou sair da tela cheia"],
   ["help", "Comandos"],

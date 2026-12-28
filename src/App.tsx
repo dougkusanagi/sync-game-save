@@ -492,14 +492,13 @@ export default function App() {
         }
         break;
       case "filter":
-        if (tela === "biblioteca") {
-          window.requestAnimationFrame(() => {
-            const grupo = raiz.current?.querySelector<HTMLElement>("[data-group='lib-tools']");
-            if (grupo) {
-              const campo = grupo.querySelector<HTMLElement>("[data-libtab='estado']");
-              if (campo) focus.focus(campo);
-            }
-          });
+        if (tela === "biblioteca" || tela === "inicio") {
+          const ordenar = raiz.current?.querySelector<HTMLSelectElement>("[data-libtab='ordem']");
+          if (ordenar) {
+            focus.focus(ordenar);
+            som.tocar("painel");
+            setCampo(ordenar);
+          }
         }
         break;
       case "quick":
@@ -600,9 +599,9 @@ export default function App() {
       : jogos.length === 0
       ? [["addGame", "Adicionar jogo"]]
       : tela === "inicio"
-      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["nextPlataforma", "Plataforma"], ["search", "Buscar"], ["quick", "Central"]]
+      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["nextPlataforma", "Plataforma"], ["filter", "Ordenar"], ["search", "Buscar"], ["quick", "Central"]]
       : tela === "biblioteca"
-      ? [["confirm", "Abrir"], ["nextPlataforma", "Plataforma"], ["search", "Buscar"], ["filter", "Filtros"], ["back", "Início"]]
+      ? [["confirm", "Abrir"], ["nextPlataforma", "Plataforma"], ["search", "Buscar"], ["filter", "Ordenar"], ["back", "Início"]]
       : [["confirm", "Selecionar"], ["back", "Voltar"], ["quick", "Central"]];
   const itensDoMenu: ItemDoMenu[] = [
     { icone: "plus", texto: "Adicionar jogo", tecla: g.addGame, acao: () => trocar({ tipo: "adicionar" }) },

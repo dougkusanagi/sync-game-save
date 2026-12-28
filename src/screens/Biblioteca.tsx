@@ -54,7 +54,7 @@ export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro
   const visiveis = ordenarJogos(listaFiltrada(jogos, busca, filtro, plataforma), ordem, { instalacoes, resumos });
   return (
     <div className="lib">
-      <div className="lib-head">
+      <div className="lib-head" data-linha>
         <h1>Biblioteca</h1>
         <span className="lib-count">
           {jogos.length === 0
@@ -98,7 +98,7 @@ export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro
         </section>
       ) : (
         <>
-          <div className="lib-bar" data-group="lib-tools" aria-label="Plataforma, filtro e ordenação">
+          <div className="lib-bar" data-linha data-group="lib-tools" aria-label="Plataforma, filtro e ordenação">
             <Plataformas jogos={jogos} valor={plataforma} onMudar={onPlataforma} teclas={teclas} />
             <select data-f data-libtab="estado" aria-label="Estado" title="Mostrar" data-ativo={filtro !== "todos" || undefined} value={filtro} onChange={(e) => onFiltro(e.target.value as FiltroLib)}>
               {FILTROS.map(([v, rotulo]) => (

@@ -302,7 +302,7 @@ export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, t
         <Heroi jogo={destaque} st={estados[destaque.id]} resumo={resumos[destaque.id]} extra={extra} {...acoes} />
         <CartaoConquistas jogo={destaque} resumo={resumos[destaque.id]} onVer={() => acoes.onConquistas(destaque)} />
       </div>
-      <div className="shelf-head">
+      <div className="shelf-head" data-linha>
         <h2 className="sr-only">Jogos: {ORDENS.find(([o]) => o === ordem)?.[1]}</h2>
         <Plataformas jogos={todos} valor={plataforma} onMudar={onPlataforma} teclas={teclas} />
         {todos.length > 1 && <SeletorOrdem ordem={ordem} onOrdem={onOrdem} />}

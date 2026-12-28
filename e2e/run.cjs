@@ -1034,7 +1034,10 @@ teste("biblioteca: plataforma combina com busca e estado e persiste ao voltar", 
   const nomes = page.locator(".card-name");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
   await page.keyboard.press("f");
-  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Estado");
+  const lista = page.getByRole("dialog", { name: "Ordenar por" });
+  await lista.waitFor();
+  await page.keyboard.press("Escape");
+  await lista.waitFor({ state: "detached" });
   await plataforma(/^Steam/).click();
   assert.deepEqual(await nomes.allTextContents(), ["Hades"]);
   await page.keyboard.press("Escape");
@@ -1120,6 +1123,45 @@ teste("início: a faixa segue a ordem escolhida, que é separada da Biblioteca e
   await page.waitForSelector(".cap");
   assert.equal(await ordem.inputValue(), "tempo");
   await primeira(/^Dead Cells/);
+});
+
+teste("controle: chega ao seletor de ordem no Início e na Biblioteca", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap.is-focused");
+  const ordem = page.getByLabel("Ordenar por");
+  const noSeletor = () => page.locator("[data-libtab=ordem].is-focused").waitFor();
+  // Da primeira capa, longe do seletor: subir para nele, e descer volta à mesma capa.
+  await apertar(12);
+  await noSeletor();
+  await apertar(13);
+  await page.locator(".cap.is-focused[aria-label^='Animal Well']").waitFor();
+  await page.getByRole("button", { name: "Jogar", exact: true }).first().focus();
+  await apertar(13);
+  await noSeletor();
+  await apertar(0);
+  const lista = page.getByRole("dialog", { name: "Ordenar por" });
+  await lista.getByRole("button", { name: "Mais jogados" }).click();
+  await lista.waitFor({ state: "detached" });
+  assert.equal(await ordem.inputValue(), "tempo");
+  // X abre a lista de onde estiver.
+  await apertar(13);
+  await page.locator(".cap.is-focused").waitFor();
+  await apertar(2);
+  await lista.waitFor();
+  await apertar(1);
+  await lista.waitFor({ state: "detached" });
+  await apertar(5);
+  await page.locator(".card.is-focused").waitFor();
+  await apertar(12);
+  await page.locator("[data-libtab=estado].is-focused").waitFor();
+  await apertar(15);
+  await noSeletor();
+  await apertar(12);
+  await page.locator(".lib-head .is-focused").waitFor();
+  await page.locator(".card").nth(2).focus();
+  await apertar(2);
+  await lista.waitFor();
 });
 
 teste("início: a conquista desbloqueada fora do app aparece ao voltar para ele", async (page) => {
