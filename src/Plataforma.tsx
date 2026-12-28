@@ -27,13 +27,13 @@ export function Origem({ jogo }: { jogo: Game }) {
   );
 }
 
-/** Abas de plataforma. Q e E no teclado, ou LB e RB no controle, andam por elas. */
+/** Abas de plataforma. Z e X no teclado, ou LT e RT no controle, andam por elas. */
 export function Plataformas({ jogos, valor, onMudar, teclas }: { jogos: Game[]; valor: PlataformaLib; onMudar: (p: PlataformaLib) => void; teclas: Record<string, string> }) {
   const lista = plataformasCom(jogos);
   if (lista.length === 0) return null;
   return (
     <div className="plataformas">
-      <kbd className="glyph" aria-hidden="true">{teclas.prevTab}</kbd>
+      <kbd className="glyph" aria-hidden="true">{teclas.prevPlataforma}</kbd>
       <div className="plataformas-abas" role="tablist" aria-label="Plataforma">
         {lista.map((p) => (
           <button key={p} className="aba" role="tab" tabIndex={p === valor ? 0 : -1} aria-selected={p === valor} onClick={() => onMudar(p)}>
@@ -43,7 +43,7 @@ export function Plataformas({ jogos, valor, onMudar, teclas }: { jogos: Game[]; 
           </button>
         ))}
       </div>
-      <kbd className="glyph" aria-hidden="true">{teclas.nextTab}</kbd>
+      <kbd className="glyph" aria-hidden="true">{teclas.nextPlataforma}</kbd>
     </div>
   );
 }

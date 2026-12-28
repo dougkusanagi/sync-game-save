@@ -598,42 +598,78 @@ teste("teclado: setas movem o foco entre os botões", async (page) => {
   assert.notEqual(antes, depois);
 });
 
-teste("plataformas: Q e E andam pelas abas no Início e na Biblioteca", async (page) => {
+teste("plataformas: Z e X andam pelas abas no Início e na Biblioteca", async (page) => {
   await page.goto(`${BASE}?cenario=plataformas`);
   await page.waitForSelector(".cap.is-focused");
   const aba = page.getByRole("tab", { selected: true });
   const nomes = () => page.locator(".cap[data-game]").evaluateAll((l) => l.map((e) => e.getAttribute("aria-label").split(".")[0]));
   assert.match(await aba.textContent(), /^Todos/);
-  await page.keyboard.press("e");
+  await page.keyboard.press("x");
   await page.getByRole("tab", { name: /^Steam/, selected: true }).waitFor();
   assert.deepEqual(await nomes(), ["Hades"]);
   await page.getByRole("heading", { name: "Hades" }).waitFor();
   await page.locator(".hero [data-origem=steam]").getByText("Steam").waitFor();
-  await page.keyboard.press("e");
+  await page.keyboard.press("x");
   assert.deepEqual(await nomes(), ["Control"]);
   await page.locator(".hero [data-origem=epic]").getByText("Epic Games").waitFor();
   // A escolha continua na Biblioteca, e Esc volta ao Início.
   await page.keyboard.press("l");
   await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
   assert.deepEqual(await page.locator(".card-name").allTextContents(), ["Control"]);
-  await page.keyboard.press("q");
-  await page.keyboard.press("q");
+  await page.keyboard.press("z");
+  await page.keyboard.press("z");
   await page.getByRole("tab", { name: /^Todos/, selected: true }).waitFor();
   assert.equal(await page.locator(".card").count(), 6);
   await page.keyboard.press("Escape");
   await page.locator(".shelf").waitFor();
 });
 
-teste("plataformas: LB e RB andam pelas abas e dão a volta", async (page) => {
+teste("plataformas: LT e RT andam pelas abas e dão a volta", async (page) => {
   const apertar = await comControle(page);
   await page.goto(`${BASE}?cenario=plataformas`);
   await page.waitForSelector(".cap.is-focused");
-  await apertar(4);
+  await apertar(6);
   await page.getByRole("tab", { name: /^Pasta/, selected: true }).waitFor();
   assert.equal(await page.locator(".cap[data-game]").count(), 4);
-  await apertar(5);
+  // Com o gatilho preso, a ação se repete; por isso, só vale uma troca a cada 250 ms.
+  await page.waitForTimeout(260);
+  await apertar(7);
   await page.getByRole("tab", { name: /^Todos/, selected: true }).waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.matches(".cap[aria-current]")), true, "o foco fica no jogo destacado");
+});
+
+teste("telas: Q e E, os números e LB e RB alternam entre Início, Biblioteca e Conquistas", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap.is-focused");
+  const naTela = (nome) => page.locator(".aba-tela[aria-current=page]").getByText(nome, { exact: true }).waitFor();
+  await page.keyboard.press("e");
+  await naTela("Biblioteca");
+  await page.keyboard.press("e");
+  await naTela("Conquistas");
+  await page.keyboard.press("e");
+  await naTela("Início");
+  await page.keyboard.press("q");
+  await naTela("Conquistas");
+  await page.keyboard.press("2");
+  await naTela("Biblioteca");
+  // Digitando na busca, as letras não trocam de tela.
+  await page.getByLabel("Buscar jogo pelo nome").fill("");
+  await page.getByLabel("Buscar jogo pelo nome").pressSequentially("qe12");
+  assert.equal(await page.getByLabel("Buscar jogo pelo nome").inputValue(), "qe12");
+  await naTela("Biblioteca");
+  await page.getByLabel("Buscar jogo pelo nome").fill("");
+  await page.keyboard.press("Control+Shift+Tab");
+  await naTela("Início");
+  await apertar(5);
+  await naTela("Biblioteca");
+  await apertar(4);
+  await naTela("Início");
+  // Num diálogo, os botões não trocam a tela atrás dele.
+  await page.keyboard.press("F1");
+  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+  await page.keyboard.press("e");
+  await naTela("Início");
 });
 
 teste("plataformas: com uma origem só, as abas não aparecem", async (page) => {
@@ -1073,7 +1109,10 @@ teste("controle: busca com o teclado na tela, salta itens e mostra os comandos",
   await page.goto(`${BASE}?cenario=preview`);
   await page.waitForSelector(".cap");
   await apertar(7);
-  assert.notEqual(await page.evaluate(() => document.activeElement.dataset.game), "5", "RT anda pela faixa");
+  await page.getByRole("tab", { name: /^Steam/, selected: true }).waitFor();
+  await page.waitForTimeout(260);
+  await apertar(6);
+  await page.getByRole("tab", { name: /^Todos/, selected: true }).waitFor();
   await apertar(10);
   await page.getByRole("dialog", { name: "Comandos" }).waitFor();
   await apertar(1);

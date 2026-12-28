@@ -34,6 +34,9 @@ let entradaIniciada = false;
 
 type Tela = "inicio" | "biblioteca" | "conquistas" | "jogo";
 
+/** As telas principais, na ordem das abas: id, ação, nome e ícone. */
+const ABAS = [["inicio", "home", "Início", "home"], ["biblioteca", "library", "Biblioteca", "library"], ["conquistas", "trophies", "Conquistas", "trophy"]] as const;
+
 type Camada =
   | { tipo: "adicionar" }
   | { tipo: "central" }
@@ -77,6 +80,7 @@ export default function App() {
   const [filtro, setFiltro] = useState<FiltroLib>("todos");
   const [plataforma, setPlataforma] = useState<PlataformaLib>("todas");
   const [ordem, setOrdem] = useState<OrdemLib>("nome");
+  const ultimaTroca = useRef(0);
   const [dispositivo, setDispositivo] = useState<"keyboard" | "xbox" | "ps">("keyboard");
   // A plataforma escolhida pode ter perdido o último jogo.
   const plataformaAtual = plataformasCom(jogos).includes(plataforma) ? plataforma : "todas";
@@ -86,7 +90,7 @@ export default function App() {
   const heroFundo = useArte(destaque, "hero");
   const capaFundo = useArte(destaque, "header");
   const ambiente = useAmbiente(heroFundo ?? capaFundo, destaque ? corDoNome(destaque.name) : "hsl(255 40% 26%)");
-  const acoes = useRef<(acao: string) => void>(() => {});
+  const acoes = useRef<(acao: string) => boolean | void>(() => {});
 
   const [imersivo, setImersivo] = useState(false);
   // Sem o mouse, o cursor parado sobre a arte só atrapalha.
@@ -229,6 +233,15 @@ export default function App() {
       setSemMouse(true);
       // Na tela de descanso, o primeiro botão só acorda o app.
       if (acordarRef.current()) return;
+      // No controle, os gatilhos trocam de plataforma; nas outras telas e nos diálogos, andam pela lista.
+      if (controle && (acao === "pageUp" || acao === "pageDown")) {
+        // Com o gatilho preso, o controle repete a ação depressa demais para uma aba.
+        if (Date.now() - ultimaTroca.current < 250) return;
+        if (acoes.current(acao === "pageUp" ? "prevPlataforma" : "nextPlataforma")) {
+          ultimaTroca.current = Date.now();
+          return;
+        }
+      }
       if (acao === "up" || acao === "down" || acao === "left" || acao === "right") {
         if (!focus.move(acao)) som.tocar("limite", focus.current() as Element | null);
       }
@@ -474,10 +487,18 @@ export default function App() {
         if (jogo) abrir({ tipo: "versoes", jogo });
         break;
       case "prevTab":
-      case "nextTab":
+      case "nextTab": {
+        const i = ABAS.findIndex(([id]) => id === (tela === "jogo" ? origem : tela));
+        irPara(ABAS[(i + (acao === "nextTab" ? 1 : -1) + ABAS.length) % ABAS.length][0]);
+        break;
+      }
+      case "prevPlataforma":
+      case "nextPlataforma":
         if (tela === "inicio" || tela === "biblioteca") {
-          const abas = plataformasCom(jogos);
-          if (abas.length > 0) trocarPlataforma(abas[(abas.indexOf(plataformaAtual) + (acao === "nextTab" ? 1 : -1) + abas.length) % abas.length]);
+          const plataformas = plataformasCom(jogos);
+          if (plataformas.length === 0) return;
+          trocarPlataforma(plataformas[(plataformas.indexOf(plataformaAtual) + (acao === "nextPlataforma" ? 1 : -1) + plataformas.length) % plataformas.length]);
+          return true;
         }
         break;
     }
@@ -548,9 +569,9 @@ export default function App() {
       : jogos.length === 0
       ? [["addGame", "Adicionar jogo"]]
       : tela === "inicio"
-      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["nextTab", "Plataforma"], ["search", "Buscar"], ["quick", "Central"]]
+      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["nextPlataforma", "Plataforma"], ["search", "Buscar"], ["quick", "Central"]]
       : tela === "biblioteca"
-      ? [["confirm", "Abrir"], ["nextTab", "Plataforma"], ["search", "Buscar"], ["filter", "Filtros"], ["back", "Início"]]
+      ? [["confirm", "Abrir"], ["nextPlataforma", "Plataforma"], ["search", "Buscar"], ["filter", "Filtros"], ["back", "Início"]]
       : [["confirm", "Selecionar"], ["back", "Voltar"], ["quick", "Central"]];
   const itensDoMenu: ItemDoMenu[] = [
     { icone: "plus", texto: "Adicionar jogo", tecla: g.addGame, acao: () => trocar({ tipo: "adicionar" }) },
@@ -561,7 +582,6 @@ export default function App() {
     { icone: "gamepad", texto: "Comandos", tecla: g.help, acao: () => trocar({ tipo: "comandos" }), separar: true },
     { icone: "info", texto: "Sobre", acao: () => trocar({ tipo: "sobre" }) },
   ];
-  const abas = [["inicio", "home", "Início"], ["biblioteca", "library", "Biblioteca"], ["conquistas", "trophies", "Conquistas"]] as const;
   const telaDaAba = tela === "jogo" ? origem : tela;
 
   return (
@@ -571,11 +591,14 @@ export default function App() {
       <header className="topbar">
         <Marca />
         <nav className="abas" data-group="abas" aria-label="Telas">
-          {abas.map(([id, acao, nome]) => (
+          <kbd className="glyph" aria-hidden="true">{g.prevTab}</kbd>
+          {ABAS.map(([id, acao, nome, icone]) => (
             <button key={id} className="aba-tela" data-f aria-current={telaDaAba === id ? "page" : undefined} onClick={() => acoes.current(acao)}>
-              {nome}
+              <Icone nome={icone} />
+              <span>{nome}</span>
             </button>
           ))}
+          <kbd className="glyph" aria-hidden="true">{g.nextTab}</kbd>
         </nav>
         <div className="topbar-dir" data-group="topbar">
           {atualizacao && (
@@ -671,7 +694,7 @@ export default function App() {
             .filter(([a]) => g[a])
             .map(([a, rotulo]) => (
               <button key={a} className="legend-item" tabIndex={-1} data-som={a === "back" ? "voltar" : undefined} onClick={() => (camadas.length > 0 ? (a === "back" ? voltar() : (focus.current() as HTMLElement | null)?.click()) : acoes.current(a === "confirm" ? "confirmar" : a))}>
-                {a === "nextTab" && g.prevTab && <kbd className="glyph g-prevTab">{g.prevTab}</kbd>}
+                {a === "nextPlataforma" && <kbd className="glyph">{g.prevPlataforma}</kbd>}
                 <kbd className={`glyph g-${a}${["confirm", "back", "options"].includes(a) && dispositivo !== "keyboard" ? " face" : ""}`}>{g[a]}</kbd>
                 <span>{rotulo}</span>
               </button>

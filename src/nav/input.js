@@ -16,6 +16,11 @@ const KEYS = {
 	F11: "menu",
 	q: "prevTab",
 	e: "nextTab",
+	z: "prevPlataforma",
+	x: "nextPlataforma",
+	1: "home",
+	2: "library",
+	3: "trophies",
 	o: "options",
 	ContextMenu: "options",
 	F1: "quick",
@@ -60,6 +65,7 @@ export function initInput({ onAction, onDevice, gamepad = true }) {
 		let action = null;
 		if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "f")) action = "search";
 		else if ((e.ctrlKey || e.metaKey) && e.key === ",") action = "settings";
+		else if (e.ctrlKey && e.key === "Tab") action = e.shiftKey ? "prevTab" : "nextTab";
 		else if (e.ctrlKey || e.metaKey || e.altKey) return;
 		else if (inInput) {
 			if (["Escape", "ArrowUp", "ArrowDown", "Enter", "F1", "F11"].includes(e.key)) action = KEYS[e.key];
@@ -67,7 +73,6 @@ export function initInput({ onAction, onDevice, gamepad = true }) {
 			action = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
 		}
 		if (!action) return;
-		if (e.key === "Tab") return;
 		onDevice("keyboard");
 		e.preventDefault();
 		onAction(action, { repeat: e.repeat });
@@ -136,6 +141,8 @@ export const GLYPHS = {
 		menu: "F11",
 		prevTab: "Q",
 		nextTab: "E",
+		prevPlataforma: "Z",
+		nextPlataforma: "X",
 		quick: "F1",
 		help: "?",
 		home: "G",
@@ -157,8 +164,8 @@ export const GLYPHS = {
 		nextTab: "RB",
 		quick: "R3",
 		help: "L3",
-		pageUp: "LT",
-		pageDown: "RT",
+		prevPlataforma: "LT",
+		nextPlataforma: "RT",
 	},
 	ps: {
 		confirm: "✕",
@@ -171,7 +178,7 @@ export const GLYPHS = {
 		nextTab: "R1",
 		quick: "R3",
 		help: "L3",
-		pageUp: "L2",
-		pageDown: "R2",
+		prevPlataforma: "L2",
+		nextPlataforma: "R2",
 	},
 };

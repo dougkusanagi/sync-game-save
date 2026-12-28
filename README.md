@@ -8,7 +8,9 @@ Launcher/HUB de jogos para PC que sincroniza o save com uma pasta de nuvem (OneD
 
 As funções planejadas para a primeira geração do app estão prontas. O app usa Wails v3 (Go) + React (ver [ADR 0008](docs/adr/0008-stack-wails-go.md) e a [arquitetura](docs/architecture.md)). O backend Go tem o núcleo de sync (`internal/core`), o catálogo (`internal/catalog`), a biblioteca local (`internal/library`), o perfil do usuário (`internal/perfil`), as conquistas (`internal/achievements`), o controle (`internal/gamepad`), a CLI `sgs` (`cmd/sgs`) e os serviços do app (`app_*.go`). As telas: primeiro uso, Início (arte do jogo em destaque e faixa com os últimos jogados), Biblioteca (grade de capas com busca, estado e ordenação), Conquistas (as últimas desbloqueadas e o progresso de cada jogo), página do jogo (linha do tempo do save, conquistas e ajustes), adicionar jogo, Meu progresso, versões, conflito, configurações e Sobre. O menu do topo reúne o que não é jogar.
 
-Cada jogo mostra de onde veio: Steam, Epic Games ou pasta. As abas de plataforma, no Início e na Biblioteca, filtram por essa origem; Q e E no teclado, ou LB e RB no controle, andam por elas. As abas só aparecem quando há jogos de mais de uma origem. No Início, as setas ou o primeiro clique escolhem o jogo; Enter ou o segundo clique abre.
+Cada jogo mostra de onde veio: Steam, Epic Games ou pasta. As abas de plataforma, no Início e na Biblioteca, filtram por essa origem; Z e X no teclado, ou LT e RT no controle, andam por elas. As abas só aparecem quando há jogos de mais de uma origem. No Início, as setas ou o primeiro clique escolhem o jogo; Enter ou o segundo clique abre.
+
+Q e E, ou LB e RB no controle, alternam entre Início, Biblioteca e Conquistas; 1, 2 e 3 vão direto a cada tela.
 
 Os sons da interface são sintetizados em `src/som.ts`, sem arquivos de áudio: cada ação tem o seu som, com pequenas variações, e os que se repetem em sequência ficam mais baixos. A música ambiente é composta na hora em `src/musica.ts`: peças de cerca de 2 minutos, com acordes, arpejo e melodia que mudam de uma para a outra. O volume e o liga/desliga ficam em Configurações e na Central rápida.
 
