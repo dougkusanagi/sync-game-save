@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -85,6 +86,16 @@ func TestResumosUsamASteamDestePCSemAbrirOJogo(t *testing.T) {
 	escrever(t, progresso, "\x00cache\x00\x001\x00\x02data\x00\x03\x00\x00\x00\x08\x08")
 	if r, _ = (App{}).ResumosConquistas(); r[0].Unlocked != 2 || r[0].Proxima != nil {
 		t.Fatal(r)
+	}
+	// O app guardou tudo: continua valendo sem os arquivos da Steam, e conta em Meu progresso.
+	if err := os.Remove(progresso); err != nil {
+		t.Fatal(err)
+	}
+	if r, err = (App{}).ResumosConquistas(); err != nil || len(r) != 1 || r[0].Unlocked != 2 {
+		t.Fatal(r, err)
+	}
+	if h, err := (App{}).ConquistasHub(); err != nil || h.JogosCompletos != 1 {
+		t.Fatal(h, err)
 	}
 }
 

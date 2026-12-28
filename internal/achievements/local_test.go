@@ -103,4 +103,11 @@ func TestJuntarNuncaPerdeDesbloqueio(t *testing.T) {
 	if a.Juntar(b) {
 		t.Fatal("a segunda vez não muda nada")
 	}
+	// Uma atualização do jogo trouxe a "d"; a lista de outro jogo não entra.
+	if !a.Juntar(Set{Achievements: []Achievement{{ID: "a"}, {ID: "d", Unlocked: true}}}) || len(a.Achievements) != 4 || !a.Achievements[3].Unlocked {
+		t.Fatal(a)
+	}
+	if a.Juntar(Set{Achievements: []Achievement{{ID: "x"}}}) || len(a.Achievements) != 4 {
+		t.Fatal(a)
+	}
 }

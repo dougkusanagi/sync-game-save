@@ -251,7 +251,8 @@ type ResumoConquistas struct {
 
 const maximoRecentes = 6
 
-// ResumosConquistas lê só o que já está neste PC, no app ou na Steam. Não usa a rede.
+// ResumosConquistas lê só o que já está neste PC, no app ou na Steam, e guarda no app o que a Steam
+// tiver de novo. Não usa a rede.
 func (App) ResumosConquistas() ([]ResumoConquistas, error) {
 	lib, err := abrirBiblioteca()
 	if err != nil {
@@ -277,10 +278,18 @@ func (App) ResumosConquistas() ([]ResumoConquistas, error) {
 		if cache != nil && json.Unmarshal([]byte(cache.JSON), &set) == nil {
 			em = cache.FetchedAt
 			if local != nil {
-				set.Juntar(*local)
+				if set.Juntar(*local) {
+					if err := guardarConquistas(lib, g.ID, set, em); err != nil {
+						return nil, err
+					}
+				}
 			}
 		} else if local != nil {
+			// Sem data de consulta: a interface ainda busca a raridade pela internet.
 			set = *local
+			if err := guardarConquistas(lib, g.ID, set, 0); err != nil {
+				return nil, err
+			}
 		} else {
 			continue
 		}

@@ -197,18 +197,22 @@ func traduzido(v kv, campo string) string {
 }
 
 // Juntar soma ao conjunto o que a outra fonte sabe da mesma conta: o que foi desbloqueado, quando e a
-// raridade. Uma conquista desbloqueada em qualquer uma das fontes está desbloqueada.
+// raridade. Uma conquista desbloqueada em qualquer uma das fontes está desbloqueada. As que só a outra
+// fonte conhece, como as de uma atualização do jogo, entram no fim.
 func (s *Set) Juntar(outra Set) (mudou bool) {
 	porID := make(map[string]Achievement, len(outra.Achievements))
 	for _, a := range outra.Achievements {
 		porID[strings.ToLower(a.ID)] = a
 	}
+	iguais := map[string]bool{}
 	for i := range s.Achievements {
 		a := &s.Achievements[i]
-		o, ok := porID[strings.ToLower(a.ID)]
+		id := strings.ToLower(a.ID)
+		o, ok := porID[id]
 		if !ok {
 			continue
 		}
+		iguais[id] = true
 		if o.Unlocked && !a.Unlocked {
 			a.Unlocked, mudou = true, true
 		}
@@ -217,6 +221,14 @@ func (s *Set) Juntar(outra Set) (mudou bool) {
 		}
 		if a.Percent == nil && o.Percent != nil {
 			a.Percent, a.Tier, mudou = o.Percent, o.Tier, true
+		}
+	}
+	// Sem nenhuma em comum, as listas não são do mesmo jogo ou não usam os mesmos IDs.
+	if len(iguais) > 0 {
+		for _, a := range outra.Achievements {
+			if !iguais[strings.ToLower(a.ID)] {
+				s.Achievements, mudou = append(s.Achievements, a), true
+			}
 		}
 	}
 	if outra.ProgressKnown && !s.ProgressKnown {

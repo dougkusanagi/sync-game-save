@@ -15,6 +15,8 @@ A Steam guarda neste PC a lista de conquistas de cada jogo e o progresso da cont
 - Quando o perfil também responde, o app junta as duas fontes: uma conquista desbloqueada em qualquer uma conta como desbloqueada.
 - Quando o perfil não responde (fechado, sem conta configurada ou sem internet), valem os arquivos deste PC. A raridade continua vindo da consulta pública da Steam, que não depende do perfil.
 - Os arquivos só são usados quando a conta escolhida em Configurações é a mesma que está em uso na Steam deste PC.
+- O que vem dos arquivos também entra no cache do app, com data de consulta zero enquanto não houver consulta à internet. A interface relê os arquivos a cada minuto e ao voltar para o app.
+- O app nunca grava conquistas na Steam nem na Epic: quem as registra é o próprio jogo.
 - A última partida e o tempo informados pela Steam ficam em campos próprios (`jogado_na_loja`, `tempo_na_loja`), sem entrar no banco. O campo `last_played_at` continua só com as partidas acompanhadas pelo app, porque decide o aviso de save não enviado.
 
 ## Alternativas
@@ -28,5 +30,5 @@ A Steam guarda neste PC a lista de conquistas de cada jogo e o progresso da cont
 - As contagens aparecem na abertura do app, sem internet e sem mudar a privacidade do perfil.
 - A Steam só guarda os arquivos de um jogo depois de abri-lo ou de mostrar a página dele neste PC. Sem eles, vale a consulta ao perfil.
 - O formato não é documentado pela Valve e pode mudar. Se o app não reconhecer um arquivo, ele o ignora e usa o perfil.
-- As conquistas da Epic Games continuam sem progresso.
+- As conquistas da Epic Games continuam sem progresso. Em 2026-12-27, o launcher 2 da Epic não guardava o progresso no PC, e os endereços de consulta dela respondiam com uma verificação antirrobô. As saídas restantes, usar o login salvo do launcher ou pedir o login da Epic no app, dariam ao app acesso à conta inteira.
 - A leitura foi conferida com os arquivos reais de uma conta com perfil visível só para amigos.

@@ -143,7 +143,7 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
               </p>
               {!dados.set.progress_known && <p className="aviso">A Steam não mostrou o que você desbloqueou. Confira a privacidade do seu perfil.</p>}
               {dados.notice && <p className="aviso">{dados.notice}</p>}
-              {dados.from_cache && <p className="dica">Mostrando o que ficou guardado {haQuanto(dados.fetched_at)}.</p>}
+              {dados.from_cache && dados.fetched_at > 0 && <p className="dica">Mostrando o que ficou guardado {haQuanto(dados.fetched_at)}.</p>}
             </div>
             <button className="btn fraco" data-f disabled={ocupado} onClick={() => void carregar(true)}>
               {ocupado ? "Atualizando…" : "Atualizar"}
