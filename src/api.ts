@@ -1,4 +1,3 @@
-import { mock } from "./mock";
 
 /** Loja que instalou o jogo e quem sincroniza o save dele. */
 export type Loja = { nome: "steam" | "epic"; id: string; lancamento?: string; nuvem: "loja" | "app" };
@@ -228,7 +227,8 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
     }
     return Promise.reject(new Error("Esta versão ainda não consegue abrir sua biblioteca."));
   }
-  return mock<T>(cmd, args);
+  // Só o navegador carrega os dados simulados: no app, eles não pesam na abertura.
+  return import("./mock").then((m) => m.mock<T>(cmd, args));
 }
 export const api = {
   sobre: async () => {

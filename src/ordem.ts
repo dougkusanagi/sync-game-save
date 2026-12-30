@@ -38,9 +38,11 @@ function valor(j: Game, ordem: OrdemLib, { instalacoes, resumos }: Dados): numbe
   }
 }
 
+const porNome = new Intl.Collator("pt-BR");
+
 /** Do maior para o menor; quem não tem o dado fica no fim, por nome. */
 export function ordenarJogos(jogos: Game[], ordem: OrdemLib, dados: Dados): Game[] {
-  return [...jogos].sort((a, b) => valor(b, ordem, dados) - valor(a, ordem, dados) || a.name.localeCompare(b.name, "pt-BR"));
+  return [...jogos].sort((a, b) => valor(b, ordem, dados) - valor(a, ordem, dados) || porNome.compare(a.name, b.name));
 }
 
 /** O dado que explica a posição do jogo na lista; null quando o cartão já mostra o suficiente. */
