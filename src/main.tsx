@@ -4,6 +4,7 @@ import App from "./App";
 import { api, aoMudarBandeja } from "./api";
 import "./App.css";
 import "./telas.css";
+import "./controles.css";
 import "@fontsource/outfit/300.css";
 import "@fontsource/outfit/400.css";
 import "@fontsource/outfit/500.css";

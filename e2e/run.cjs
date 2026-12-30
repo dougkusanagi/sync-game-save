@@ -440,6 +440,38 @@ teste("versões: mostra detalhes, guarda com nome e filtra as guardadas", async 
   await page.waitForFunction(() => document.querySelectorAll(".item-versao").length === 37);
 });
 
+teste("listas: abrem com o mouse, e as setas, Enter e Esc são delas", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap");
+  await page.keyboard.press("2");
+  const ordem = page.locator("select[data-libtab='ordem']");
+  const aberta = (sim) => page.waitForFunction((s) => document.querySelector("select[data-libtab='ordem']").matches(":open") === s, sim);
+  await ordem.click();
+  await aberta(true);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await aberta(false);
+  assert.equal(await ordem.locator("option:checked").innerText(), "Instalados recentemente");
+  await ordem.click();
+  await aberta(true);
+  await page.keyboard.press("Escape");
+  await aberta(false);
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+  // Nenhuma opção corta o texto nem a seta, da janela estreita à larga.
+  for (const width of [390, 700, 1000, 1440]) {
+    await page.setViewportSize({ width, height: 810 });
+    const cortadas = await page.evaluate(() =>
+      [...document.querySelectorAll(".lib select")].flatMap((s) => {
+        const antes = s.selectedIndex;
+        const ruins = [...s.options].filter((o) => ((s.selectedIndex = o.index), s.scrollWidth > s.clientWidth)).map((o) => o.text);
+        s.selectedIndex = antes;
+        return ruins;
+      }),
+    );
+    assert.deepEqual(cortadas, [], `Opções cortadas em ${width}px`);
+  }
+});
+
 teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page) => {
   await page.goto(`${BASE}?cenario=jogos`);
   await destacar(page, /^Rogue Legacy./);

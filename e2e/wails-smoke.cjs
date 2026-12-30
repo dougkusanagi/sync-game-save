@@ -218,11 +218,11 @@ async function destacar(page, nome) {
     await page.keyboard.press("F1");
     await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Sincronização" }).click();
     const dlgCentral = page.getByRole("dialog", { name: "Sincronização" });
-    await dlgCentral.getByRole("region", { name: "Avisos recentes" }).waitFor();
+    await dlgCentral.getByRole("button", { name: "Sincronizar tudo agora" }).waitFor();
     await page.screenshot({ path: path.join(pasta, "sincronizacao-desktop.png") });
     await page.keyboard.press("F1");
     await page.getByRole("dialog").waitFor({ state: "detached" });
-    console.log("ok   a sincronização do menu abre no app real com os avisos e o foco sem jogo aberto devolve falso");
+    console.log("ok   a sincronização do menu abre no app real, e o foco sem jogo aberto devolve falso");
 
     await destacar(page, /^Jogo Real/);
     await page.keyboard.press("h");

@@ -436,11 +436,14 @@ export function EditarJogo({ jogo, onClose, onSaved }: { jogo: Game; onClose: ()
 function Volume({ nome, valor, desligado, onMudar }: { nome: string; valor: number; desligado: boolean; onMudar: (v: number) => void }) {
   const pct = Math.round(valor * 100);
   return (
-    <div className="linha volume" role="group" aria-label={`Volume ${nome}`}>
+    <div className="linha volume" data-desligado={desligado || undefined} role="group" aria-label={`Volume ${nome}`}>
       <span>Volume</span>
       <button type="button" className="btn fraco" data-f disabled={desligado || pct <= 0} aria-label={`Diminuir volume ${nome}`} onClick={() => onMudar(Math.max(0, valor - 0.05))}>
         −
       </button>
+      <span className="volume-barra" aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </span>
       <output aria-live="polite">{pct}%</output>
       <button type="button" className="btn fraco" data-f disabled={desligado || pct >= 100} aria-label={`Aumentar volume ${nome}`} onClick={() => onMudar(Math.min(1, valor + 0.05))}>
         +

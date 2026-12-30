@@ -60,7 +60,10 @@ const REPEAT_EVERY = 80;
 
 // `gamepad: false` desliga a leitura do controle pelo navegador (no app, o Rust lê o controle).
 export function initInput({ onAction, onDevice, gamepad = true }) {
+	// Com a lista de um select aberta pelo mouse, as teclas são dela: o navegador já trata setas, Enter e Esc.
+	const sabeAberto = CSS.supports("selector(:open)");
 	document.addEventListener("keydown", (e) => {
+		if (sabeAberto && document.querySelector("select:open")) return;
 		const inInput = e.target.matches?.("input, textarea");
 		let action = null;
 		if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "f")) action = "search";

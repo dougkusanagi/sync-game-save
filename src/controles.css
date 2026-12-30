@@ -1,0 +1,529 @@
+/*
+ * Acabamento dos controles: botões, abas, campos, listas, caixas de marcar e teclas.
+ * Todos usam o mesmo material: vidro com luz no topo (o que se aperta) ou rebaixado (o que se preenche ou contém).
+ * São só gradientes e sombras paradas. Sem backdrop-filter: desfocar atrás de cada controle pesa na GPU.
+ */
+.app {
+	--ctl-luz: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.2));
+	--ctl-fio: light-dark(rgb(15 20 40 / 0.12), rgb(255 255 255 / 0.1));
+	--ctl-sombra: light-dark(rgb(40 35 80 / 0.16), rgb(0 0 0 / 0.36));
+	--ctl-vidro: linear-gradient(180deg, light-dark(rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.18)), light-dark(rgb(255 255 255 / 0.54), rgb(255 255 255 / 0.08)));
+	--ctl-vidro-hover: linear-gradient(180deg, light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.27)), light-dark(rgb(255 255 255 / 0.76), rgb(255 255 255 / 0.14)));
+	--ctl-relevo: inset 0 1px 0 var(--ctl-luz), inset 0 0 0 1px var(--ctl-fio), 0 1px 2px var(--ctl-sombra), 0 0.5rem 1.1rem -0.6rem var(--ctl-sombra);
+	--ctl-poco: light-dark(rgb(25 25 60 / 0.09), rgb(0 0 0 / 0.26));
+	--ctl-fundo-poco: inset 0 1px 3px light-dark(rgb(25 25 60 / 0.16), rgb(0 0 0 / 0.42)), inset 0 0 0 1px var(--ctl-fio);
+	--ctl-destaque: linear-gradient(180deg, color-mix(in srgb, var(--sgs-accent) 82%, white), var(--sgs-accent));
+	--ctl-sobre-destaque: light-dark(#fff, #120e2b);
+	--ctl-anel: 0 0 0 0.16rem var(--sgs-text);
+	--ctl-primario: linear-gradient(180deg, light-dark(color-mix(in srgb, var(--sgs-text) 80%, var(--amb-cor, var(--sgs-accent))), #fff), light-dark(var(--sgs-text), color-mix(in srgb, #fff 84%, var(--amb-cor, var(--sgs-accent)))));
+}
+
+/* Sobre o painel escuro, um rebaixo mais escuro sumiria. */
+.app .dialogo {
+	--ctl-poco: light-dark(rgb(25 25 60 / 0.08), rgb(255 255 255 / 0.09));
+}
+
+/* Botões ------------------------------------------------------------------ */
+.app :is(.btn, .btn.fraco, .btn-glass) {
+	border-color: transparent;
+	background: var(--ctl-vidro) border-box;
+	box-shadow: var(--ctl-relevo);
+}
+
+.app :is(.btn, .btn.fraco, .btn-glass):hover:not(:disabled) {
+	background: var(--ctl-vidro-hover) border-box;
+}
+
+.app .btn:active:not(:disabled) {
+	box-shadow: var(--ctl-fundo-poco);
+}
+
+.app :is(.btn, .btn.fraco, .btn-glass):is(.is-focused, :focus-visible):not(:disabled) {
+	background: var(--ctl-vidro-hover) border-box;
+	box-shadow: var(--ctl-anel), var(--ctl-relevo);
+}
+
+/* A ação principal: sólida, com um reflexo da cor do jogo. */
+.app :is(.btn-play, .btn.primario),
+.app :is(.btn-play, .btn.primario):hover:not(:disabled) {
+	background: var(--ctl-primario) border-box;
+	color: var(--sgs-bg);
+	box-shadow:
+		inset 0 1px 0 light-dark(rgb(255 255 255 / 0.28), #fff),
+		inset 0 -1px 0 rgb(0 0 0 / 0.14),
+		0 1px 2px var(--ctl-sombra),
+		0 0.9rem 1.8rem -0.8rem color-mix(in srgb, var(--amb-cor, var(--sgs-accent)) 75%, transparent);
+}
+
+.app :is(.btn-play, .btn.primario):hover:not(:disabled) {
+	filter: brightness(1.05);
+	transform: translateY(-1px);
+}
+
+.app :is(.btn-play, .btn.primario):is(.is-focused, :focus-visible):not(:disabled) {
+	background: var(--ctl-primario) border-box;
+	box-shadow:
+		0 0 0 0.18rem var(--amb, var(--sgs-surface-solid)),
+		0 0 0 0.36rem var(--sgs-text),
+		0 1.1rem 2.2rem -0.6rem color-mix(in srgb, var(--amb-cor, var(--sgs-accent)) 85%, transparent);
+}
+
+/* O ícone de jogar fica num disco, como no botão de um console. */
+.btn-play {
+	padding-left: 0.65rem;
+	gap: 0.9rem;
+}
+
+.btn-play > .ico {
+	width: 2.3rem;
+	height: 2.3rem;
+	padding: 0.62rem;
+	border-radius: 50%;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--sgs-bg) 80%, var(--amb-cor, var(--sgs-accent))), var(--sgs-bg));
+	color: var(--sgs-text);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+
+.btn-play > span {
+	margin-inline: auto;
+}
+
+.app .btn.perigo,
+.app .btn.perigo:is(:hover, .is-focused, :focus-visible):not(:disabled) {
+	background: linear-gradient(180deg, color-mix(in srgb, var(--sgs-danger) 84%, white), var(--sgs-danger)) border-box;
+}
+
+.app .btn:disabled {
+	box-shadow: inset 0 0 0 1px var(--ctl-fio);
+}
+
+/* Cartões que são botões, como os de "Adicionar jogo", mantêm o próprio canto. */
+.app :is(.ultima, button.conquista) {
+	box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.09)), inset 0 0 0 1px light-dark(rgb(15 20 40 / 0.05), rgb(255 255 255 / 0.05));
+}
+
+/* Topo ------------------------------------------------------------------- */
+.btn-topo:hover,
+.aba-tela:hover {
+	background: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.09));
+}
+
+.nuvem[data-tom="warn"] {
+	background: linear-gradient(180deg, color-mix(in srgb, var(--sgs-warn) 30%, transparent), color-mix(in srgb, var(--sgs-warn) 14%, transparent));
+	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sgs-warn) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--sgs-warn) 26%, transparent);
+}
+
+/* Abas ------------------------------------------------------------------- */
+.plataformas-abas {
+	padding: 0.25rem;
+	border-radius: 999px;
+	background: var(--ctl-poco);
+	box-shadow: var(--ctl-fundo-poco);
+}
+
+.aba {
+	min-height: 2.4rem;
+}
+
+.aba:focus-visible {
+	outline-offset: -0.16rem;
+}
+
+:is(.aba[aria-selected="true"], .aba-tela[aria-current]) {
+	background: var(--ctl-vidro);
+	box-shadow: var(--ctl-relevo);
+}
+
+/* O marcador desliza até a aba escolhida. Sem suporte, cada aba mostra o próprio fundo. */
+@supports (anchor-scope: --aba-ativa) {
+	:is(.plataformas-abas, .abas) {
+		position: relative;
+		isolation: isolate;
+		anchor-scope: --aba-ativa;
+	}
+
+	:is(.aba[aria-selected="true"], .aba-tela[aria-current]) {
+		anchor-name: --aba-ativa;
+		background: none;
+		box-shadow: none;
+	}
+
+	:is(.plataformas-abas, .abas)::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		position-anchor: --aba-ativa;
+		top: anchor(top);
+		left: anchor(left);
+		width: anchor-size(width);
+		height: anchor-size(height);
+		border-radius: 999px;
+		background: var(--ctl-vidro);
+		box-shadow: var(--ctl-relevo);
+		transition:
+			left var(--sgs-dur) var(--sgs-ease),
+			width var(--sgs-dur) var(--sgs-ease);
+	}
+}
+
+/* Campos ------------------------------------------------------------------ */
+.app input:is([type="text"], [type="password"], :not([type])) {
+	border: 0;
+	background: var(--ctl-poco);
+	box-shadow: var(--ctl-fundo-poco);
+	transition:
+		background var(--sgs-dur),
+		box-shadow var(--sgs-dur);
+}
+
+.app input:is([type="text"], [type="password"], :not([type])):hover {
+	box-shadow: var(--ctl-fundo-poco), 0 0 0 1px var(--ctl-fio);
+}
+
+.app input:is([type="text"], [type="password"], :not([type])):is(.is-focused, :focus-visible) {
+	box-shadow: var(--ctl-anel), var(--ctl-fundo-poco);
+}
+
+.app .busca input[type="text"] {
+	background: color-mix(in srgb, light-dark(rgb(255 255 255 / 1), var(--amb)) 62%, transparent);
+}
+
+.busca > .ico {
+	z-index: 1;
+	transition: color var(--sgs-dur);
+}
+
+.busca:focus-within > .ico {
+	color: var(--sgs-text);
+}
+
+/* Listas de escolha -------------------------------------------------------- */
+.app select {
+	border: 0;
+	background-color: light-dark(rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.12));
+	box-shadow: var(--ctl-relevo);
+	transition:
+		background-color var(--sgs-dur),
+		box-shadow var(--sgs-dur);
+}
+
+.app select:hover:not(:disabled) {
+	background-color: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.19));
+}
+
+.app select:is(.is-focused, :focus-visible) {
+	box-shadow: var(--ctl-anel), var(--ctl-relevo);
+}
+
+.app .lib-bar select[data-ativo] {
+	background-color: var(--sgs-text);
+}
+
+/* Onde o navegador deixa, a lista aberta segue o app. Continua sendo um select nativo. */
+@supports (appearance: base-select) {
+	.app select,
+	.app select::picker(select) {
+		appearance: base-select;
+	}
+
+	.app select {
+		display: inline-flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding-right: 0.95rem;
+		background-image: none;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+
+	/* A lista cresce com o texto da opção escolhida, em vez de cortá-lo. */
+	.lib-bar select,
+	.lib-bar select[data-libtab="raridade"] {
+		flex: 0 0 auto;
+		min-width: 10.5rem;
+	}
+
+	.lib-ordem select {
+		flex: 0 0 auto;
+		min-width: 13rem;
+	}
+
+	.app select::picker-icon {
+		content: "";
+		flex: none;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin: -0.25rem 0.1rem 0 0;
+		border: solid currentColor;
+		border-width: 0 0.12rem 0.12rem 0;
+		opacity: 0.75;
+		transform: rotate(45deg);
+		transition: transform var(--sgs-dur) var(--sgs-ease);
+	}
+
+	.app select:open::picker-icon {
+		transform: translateY(0.25rem) rotate(225deg);
+	}
+
+	.app select::picker(select) {
+		min-width: max(anchor-size(width), 13rem);
+		max-height: 24rem;
+		margin-top: 0.45rem;
+		padding: 0.4rem;
+		border: 0;
+		border-radius: 1.1rem;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--sgs-surface-solid) 92%, light-dark(#fff, #fff)), var(--sgs-surface-solid));
+		color: var(--sgs-text);
+		box-shadow:
+			inset 0 1px 0 var(--ctl-luz),
+			inset 0 0 0 1px var(--ctl-fio),
+			0 1.4rem 3rem -0.6rem rgb(0 0 0 / 0.5);
+		scrollbar-width: thin;
+		opacity: 0;
+		transform: translateY(-0.4rem);
+		transition:
+			opacity var(--sgs-dur),
+			transform var(--sgs-dur) var(--sgs-ease),
+			overlay var(--sgs-dur) allow-discrete,
+			display var(--sgs-dur) allow-discrete;
+	}
+
+	/* Este fica no fim da linha: a lista cresce para a esquerda e não passa da margem. */
+	.app .lib-ordem select::picker(select) {
+		position-area: block-end span-inline-start;
+	}
+
+	.app select:open::picker(select) {
+		opacity: 1;
+		transform: none;
+
+		@starting-style {
+			opacity: 0;
+			transform: translateY(-0.4rem);
+		}
+	}
+
+	.app select option {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: 2.6rem;
+		padding: 0 1rem 0 0.7rem;
+		border-radius: 0.75rem;
+		background: none;
+		font-size: 1rem;
+		font-weight: 400;
+		cursor: pointer;
+	}
+
+	.app select option:is(:hover, :focus-visible) {
+		outline: none;
+		background: light-dark(rgb(25 25 60 / 0.07), rgb(255 255 255 / 0.1));
+	}
+
+	.app select option:checked {
+		font-weight: 600;
+	}
+
+	.app select option::checkmark {
+		content: "";
+		flex: none;
+		width: 0.4rem;
+		height: 0.75rem;
+		margin: -0.2rem 0.3rem 0 0.25rem;
+		border: solid var(--sgs-accent);
+		border-width: 0 0.15rem 0.15rem 0;
+		transform: rotate(45deg);
+	}
+}
+
+/* Caixas de marcar, opções e interruptores ----------------------------------- */
+.app .opcao:not(.chave) input {
+	appearance: none;
+	display: grid;
+	place-items: center;
+	width: 1.4rem;
+	height: 1.4rem;
+	margin-top: 0.05rem;
+	border-radius: 0.45rem;
+	background: var(--ctl-poco);
+	box-shadow: var(--ctl-fundo-poco);
+	cursor: pointer;
+	transition: box-shadow var(--sgs-dur);
+}
+
+.app .opcao input[type="radio"] {
+	border-radius: 50%;
+}
+
+.app .opcao:not(.chave) input::before {
+	content: "";
+	width: 0.36rem;
+	height: 0.7rem;
+	margin-top: -0.18rem;
+	border: solid var(--ctl-sobre-destaque);
+	border-width: 0 0.15rem 0.15rem 0;
+	opacity: 0;
+	transform: rotate(45deg) scale(0.4);
+	transition:
+		opacity var(--sgs-dur),
+		transform var(--sgs-dur) var(--sgs-ease);
+}
+
+.app .opcao input[type="radio"]::before {
+	width: 0.55rem;
+	height: 0.55rem;
+	margin: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--ctl-sobre-destaque);
+}
+
+.app .opcao:not(.chave) input:checked {
+	background: var(--ctl-destaque);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0.3rem 0.8rem -0.3rem var(--sgs-accent);
+}
+
+.app .opcao:not(.chave) input:checked::before {
+	opacity: 1;
+	transform: rotate(45deg);
+}
+
+.app .opcao.chave input {
+	width: 3rem;
+	height: 1.7rem;
+	border: 0;
+	background: var(--ctl-poco);
+	box-shadow: var(--ctl-fundo-poco);
+}
+
+.app .opcao.chave input::before {
+	width: 1.3rem;
+	height: 1.3rem;
+	background: linear-gradient(180deg, #fff, #dcdde8);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+
+.app .opcao.chave input:checked {
+	background: var(--ctl-destaque);
+	box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.2), 0 0.3rem 0.9rem -0.3rem var(--sgs-accent);
+}
+
+.app .opcao.chave input:checked::before {
+	left: calc(100% - 1.5rem);
+	background: linear-gradient(180deg, #fff, #dcdde8);
+}
+
+.app .opcao input:is(.is-focused, :focus-visible) {
+	outline: 0.16rem solid var(--sgs-text);
+	outline-offset: 0.14rem;
+}
+
+.app .opcao input:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* Vazios, eles só se distinguem pela borda: ela precisa de contraste próprio. */
+.app .opcao input:not(:checked) {
+	box-shadow: inset 0 1px 3px var(--ctl-sombra), inset 0 0 0 0.1rem color-mix(in srgb, var(--sgs-text) 50%, transparent);
+}
+
+.app .opcao input:not(:checked):hover:not(:disabled) {
+	box-shadow: inset 0 0 0 0.1rem color-mix(in srgb, var(--sgs-text) 75%, transparent);
+}
+
+/* Volume ------------------------------------------------------------------- */
+.volume {
+	flex-wrap: nowrap;
+	padding-left: 0;
+}
+
+.volume .btn {
+	flex: none;
+	width: 2.4rem;
+	min-width: 0;
+	min-height: 2.4rem;
+	padding: 0;
+	font-size: 1.15rem;
+}
+
+.volume-barra {
+	flex: 1 1 4rem;
+	height: 0.55rem;
+	border-radius: 999px;
+	background: var(--ctl-poco);
+	box-shadow: var(--ctl-fundo-poco);
+	overflow: hidden;
+}
+
+.volume-barra > span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--ctl-destaque);
+	transition: width var(--sgs-dur) var(--sgs-ease);
+}
+
+.volume[data-desligado] .volume-barra > span {
+	background: var(--sgs-text-faint);
+}
+
+/* Teclas e botões do controle ------------------------------------------------ */
+.app .glyph {
+	border-color: transparent;
+	/* A cor do jogo por baixo mantém a letra legível sobre uma arte clara. */
+	background: linear-gradient(180deg, light-dark(#fff, rgb(255 255 255 / 0.2)), light-dark(#eceaf6, rgb(255 255 255 / 0.07))) color-mix(in srgb, var(--amb, transparent) 70%, transparent);
+	box-shadow:
+		inset 0 0 0 1px light-dark(rgb(15 20 40 / 0.14), rgb(255 255 255 / 0.14)),
+		inset 0 -0.14rem 0 light-dark(rgb(15 20 40 / 0.12), rgb(0 0 0 / 0.34)),
+		0 1px 2px var(--ctl-sombra);
+}
+
+.app .btn-play .glyph {
+	background: color-mix(in srgb, var(--sgs-bg) 9%, transparent);
+	box-shadow:
+		inset 0 0 0 1px color-mix(in srgb, var(--sgs-bg) 22%, transparent),
+		inset 0 -0.14rem 0 color-mix(in srgb, var(--sgs-bg) 16%, transparent);
+}
+
+/* Menu ---------------------------------------------------------------------- */
+.menu-item > .ico:first-child {
+	width: 2.2rem;
+	height: 2.2rem;
+	padding: 0.5rem;
+	border-radius: 0.65rem;
+	background: var(--ctl-vidro);
+	box-shadow: var(--ctl-relevo);
+}
+
+/* O título do painel já diz "Som". */
+.dialogo.lateral .campo > legend:first-child {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* Celular: cada lista na própria linha, para o texto e a seta caberem inteiros. */
+@media (max-width: 30rem) {
+	.lib-bar > select[data-libtab],
+	.lib-ordem,
+	.lib-ordem > select {
+		flex: 1 1 100%;
+	}
+}
+
+/* Janela estreita ou celular: área de toque confortável. */
+@media (max-width: 52rem) {
+	.aba,
+	.volume .btn {
+		min-height: 2.75rem;
+	}
+
+	.volume .btn {
+		width: 2.75rem;
+	}
+}
