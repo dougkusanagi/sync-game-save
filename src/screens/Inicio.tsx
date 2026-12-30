@@ -314,7 +314,7 @@ export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, t
       <div className="shelf-head" data-linha>
         <h2 className="sr-only">Jogos: {ORDENS.find(([o]) => o === ordem)?.[1]}</h2>
         <Plataformas jogos={todos} valor={plataforma} onMudar={onPlataforma} teclas={teclas} />
-        {todos.length > 1 && <SeletorOrdem ordem={ordem} onOrdem={onOrdem} />}
+        {todos.length > 1 && <SeletorOrdem tecla={teclas.filter} ordem={ordem} onOrdem={onOrdem} />}
       </div>
       <div className="shelf" ref={faixa} data-scroll="x" data-group="shelf">
         {lista.map((j) => (

@@ -1,3 +1,4 @@
+import { Atalho } from "./Atalho";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, aoMudarEstadoDoJogo, aoMudarPerfil, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoConquistas, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
@@ -599,9 +600,9 @@ export default function App() {
       : jogos.length === 0
       ? [["addGame", "Adicionar jogo"]]
       : tela === "inicio"
-      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["nextPlataforma", "Plataforma"], ["filter", "Ordenar"], ["search", "Buscar"], ["quick", "Central"]]
+      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["search", "Buscar"], ["quick", "Central"]]
       : tela === "biblioteca"
-      ? [["confirm", "Abrir"], ["nextPlataforma", "Plataforma"], ["search", "Buscar"], ["filter", "Ordenar"], ["back", "Início"]]
+      ? [["confirm", "Abrir"], ["search", "Buscar"], ["back", "Início"]]
       : [["confirm", "Selecionar"], ["back", "Voltar"], ["quick", "Central"]];
   const itensDoMenu: ItemDoMenu[] = [
     { icone: "plus", texto: "Adicionar jogo", tecla: g.addGame, acao: () => trocar({ tipo: "adicionar" }) },
@@ -621,14 +622,14 @@ export default function App() {
       <header className="topbar">
         <Marca />
         <nav className="abas" data-group="abas" aria-label="Telas">
-          <kbd className="glyph" aria-hidden="true">{g.prevTab}</kbd>
+          <Atalho tecla={g.prevTab} direcao="anterior" />
           {ABAS.map(([id, acao, nome, icone]) => (
             <button key={id} className="aba-tela" data-f aria-current={telaDaAba === id ? "page" : undefined} onClick={() => acoes.current(acao)}>
               <Icone nome={icone} />
               <span>{nome}</span>
             </button>
           ))}
-          <kbd className="glyph" aria-hidden="true">{g.nextTab}</kbd>
+          <Atalho tecla={g.nextTab} direcao="proxima" />
         </nav>
         <div className="topbar-dir" data-group="topbar">
           {atualizacao && (
@@ -737,8 +738,7 @@ export default function App() {
             .filter(([a]) => g[a])
             .map(([a, rotulo]) => (
               <button key={a} className="legend-item" tabIndex={-1} data-som={a === "back" ? "voltar" : undefined} onClick={() => (camadas.length > 0 ? (a === "back" ? voltar() : (focus.current() as HTMLElement | null)?.click()) : acoes.current(a === "confirm" ? "confirmar" : a))}>
-                {a === "nextPlataforma" && <kbd className="glyph">{g.prevPlataforma}</kbd>}
-                <kbd className={`glyph g-${a}${["confirm", "back", "options"].includes(a) && dispositivo !== "keyboard" ? " face" : ""}`}>{g[a]}</kbd>
+                <Atalho tecla={g[a]} />
                 <span>{rotulo}</span>
               </button>
             ))}

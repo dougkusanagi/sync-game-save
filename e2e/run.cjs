@@ -1131,9 +1131,14 @@ teste("controle: chega ao seletor de ordem no Início e na Biblioteca", async (p
   await page.waitForSelector(".cap.is-focused");
   const ordem = page.getByLabel("Ordenar por");
   const noSeletor = () => page.locator("[data-libtab=ordem].is-focused").waitFor();
+  const atalho = page.locator(".lib-ordem .glyph");
+  assert.equal(await atalho.textContent(), "F");
   // Da primeira capa, longe do seletor: subir para nele, e descer volta à mesma capa.
   await apertar(12);
   await noSeletor();
+  assert.equal(await atalho.textContent(), "X");
+  assert.deepEqual(await page.locator(".legend-item span").allTextContents(), ["Jogar", "Detalhes", "Buscar", "Central"]);
+  assert.deepEqual(await page.locator(".glyph[data-direcao]").allTextContents(), ["LB", "RB", "LT", "RT"]);
   await apertar(13);
   await page.locator(".cap.is-focused[aria-label^='Animal Well']").waitFor();
   await page.getByRole("button", { name: "Jogar", exact: true }).first().focus();
@@ -1153,6 +1158,8 @@ teste("controle: chega ao seletor de ordem no Início e na Biblioteca", async (p
   await lista.waitFor({ state: "detached" });
   await apertar(5);
   await page.locator(".card.is-focused").waitFor();
+  assert.equal(await atalho.textContent(), "X");
+  assert.deepEqual(await page.locator(".legend-item span").allTextContents(), ["Abrir", "Buscar", "Início"]);
   await apertar(12);
   await page.locator("[data-libtab=estado].is-focused").waitFor();
   await apertar(15);

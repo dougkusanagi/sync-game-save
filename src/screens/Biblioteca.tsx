@@ -107,7 +107,7 @@ export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro
                 </option>
               ))}
             </select>
-            <SeletorOrdem ordem={ordem} onOrdem={onOrdem} />
+            <SeletorOrdem tecla={teclas.filter} ordem={ordem} onOrdem={onOrdem} />
           </div>
           {visiveis.length === 0 ? (
             <section className="empty" aria-labelledby="sem-resultado-titulo">

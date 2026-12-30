@@ -1,3 +1,4 @@
+import { Atalho } from "../Atalho";
 import { useEffect, useState } from "react";
 import type { Game } from "../api";
 import { Dialog } from "../Dialog";
@@ -82,7 +83,7 @@ export function Comandos({ dispositivo, onClose }: { dispositivo: "keyboard" | "
         {COMANDOS.filter(([acao]) => g[acao]).map(([acao, texto]) => (
           <div key={acao}>
             <dt>
-              <kbd className="glyph">{g[acao]}</kbd>
+              <Atalho tecla={g[acao]} />
             </dt>
             <dd>{texto}</dd>
           </div>

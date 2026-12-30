@@ -987,45 +987,24 @@
 	white-space: nowrap;
 }
 
-[data-input="xbox"] .glyph.face,
-[data-input="ps"] .glyph.face,
-.help-row .glyph.face {
-	width: 1.75rem;
-	padding: 0;
-	border: 0;
-	border-radius: 50%;
+.glyph[data-direcao] {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
 }
 
-.glyph.face.g-confirm {
-	background: #3fae49;
-}
-.glyph.face.g-back {
-	background: #e3342f;
-}
-.glyph.face.g-filter {
-	background: #2f7fe0;
-}
-.glyph.face.g-options {
-	background: #e6b400;
-	color: #111;
+.glyph[data-direcao="anterior"]::before,
+.glyph[data-direcao="proxima"]::after {
+	content: "";
+	width: 0.4rem;
+	height: 0.4rem;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: rotate(135deg);
 }
 
-[data-input="ps"] .glyph.face {
-	background: #1d2230;
-	border: 1px solid rgb(255 255 255 / 0.3);
-	font-size: 1rem;
-}
-[data-input="ps"] .glyph.face.g-confirm {
-	color: #8fb4ee;
-}
-[data-input="ps"] .glyph.face.g-back {
-	color: #ef7272;
-}
-[data-input="ps"] .glyph.face.g-filter {
-	color: #e79ad0;
-}
-[data-input="ps"] .glyph.face.g-options {
-	color: #4fd1b5;
+.glyph[data-direcao="proxima"]::after {
+	transform: rotate(-45deg);
 }
 
 /* Biblioteca e Conquistas ------------------------------------------------- */
@@ -1790,6 +1769,7 @@
 	.aba-tela .ico,
 	.abas > .glyph,
 	.lib-ordem > span,
+	.lib-ordem > .glyph,
 	.plataformas > .glyph,
 	.menu-item .glyph,
 	.topbar > .marca-simbolo,

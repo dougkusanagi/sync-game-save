@@ -1,3 +1,4 @@
+import { Atalho } from "./Atalho";
 import type { Game, Loja } from "./api";
 import { Icone } from "./Icone";
 import { NOME_LOJA } from "./lojas";
@@ -33,7 +34,7 @@ export function Plataformas({ jogos, valor, onMudar, teclas }: { jogos: Game[]; 
   if (lista.length === 0) return null;
   return (
     <div className="plataformas">
-      <kbd className="glyph" aria-hidden="true">{teclas.prevPlataforma}</kbd>
+      <Atalho tecla={teclas.prevPlataforma} direcao="anterior" />
       <div className="plataformas-abas" role="tablist" aria-label="Plataforma">
         {lista.map((p) => (
           <button key={p} className="aba" role="tab" tabIndex={p === valor ? 0 : -1} aria-selected={p === valor} onClick={() => onMudar(p)}>
@@ -43,7 +44,7 @@ export function Plataformas({ jogos, valor, onMudar, teclas }: { jogos: Game[]; 
           </button>
         ))}
       </div>
-      <kbd className="glyph" aria-hidden="true">{teclas.nextPlataforma}</kbd>
+      <Atalho tecla={teclas.nextPlataforma} direcao="proxima" />
     </div>
   );
 }
