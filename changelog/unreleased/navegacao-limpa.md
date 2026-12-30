@@ -1,1 +1,0 @@
-Alterado: a busca fica no meio do topo no Início e na Biblioteca, com o atalho dentro do campo; Jogar e Detalhes mostram o próprio atalho; um ícone no canto da capa indica a loja; a aba Conquistas e a lista de cada jogo foram refeitas para uso com controle; e a Central rápida virou a seção Sincronização do menu, que agora abre com F1 ou R3.
