@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { Game, ResumoConquistas } from "../api";
+import type { Conquista, Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
 import { emConflito, infoSync, type EstadoCard } from "../estadoSync";
 import { duracao, haQuanto } from "../format";
@@ -158,15 +158,29 @@ function Heroi({ jogo, st, resumo, extra, ...a }: { jogo: Game; st?: EstadoCard;
 
 const NO_CARTAO = 4;
 
+function DestaqueConquista({ conquista, rotulo }: { conquista: Conquista; rotulo: string }) {
+  return (
+    <span className="cartao-trofeus-destaque" title={[conquista.name, conquista.description].filter(Boolean).join(" — ")}>
+      <IconeConquista a={conquista} />
+      <span>
+        <small>{rotulo}</small>
+        <strong>{conquista.name}</strong>
+        {conquista.description && <span>{conquista.description}</span>}
+      </span>
+    </span>
+  );
+}
+
 /** Progresso do jogo em destaque, as últimas desbloqueadas e a que falta com mais chance de sair. */
 function CartaoConquistas({ jogo, resumo, onVer }: { jogo: Game; resumo?: ResumoConquistas; onVer: () => void }) {
   const p = progressoDe(jogo, resumo);
   if (!p || !resumo) return null;
   const { proxima } = resumo;
   const ultimas = resumo.recentes.slice(0, NO_CARTAO);
+  const unica = p.feitas === 1 ? ultimas[0] : undefined;
   const completo = p.feitas === p.total;
   return (
-    <button key={jogo.id} className="cartao-trofeus" data-f data-completo={completo || undefined} aria-label={`Conquistas do jogo: ${p.feitas} de ${p.total}${proxima ? `. Próxima: ${proxima.name}` : ""}`} onClick={onVer}>
+    <button key={jogo.id} className="cartao-trofeus" data-f data-completo={completo || undefined} aria-label={`Conquistas do jogo: ${p.feitas} de ${p.total}${unica ? `. Desbloqueada: ${unica.name}. ${unica.description || ""}` : ""}${proxima ? `. Próxima: ${proxima.name}` : ""}`} onClick={onVer}>
       <span className="cartao-trofeus-topo">
         <Icone nome="trophy" />
         <strong>Conquistas</strong>
@@ -177,7 +191,9 @@ function CartaoConquistas({ jogo, resumo, onVer }: { jogo: Game; resumo?: Resumo
       <span className="progresso" aria-hidden="true">
         <span style={{ width: `${p.pct}%` }} />
       </span>
-      {ultimas.length > 0 && (
+      {unica ? (
+        <DestaqueConquista conquista={unica} rotulo={unica.unlock_time ? `Desbloqueada ${haQuanto(unica.unlock_time)}` : "Desbloqueada"} />
+      ) : ultimas.length > 0 && (
         <span className="cartao-trofeus-ultimas">
           {ultimas.map((a) => (
             <span key={a.id} title={`${a.name}, ${haQuanto(a.unlock_time)}`}>
@@ -188,17 +204,10 @@ function CartaoConquistas({ jogo, resumo, onVer }: { jogo: Game; resumo?: Resumo
         </span>
       )}
       {completo ? (
-        <span className="cartao-trofeus-proxima">Você desbloqueou todas.</span>
+        <span className="cartao-trofeus-destaque">Você desbloqueou todas.</span>
       ) : (
         proxima && (
-          <span className="cartao-trofeus-proxima">
-            <IconeConquista a={proxima} />
-            <span>
-              <small>Próxima{proxima.percent !== null && ` · ${Math.round(proxima.percent)}% dos jogadores têm`}</small>
-              <strong>{proxima.name}</strong>
-              {proxima.description && <span>{proxima.description}</span>}
-            </span>
-          </span>
+          <DestaqueConquista conquista={proxima} rotulo={proxima.percent === null ? "Próxima" : `Próxima · ${Math.round(proxima.percent)}% dos jogadores têm`} />
         )
       )}
     </button>

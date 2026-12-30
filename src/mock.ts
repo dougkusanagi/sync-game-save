@@ -94,7 +94,7 @@ const conquista = (extra: Partial<Conquista> & Pick<Conquista, "id" | "name">): 
 });
 
 /** Conquistas de exemplo do cenário "preview": quantas foram desbloqueadas e o total de cada jogo. */
-const PLACAR: Record<string, [number, number]> = { "Animal Well": [12, 28], Hades: [31, 49], "Hollow Knight": [63, 63], "Dead Cells": [40, 119], Celeste: [23, 32], "Hyper Light Drifter": [0, 24], "Rogue Legacy": [0, 29] };
+const PLACAR: Record<string, [number, number]> = { "Animal Well": [12, 28], Hades: [31, 49], "Hollow Knight": [63, 63], "Dead Cells": [40, 119], Celeste: [23, 32], "Hyper Light Drifter": [1, 24], "Rogue Legacy": [0, 29] };
 const EXEMPLOS: [string, string, number][] = [
   ["Sem voltar atrás", "Termine uma fase sem usar atalhos.", 34.2],
   ["Colecionador de segredos", "Encontre todas as salas escondidas da primeira região.", 8.4],

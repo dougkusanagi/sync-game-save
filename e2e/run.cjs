@@ -729,7 +729,7 @@ teste("conquistas: a tela soma os jogos, leva ao jogo e não inventa progresso d
   await page.goto(`${BASE}?cenario=preview`);
   await page.waitForSelector(".cap");
   await page.keyboard.press("c");
-  await page.getByText("169 desbloqueadas").waitFor();
+  await page.getByText("170 desbloqueadas").waitFor();
   assert.equal(await page.locator(".jogo-trofeu").filter({ hasText: "Epic Games" }).count(), 0);
   await page.getByText(/ainda não consegue ler o progresso dos jogos da Epic Games/).waitFor();
   await page.locator(".jogo-trofeu").filter({ hasText: "Celeste" }).click();
@@ -1182,6 +1182,12 @@ teste("início: o cartão mostra as conquistas do jogo em destaque e abre a list
   await destacar(page, /^Animal Well/);
   const cartao = page.locator(".cartao-trofeus");
   await cartao.getByText("12 de 28").waitFor();
+  await cartao.getByText(/^Próxima/).waitFor();
+  await destacar(page, /^Hyper Light Drifter/);
+  await cartao.getByText("1 de 24").waitFor();
+  await cartao.getByText(/^Desbloqueada há/).waitFor();
+  await cartao.getByText("Colecionador de segredos").waitFor();
+  await cartao.getByText("Encontre todas as salas escondidas da primeira região.").waitFor();
   await cartao.getByText(/^Próxima/).waitFor();
   assert.equal(await page.locator(".btn-trofeus").isVisible(), false, "o cartão substitui o botão");
   await destacar(page, /^Hollow Knight/);

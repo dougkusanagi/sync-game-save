@@ -502,7 +502,7 @@
 	border-radius: 0.6rem;
 }
 
-.cartao-trofeus-proxima {
+.cartao-trofeus-destaque {
 	display: flex;
 	align-items: center;
 	gap: 0.8rem;
@@ -510,22 +510,22 @@
 	line-height: 1.35;
 }
 
-.cartao-trofeus-proxima > span:last-child {
+.cartao-trofeus-destaque > span:last-child {
 	min-width: 0;
 }
 
-.cartao-trofeus-proxima > span:last-child > * {
+.cartao-trofeus-destaque > span:last-child > * {
 	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.cartao-trofeus-proxima small {
+.cartao-trofeus-destaque small {
 	font-size: 0.88rem;
 }
 
-.cartao-trofeus-proxima strong {
+.cartao-trofeus-destaque strong {
 	font-size: 1.05rem;
 	font-weight: 500;
 }
