@@ -1,6 +1,7 @@
 package core
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -52,5 +53,14 @@ func TestTrackerEsquecePIDEncerradoDepoisDeAcharOsFilhos(t *testing.T) {
 	// O PID 10 já foi de outro programa, que abriu o 40 e fechou entre duas leituras.
 	if tr.Refresh([]ProcessInfo{{PID: 40, Parent: 10, Started: 9}}) {
 		t.Fatal("filho de outro programa com o PID reaproveitado foi associado")
+	}
+}
+
+// O jogo pode fechar antes da primeira leitura: a data de abertura dele precisa já estar anotada.
+func TestTrackStartedIgnoraProgramaAntigoDepoisDeOJogoFechar(t *testing.T) {
+	pid := uint32(os.Getpid())
+	antigo := ProcessInfo{PID: 4_000_000_000, Parent: pid, Started: 1}
+	if trackStarted(pid, "").Refresh([]ProcessInfo{antigo}) {
+		t.Fatal("programa aberto antes do jogo foi tratado como parte dele")
 	}
 }

@@ -43,12 +43,12 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 	if err := cmd.Start(); err != nil {
 		return 0, &StartError{prog, err}
 	}
+	tracker := trackStarted(uint32(cmd.Process.Pid), dir)
 	if err := group.attach(cmd); err != nil {
 		return 0, fmt.Errorf("não foi possível acompanhar o jogo: %w", err)
 	}
 	control := &stopControl{}
 	defer registerProcess(prog, control)()
-	tracker := NewProcessTracker(uint32(cmd.Process.Pid), dir)
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	var finished bool
@@ -79,6 +79,18 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 		code = 1
 	}
 	return code, nil
+}
+
+// trackStarted acompanha um processo recém-aberto e já anota quando ele abriu. Sem isso, se ele fechar antes da
+// primeira leitura, um programa antigo que aponte para o mesmo PID como pai seria tratado como parte do jogo.
+// Deve rodar antes de attach e de Wait, quando o processo com certeza ainda aparece na lista.
+func trackStarted(pid uint32, dir string) *ProcessTracker {
+	tracker := NewProcessTracker(pid, dir)
+	// Uma falha aqui se repete na primeira leitura de followProcesses, que a informa.
+	if processes, err := ListProcesses(); err == nil {
+		tracker.Refresh(processes)
+	}
+	return tracker
 }
 
 // followProcesses espera o fim dos processos do jogo e do intervalo quieto, e atende os pedidos de
