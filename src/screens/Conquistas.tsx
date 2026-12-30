@@ -1,76 +1,76 @@
-import { useEffect, useMemo, useState } from "react";
-import { Dialog } from "../Dialog";
-import { api, textoDoErro, type Conquista, type Conquistas as Dados, type Game, type Nivel } from "../api";
-import { contarPorNivel, dataDoDesbloqueio, filtrarOrdenar, nivelRotulo, NIVEIS, type Filtro, type Ordem, type Raridade } from "../conquistas";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Atalho } from "../Atalho";
+import { api, textoDoErro, type Conquista, type Conquistas as Dados, type Game } from "../api";
+import { dataDoDesbloqueio, filtrarOrdenar, nivelRotulo, NIVEIS, type Filtro, type Ordem, type Raridade } from "../conquistas";
 import { haQuanto } from "../format";
 import { Icone } from "../Icone";
-import { origemDe } from "../Plataforma";
-
-function Anel({ pct, completo }: { pct: number; completo: boolean }) {
-  return (
-    <div className={`anel${completo ? " completo" : ""}`} role="img" aria-label={`${pct}% das conquistas desbloqueadas`}>
-      <svg viewBox="0 0 42 42" aria-hidden="true">
-        <circle className="anel-fundo" cx="21" cy="21" r="18" pathLength={100} />
-        <circle className="anel-valor" cx="21" cy="21" r="18" pathLength={100} strokeDasharray={`${pct} ${100 - pct}`} />
-      </svg>
-      <strong aria-hidden="true">{pct}%</strong>
-    </div>
-  );
-}
+import * as focus from "../nav/focus.js";
+import { Abas, origemDe } from "../Plataforma";
 
 export function IconeConquista({ a }: { a: Conquista }) {
   const [falhou, setFalhou] = useState(false);
   const src = a.unlocked ? a.icon : a.icon_gray || a.icon;
   return (
     <span className="conquista-icone" data-nivel={a.tier ?? "sem"} data-bloqueada={!a.unlocked || undefined} aria-hidden="true">
-      {src && !falhou ? <img src={src} alt="" onError={() => setFalhou(true)} /> : <Icone nome="trophy" />}
+      {src && !falhou ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFalhou(true)} /> : <Icone nome={a.unlocked ? "trophy" : "lock"} />}
     </span>
   );
 }
 
-function Item({ a, revelada, semProgresso, onRevelar }: { a: Conquista; revelada: boolean; semProgresso: boolean; onRevelar: () => void }) {
-  const oculta = a.hidden && !a.unlocked && !revelada;
+/** Todo item recebe o foco: é assim que o controle e as setas percorrem a lista. */
+function Item({ a, revelada, primeira, onRevelar }: { a: Conquista; revelada: boolean; primeira: boolean; onRevelar: () => void }) {
+  const nasceuOculta = a.hidden && !a.unlocked;
+  const oculta = nasceuOculta && !revelada;
+  const id = useId();
   const data = dataDoDesbloqueio(a.unlock_time);
-  return (
-    <li className="conquista" data-nivel={a.tier ?? "sem"} data-bloqueada={!a.unlocked || undefined}>
+  const conteudo = (
+    <>
       <IconeConquista a={a} />
-      <div className="conquista-texto">
-        <strong>{oculta ? "Conquista oculta" : a.name}</strong>
-        <small>{oculta ? "Jogue para descobrir o que fazer." : a.description || "Sem descrição."}</small>
-        <span className="conquista-meta">
-          {a.unlocked && <span className="selo ok">Desbloqueada{data ? ` em ${data}` : ""}</span>}
-          {!a.unlocked && !semProgresso && <span className="selo">Bloqueada</span>}
-          <span className="selo" data-nivel={a.tier ?? "sem"}>
-            {nivelRotulo(a.tier)}
-          </span>
-          {a.percent !== null && <span>{a.percent.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% dos jogadores</span>}
-        </span>
-      </div>
-      {oculta && (
-        <button className="btn fraco" data-f onClick={onRevelar}>
-          Mostrar
+      <span className="conquista-texto">
+        <strong id={id}>{oculta ? "Conquista oculta" : a.name}</strong>
+        <span id={`${id}-texto`}>{oculta ? "Selecione para revelar o que fazer." : a.description || "Sem descrição."}</span>
+        <small id={`${id}-dados`}>
+          {a.unlocked ? (
+            <span title={data ?? undefined}>
+              <span className={a.unlock_time ? "sr-only" : undefined}>Desbloqueada </span>
+              {a.unlock_time ? haQuanto(a.unlock_time) : null}
+            </span>
+          ) : (
+            <span className="sr-only">Bloqueada</span>
+          )}
+          {a.tier && (
+            <span className="conquista-nivel" data-nivel={a.tier}>
+              {nivelRotulo(a.tier)}
+            </span>
+          )}
+          {a.percent !== null && <span title="Jogadores que desbloquearam">
+              {a.percent.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%<span className="sr-only"> dos jogadores</span>
+            </span>}
+        </small>
+      </span>
+      {oculta && <Icone nome="olho" />}
+    </>
+  );
+  const comum = { className: "conquista", "data-f": true, "data-bloqueada": !a.unlocked || undefined, "data-autofocus": primeira || undefined };
+  // Depois de revelada, continua sendo o mesmo botão: trocar o elemento tiraria o foco dela.
+  return (
+    <li>
+      {nasceuOculta ? (
+        <button {...comum} onClick={oculta ? onRevelar : undefined}>
+          {conteudo}
         </button>
+      ) : (
+        <div {...comum} tabIndex={-1} role="group" aria-labelledby={id} aria-describedby={`${id}-texto ${id}-dados`}>
+          {conteudo}
+        </div>
       )}
     </li>
   );
 }
 
-function BarraNiveis({ lista }: { lista: Conquista[] }) {
-  const contagem = contarPorNivel(lista);
-  return (
-    <ul className="niveis" aria-label="Conquistas desbloqueadas por raridade">
-      {NIVEIS.map((n: Nivel) => (
-        <li key={n} data-nivel={n}>
-          <span>{nivelRotulo(n)}</span>
-          <strong>{contagem[n]}</strong>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Conquistas da Steam do jogo, com cache local e leitura simples do progresso. */
-export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void }) {
+/** Todas as conquistas de um jogo, numa tela própria. */
+export function Conquistas({ jogo, inicial, teclas, onVoltar }: { jogo: Game; inicial: string | null; teclas: Record<string, string>; onVoltar: () => void }) {
+  const raiz = useRef<HTMLDivElement>(null);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -95,29 +95,56 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
     void carregar(false);
   }, [jogo.id]);
 
-  const lista = useMemo(
-    () => (dados ? filtrarOrdenar(dados.set.achievements, filtro, raridade, ordem) : []),
-    [dados, filtro, raridade, ordem],
-  );
+  // O foco espera os dados: antes deles, só existe o Voltar.
+  const carregou = dados !== null;
+  useEffect(() => {
+    if (raiz.current) focus.focusFirst(raiz.current);
+  }, [carregou]);
+
+  const todas = dados?.set.achievements ?? [];
+  const lista = useMemo(() => (dados ? filtrarOrdenar(dados.set.achievements, filtro, raridade, ordem) : []), [dados, filtro, raridade, ordem]);
+  const comFoco = lista.some((a) => a.id === inicial) ? inicial : lista[0]?.id;
   // Os dados vêm da conta da Steam: num jogo da Epic, "0 desbloqueadas" seria falso.
   const daEpic = origemDe(jogo) === "epic";
   const filtrando = filtro !== "todas" || raridade !== "todas";
   const pct = dados ? Math.round(dados.summary.percent) : 0;
-
-  function revelar(id: string) {
-    setReveladas((r) => new Set(r).add(id));
-  }
+  const { unlocked = 0, total = 0, complete = false } = dados?.summary ?? {};
 
   return (
-    <Dialog titulo={`Conquistas de ${jogo.name}`} onClose={onClose} focoKey={dados?.fetched_at ?? -1} largo>
-      {!dados && !erro && <p role="status">Buscando as conquistas na Steam…</p>}
-      {erro && (
-        <div className="coluna">
-          <p className="erro" role="alert">
-            {erro}
-          </p>
-          <div className="acoes">
-            <button className="btn" data-f onClick={() => void carregar(true)}>
+    <div className="lib conquistas-jogo" ref={raiz}>
+      <button className="voltar" data-f data-som="voltar" onClick={onVoltar}>
+        <Icone nome="voltar" />
+        <span>Voltar</span>
+      </button>
+      <div className="lib-head" data-linha>
+        <h1>
+          <span className="sr-only">Conquistas de </span>
+          {jogo.name}
+        </h1>
+        {dados && <span className="lib-count">{daEpic ? `${total} conquistas` : complete ? `Todas as ${total} conquistas desbloqueadas` : `${unlocked} de ${total} conquistas · ${pct}%`}</span>}
+        {dados && (
+          <button className="btn btn-glass lib-head-acao" data-f aria-disabled={ocupado || undefined} onClick={() => ocupado || void carregar(true)}>
+            <Icone nome="refresh" />
+            <span>{ocupado ? "Atualizando…" : "Atualizar"}</span>
+          </button>
+        )}
+      </div>
+      {!dados && !erro && (
+        <p className="dica" role="status">
+          Buscando as conquistas na Steam…
+        </p>
+      )}
+      {erro && dados && (
+        <p className="dica" role="alert">
+          {erro}
+        </p>
+      )}
+      {erro && !dados && (
+        <div className="empty">
+          <Icone nome="trophy" className="ico empty-ico" />
+          <p role="alert">{erro}</p>
+          <div className="empty-actions">
+            <button className="btn btn-glass" data-f data-autofocus disabled={ocupado} onClick={() => void carregar(true)}>
               Tentar de novo
             </button>
           </div>
@@ -125,94 +152,81 @@ export function Conquistas({ jogo, onClose }: { jogo: Game; onClose: () => void 
       )}
       {dados && (
         <>
-          {daEpic ? (
-            <p className="caixa">O app ainda não consegue ler o seu progresso na Epic Games. Esta é a lista de conquistas da versão da Steam.</p>
-          ) : (
-          <div className="resumo-conquistas">
-            <Anel pct={pct} completo={dados.summary.complete} />
-            <div>
-              <h3>
-                {dados.summary.unlocked} de {dados.summary.total} conquistas · {pct}%
-              </h3>
-              <p className="dica">
-                {dados.summary.complete
-                  ? "Você desbloqueou todas. Jogo completo!"
-                  : dados.summary.unlocked === 0
-                    ? "Nenhuma desbloqueada ainda. O progresso aparece aqui."
-                    : `Faltam ${dados.summary.total - dados.summary.unlocked}. O progresso é atualizado ao jogar.`}
-              </p>
-              {!dados.set.progress_known && <p className="aviso">A Steam não mostrou o que você desbloqueou. Confira a privacidade do seu perfil.</p>}
-              {dados.notice && <p className="aviso">{dados.notice}</p>}
-              {dados.from_cache && dados.fetched_at > 0 && <p className="dica">Mostrando o que ficou guardado {haQuanto(dados.fetched_at)}.</p>}
-            </div>
-            <button className="btn fraco" data-f disabled={ocupado} onClick={() => void carregar(true)}>
-              {ocupado ? "Atualizando…" : "Atualizar"}
-            </button>
-          </div>
+          {!daEpic && (
+            <span className="progresso" data-completo={complete || undefined} aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </span>
           )}
-
-          {!daEpic && <BarraNiveis lista={dados.set.achievements} />}
-
-          {!daEpic && <div className="filtros" role="group" aria-label="Filtrar conquistas">
-            {(
-              [
-                ["todas", "Todas"],
-                ["desbloqueadas", "Desbloqueadas"],
-                ["bloqueadas", "Bloqueadas"],
-              ] as [Filtro, string][]
-            ).map(([v, rotulo]) => (
-              <button key={v} className={`btn${filtro === v ? " primario" : " fraco"}`} data-f aria-pressed={filtro === v} onClick={() => setFiltro(v)}>
-                {rotulo}
-              </button>
-            ))}
-          </div>}
-          <div className="linha filtros-select">
-            <label className="campo">
-              Raridade
-              <select data-f value={raridade} onChange={(e) => setRaridade(e.target.value as Raridade)}>
-                <option value="todas">Todas</option>
-                {NIVEIS.map((n) => (
-                  <option key={n} value={n}>
-                    {nivelRotulo(n)}
-                  </option>
-                ))}
+          {daEpic && <p className="dica">O app ainda não consegue ler o seu progresso na Epic Games. Esta é a lista de conquistas da versão da Steam.</p>}
+          {!daEpic && !dados.set.progress_known && <p className="dica">A Steam não mostrou o que você desbloqueou. Confira a privacidade do seu perfil.</p>}
+          {dados.notice && <p className="dica">{dados.notice}</p>}
+          {dados.from_cache && dados.fetched_at > 0 && <p className="dica">Mostrando o que ficou guardado {haQuanto(dados.fetched_at)}.</p>}
+          {total > 0 && (
+            <div className="lib-bar" data-linha aria-label="Filtro e ordenação">
+              {!daEpic && (
+                <Abas<Filtro>
+                  rotulo="Mostrar"
+                  abas={[
+                    { id: "todas", nome: "Todas", total },
+                    { id: "desbloqueadas", nome: "Desbloqueadas", total: unlocked },
+                    { id: "bloqueadas", nome: "Bloqueadas", total: total - unlocked },
+                  ]}
+                  valor={filtro}
+                  onMudar={setFiltro}
+                  teclas={teclas}
+                />
+              )}
+              <select data-f data-libtab="raridade" aria-label="Raridade" data-ativo={raridade !== "todas" || undefined} value={raridade} onChange={(e) => setRaridade(e.target.value as Raridade)}>
+                <option value="todas">Todas as raridades</option>
+                {NIVEIS.map((n) => {
+                  const doNivel = todas.filter((a) => a.tier === n);
+                  return (
+                    <option key={n} value={n}>
+                      {nivelRotulo(n)} ({daEpic ? doNivel.length : `${doNivel.filter((a) => a.unlocked).length} de ${doNivel.length}`})
+                    </option>
+                  );
+                })}
               </select>
-            </label>
-            <label className="campo">
-              Ordenar por
-              <select data-f value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
-                <option value="recentes">Mais recentes</option>
-                <option value="raridade">Raridade</option>
-                <option value="nome">Nome</option>
-              </select>
-            </label>
-          </div>
-
+              <label className="lib-ordem">
+                <Atalho tecla={teclas.filter} mudo />
+                <span>Ordenar por</span>
+                <select data-f data-libtab="ordem" aria-label="Ordenar por" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+                  <option value="recentes">Mais recentes</option>
+                  <option value="raridade">Mais raras</option>
+                  <option value="nome">Nome (A a Z)</option>
+                </select>
+              </label>
+            </div>
+          )}
           {lista.length === 0 ? (
-            <div className="vazio-curto">
+            <div className="empty">
+              <Icone nome="trophy" className="ico empty-ico" />
               <p>{filtrando ? "Nenhuma conquista com este filtro." : "Este jogo não tem conquistas na Steam."}</p>
               {filtrando && (
-                <button
-                  className="btn fraco"
-                  data-f
-                  onClick={() => {
-                    setFiltro("todas");
-                    setRaridade("todas");
-                  }}
-                >
-                  Limpar filtros
-                </button>
+                <div className="empty-actions">
+                  <button
+                    className="btn btn-glass"
+                    data-f
+                    data-autofocus
+                    onClick={() => {
+                      setFiltro("todas");
+                      setRaridade("todas");
+                    }}
+                  >
+                    Limpar filtros
+                  </button>
+                </div>
               )}
             </div>
           ) : (
-            <ul className="conquistas-lista">
+            <ul className="conquistas-lista" data-lista data-group="conquistas" aria-label="Conquistas">
               {lista.map((a) => (
-                <Item key={a.id} a={a} revelada={reveladas.has(a.id)} semProgresso={daEpic} onRevelar={() => revelar(a.id)} />
+                <Item key={a.id} a={a} primeira={a.id === comFoco} revelada={reveladas.has(a.id)} onRevelar={() => setReveladas((r) => new Set(r).add(a.id))} />
               ))}
             </ul>
           )}
         </>
       )}
-    </Dialog>
+    </div>
   );
 }

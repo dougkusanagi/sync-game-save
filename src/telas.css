@@ -80,19 +80,28 @@
 	initial-value: 80%;
 }
 
-.app {
+/*
+ * Os véus e a cor de fundo mudam aos poucos, mas só nas camadas do fundo. Animar estas variáveis na raiz obrigaria o
+ * navegador a recalcular o estilo da tela inteira a cada quadro.
+ */
+.app,
+.fundo-cor,
+.fundo {
 	/* O tema escuro recebe a cor do jogo quase cheia; o claro, só um tom. */
 	--amb: light-dark(color-mix(in srgb, var(--amb-cor) 13%, var(--sgs-bg)), color-mix(in srgb, var(--amb-cor) 52%, var(--sgs-bg)));
 	/* Texto secundário sobre a arte: mais forte que o dos painéis, para continuar legível. */
 	--texto-suave: color-mix(in srgb, var(--sgs-text) 82%, var(--amb));
 	--vidro: color-mix(in srgb, var(--sgs-text) 11%, transparent);
 	--vidro-forte: color-mix(in srgb, var(--sgs-text) 20%, transparent);
-	background: radial-gradient(90rem 50rem at 85% 0%, color-mix(in srgb, var(--amb-cor) 45%, transparent), transparent) var(--amb);
 	/* Véu de cada parte da arte, com a força do tema em uso. */
 	--veu-lado: light-dark(color-mix(in srgb, var(--amb) var(--veu-lado-c), transparent), color-mix(in srgb, var(--amb) var(--veu-lado-e), transparent));
 	--veu-esq: light-dark(color-mix(in srgb, var(--amb) var(--veu-esq-c), transparent), color-mix(in srgb, var(--amb) var(--veu-esq-e), transparent));
 	--veu-dir: light-dark(color-mix(in srgb, var(--amb) var(--veu-dir-c), transparent), color-mix(in srgb, var(--amb) var(--veu-dir-e), transparent));
 	--veu-meio: light-dark(color-mix(in srgb, var(--amb) var(--veu-meio-c), transparent), color-mix(in srgb, var(--amb) var(--veu-meio-e), transparent));
+}
+
+.fundo-cor,
+.fundo {
 	transition:
 		--amb-cor 700ms ease,
 		--veu-lado-e 700ms ease,
@@ -103,6 +112,16 @@
 		--veu-dir-c 700ms ease,
 		--veu-meio-e 700ms ease,
 		--veu-meio-c 700ms ease;
+}
+
+.app {
+	background: var(--amb);
+}
+
+.fundo-cor {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(90rem 50rem at 85% 0%, color-mix(in srgb, var(--amb-cor) 45%, transparent), transparent) var(--amb);
 }
 
 .fundo {
@@ -180,9 +199,26 @@
 	opacity: 0.26;
 }
 
-.app:is([data-tela="biblioteca"], [data-tela="conquistas"]) .fundo-arte {
+.app:is([data-tela="biblioteca"], [data-tela="conquistas"], [data-tela="lista"]) .fundo-arte {
 	filter: blur(48px);
-	opacity: 0.3;
+	opacity: 0.22;
+}
+
+/* No tema claro, o texto suave e a arte escura ao fundo perderiam contraste. */
+@container style(--sgs-color-scheme: light) {
+	.app {
+		--texto-suave: color-mix(in srgb, var(--sgs-text) 90%, var(--amb));
+	}
+
+	.app:is([data-tela="biblioteca"], [data-tela="conquistas"], [data-tela="lista"]) .fundo-arte {
+		opacity: 0.14;
+	}
+}
+
+/* Sob o desfoque, o zoom da entrada não se vê, mas custaria refazer o desfoque a cada quadro. */
+.app:is([data-tela="biblioteca"], [data-tela="conquistas"], [data-tela="lista"]) .fundo-arte img {
+	transform: none;
+	transition: opacity var(--sgs-dur-slow) ease;
 }
 
 .topbar {
@@ -202,7 +238,6 @@
 	display: flex;
 	align-items: center;
 	gap: 0.3rem;
-	margin-right: auto;
 }
 
 .aba-tela {
@@ -241,11 +276,59 @@
 	font-weight: 500;
 }
 
+/* A busca fica no meio do espaço entre as abas e os avisos. */
+.topo-meio {
+	flex: 1;
+	display: flex;
+	justify-content: center;
+	min-width: 0;
+}
+
+.busca {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: min(100%, 24rem);
+	cursor: text;
+}
+
+.busca > .ico {
+	position: absolute;
+	left: 1rem;
+	width: 1.15rem;
+	height: 1.15rem;
+	color: var(--texto-suave);
+	pointer-events: none;
+}
+
+.busca > .glyph {
+	position: absolute;
+	right: 0.55rem;
+	pointer-events: none;
+}
+
+.busca input[type="text"] {
+	width: 100%;
+	min-height: 2.75rem;
+	padding: 0 3.4rem 0 2.7rem;
+	border: 0;
+	border-radius: 999px;
+	background: color-mix(in srgb, color-mix(in srgb, var(--sgs-text) 20%, var(--amb)) 80%, transparent);
+	color: var(--sgs-text);
+}
+
+.busca input::placeholder {
+	color: var(--texto-suave);
+	opacity: 1;
+}
+
 .topbar-dir {
+	flex: none;
 	display: flex;
 	align-items: center;
 	gap: 0.4rem;
 	min-width: 0;
+	margin-left: auto;
 }
 
 .btn-topo {
@@ -270,10 +353,6 @@
 	display: inline-flex;
 }
 
-.btn-topo.so-icone {
-	padding: 0;
-}
-
 .btn-topo:hover {
 	background: var(--vidro);
 }
@@ -288,7 +367,7 @@
 	font-variant-numeric: tabular-nums;
 }
 
-:is(.aba-tela, .btn-topo, .menu-item, .voltar, .ponto, .aba, .jogo-trofeu):is(.is-focused, :focus-visible) {
+:is(.aba-tela, .btn-topo, .menu-item, .voltar, .ponto, .aba, .ultima, .conquista):is(.is-focused, :focus-visible) {
 	outline: 0.16rem solid var(--sgs-text);
 	outline-offset: 0.15rem;
 }
@@ -339,6 +418,25 @@
 	box-shadow:
 		0 0 0 0.18rem var(--amb),
 		0 0 0 0.36rem var(--sgs-text);
+}
+
+/* O atalho dentro do botão. O de jogar só aparece quando confirmar abriria o jogo: com o foco nele ou na capa. */
+.btn .glyph {
+	margin-left: 0.2rem;
+}
+
+.btn-play .glyph {
+	display: none;
+	border-color: color-mix(in srgb, var(--sgs-bg) 35%, transparent);
+	background: none;
+	color: inherit;
+}
+
+@media (min-width: 52.01rem) {
+	.btn-play.is-focused .glyph,
+	.home:has(.cap[data-game].is-focused) .btn-play .glyph {
+		display: inline-grid;
+	}
 }
 
 /* Origem do jogo ---------------------------------------------------------- */
@@ -918,10 +1016,18 @@
 	-webkit-box-orient: vertical;
 }
 
-/* Com o controle, sobra espaço embaixo para a legenda. */
+/* A legenda tem a própria faixa embaixo: nunca cobre a lista nem o painel do menu. */
 @media (min-width: 52.01rem) {
-	.app:not([data-input="keyboard"]) .home {
-		padding-bottom: 4.2rem;
+	.app[data-legenda]:not([data-input="keyboard"]) .conteudo {
+		padding-bottom: 3.8rem;
+	}
+
+	.app:not([data-input="keyboard"]) .dialogo.lateral {
+		padding-bottom: 4.6rem;
+	}
+
+	.app[data-menu] .legend.em-dialogo {
+		max-width: 23rem;
 	}
 }
 
@@ -932,8 +1038,8 @@
 
 .legend {
 	position: absolute;
-	right: 2.5rem;
-	bottom: 1.4rem;
+	right: var(--pad);
+	bottom: 1rem;
 	z-index: 30;
 	display: flex;
 	flex-wrap: wrap;
@@ -1029,15 +1135,8 @@
 }
 
 .lib-count {
-	color: var(--sgs-text-dim);
+	color: var(--texto-suave);
 	font-size: 1.1rem;
-}
-
-.lib-head-acoes {
-	align-self: center;
-	display: flex;
-	gap: 0.7rem;
-	margin-left: auto;
 }
 
 .lib-head-acao {
@@ -1045,8 +1144,7 @@
 	margin-left: auto;
 }
 
-.lib-head-acao,
-.lib-head-acoes .btn {
+.lib-head .lib-head-acao {
 	flex: none;
 	min-height: 2.75rem;
 	padding: 0 1.2rem;
@@ -1065,24 +1163,6 @@
 	margin: 0 auto 0 -0.35rem;
 }
 
-.lib-busca {
-	position: relative;
-	display: flex;
-	align-items: center;
-	flex: 0 1 16rem;
-	min-width: 0;
-}
-
-.lib-busca .ico {
-	position: absolute;
-	left: 1rem;
-	width: 1.15rem;
-	height: 1.15rem;
-	color: var(--sgs-text-dim);
-	pointer-events: none;
-}
-
-.lib-busca input,
 :is(.lib-bar, .lib-ordem) select {
 	min-height: 2.75rem;
 	border: 0;
@@ -1091,20 +1171,15 @@
 	color: var(--sgs-text);
 }
 
-.lib-busca input[type="text"] {
-	width: 100%;
-	padding-left: 2.7rem;
-}
-
-.lib-busca input::placeholder {
-	color: var(--sgs-text-dim);
-}
-
 .lib-ordem select,
 .lib-bar select {
 	flex: 0 1 10.5rem;
 	padding-left: 1.1rem;
 	text-overflow: ellipsis;
+}
+
+.lib-bar select[data-libtab="raridade"] {
+	flex-basis: 13.5rem;
 }
 
 .lib-ordem {
@@ -1128,19 +1203,22 @@
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(10.6rem, 1fr));
-	align-content: start;
-	gap: 1.8rem 1.4rem;
 	padding: 1rem 0.75rem 3rem;
 	margin: 0 -0.75rem;
-	list-style: none;
 	scroll-padding: 1.5rem;
 	scrollbar-width: thin;
 	scrollbar-color: var(--sgs-border-strong) transparent;
 }
 
-.lib-grid > li {
+.grade-capas {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(10.6rem, 1fr));
+	align-content: start;
+	gap: 1.8rem 1.4rem;
+	list-style: none;
+}
+
+.grade-capas > li {
 	display: flex;
 	min-width: 0;
 }
@@ -1212,6 +1290,30 @@
 	color: var(--sgs-text);
 }
 
+/* Loja do jogo, no canto da capa. */
+.card-loja {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 50%;
+	background: rgb(0 0 0 / 0.62);
+	color: #fff;
+}
+
+.card-loja .ico {
+	width: 1.15rem;
+	height: 1.15rem;
+}
+
+/* Vêm depois da capa para a sombra dela não escurecer o texto. */
+:is(.card-name, .card-sub, .jogo-trofeu .progresso) {
+	position: relative;
+}
+
 .card-name {
 	margin-top: 0.75rem;
 	font-size: 1.08rem;
@@ -1230,7 +1332,7 @@
 	justify-content: space-between;
 	gap: 0.6rem;
 	margin-top: 0.25rem;
-	color: var(--sgs-text-dim);
+	color: var(--texto-suave);
 	font-size: 0.95rem;
 }
 
@@ -1302,12 +1404,16 @@
 	background: var(--sgs-text);
 }
 
+.progresso[data-completo] > span {
+	background: var(--sgs-tier-ultra);
+}
+
 .trofeus-corpo {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
 	margin: 0 -0.75rem;
-	padding: 1.2rem 0.75rem 3rem;
+	padding: 1.7rem 0.75rem 3rem;
 	scrollbar-width: thin;
 	scrollbar-color: var(--sgs-border-strong) transparent;
 }
@@ -1317,6 +1423,10 @@
 	font-size: 1.45rem;
 	font-weight: 500;
 	letter-spacing: -0.01em;
+}
+
+.trofeus-corpo h2 {
+	font-size: 1.25rem;
 }
 
 .trofeus-corpo section + section {
@@ -1333,13 +1443,33 @@
 }
 
 .ultimas li {
-	display: flex;
-	align-items: center;
-	gap: 0.9rem;
 	min-width: 0;
 }
 
-.ultimas li > span:last-child {
+.ultimas-jogo li,
+.ultima {
+	display: flex;
+	align-items: center;
+	gap: 0.9rem;
+}
+
+.ultima {
+	width: 100%;
+	padding: 0.7rem;
+	border: 0;
+	border-radius: var(--sgs-radius-m);
+	background: var(--vidro);
+	color: var(--sgs-text);
+	text-align: left;
+	cursor: pointer;
+	transition: background var(--sgs-dur);
+}
+
+.ultima:hover {
+	background: var(--vidro-forte);
+}
+
+:is(.ultimas-jogo li, .ultima) > span:last-child {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
@@ -1358,7 +1488,7 @@
 }
 
 .ultimas small {
-	color: var(--sgs-text-dim);
+	color: var(--texto-suave);
 }
 
 .conquista-icone {
@@ -1384,75 +1514,53 @@
 	--nivel: var(--sgs-text-dim);
 }
 
-.por-jogo {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-	gap: 1rem;
-	margin: 1rem 0 1.4rem;
+.trofeus-corpo .plataformas {
+	margin-left: -0.35rem;
+}
+
+.trofeus-corpo .grade-capas {
+	margin: 1.2rem 0 1.4rem;
 	padding: 0;
-	list-style: none;
 }
 
-.jogo-trofeu {
-	display: flex;
-	align-items: center;
-	gap: 1.1rem;
+.jogo-trofeu .progresso {
 	width: 100%;
-	padding: 0.75rem;
-	border: 0;
-	border-radius: var(--sgs-radius-m);
-	background: var(--vidro);
-	text-align: left;
-	cursor: pointer;
-	transition: background var(--sgs-dur);
+	margin: 0.6rem 0 0.15rem;
 }
 
-.jogo-trofeu:hover {
-	background: var(--vidro-forte);
-}
-
-.jogo-trofeu-capa {
-	flex: none;
-	width: 4.6rem;
-	aspect-ratio: 2 / 3;
-	overflow: hidden;
-	border-radius: 0.5rem;
-}
-
-.jogo-trofeu-texto {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-}
-
-.jogo-trofeu-texto strong {
-	overflow: hidden;
-	font-size: 1.12rem;
-	font-weight: 500;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.jogo-trofeu .origem,
-.jogo-trofeu-conta {
-	color: var(--sgs-text-dim);
-	font-size: 0.95rem;
-}
-
-.jogo-trofeu-conta {
-	display: flex;
-	justify-content: space-between;
-	margin: 0.5rem 0 0.35rem;
+.jogo-trofeu .card-sub {
 	font-variant-numeric: tabular-nums;
 }
 
-.jogo-trofeu[data-completo] .jogo-trofeu-conta > :last-child {
+.jogo-trofeu .card-sub .ico {
+	display: block;
+	width: 1.1rem;
+	height: 1.1rem;
 	color: var(--sgs-tier-ultra);
 }
 
-.jogo-trofeu[data-completo] .progresso > span {
-	background: var(--sgs-tier-ultra);
+.conquistas-jogo > .voltar {
+	align-self: flex-start;
+}
+
+.conquistas-jogo > .progresso {
+	flex: none;
+	margin-top: 0.9rem;
+}
+
+.conquistas-jogo > .dica {
+	margin: 0.9rem 0 0;
+}
+
+.conquistas-jogo .conquistas-lista {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	margin: 0 -0.75rem;
+	padding: 0.9rem 0.75rem 2rem;
+	scroll-padding: 1rem;
+	scrollbar-width: thin;
+	scrollbar-color: var(--sgs-border-strong) transparent;
 }
 
 /* Página do jogo ---------------------------------------------------------- */
@@ -1629,7 +1737,11 @@
 	list-style: none;
 }
 
-.menu-lista [data-separar] {
+.menu-lista li + li {
+	margin-top: 0.2rem;
+}
+
+.menu-lista li[data-separar] {
 	margin-top: 0.7rem;
 	padding-top: 0.7rem;
 	border-top: 1px solid var(--sgs-border);
@@ -1652,6 +1764,11 @@
 	transition: background var(--sgs-dur);
 }
 
+/* Por dentro, para o anel não encostar no item vizinho. */
+.menu-item:is(.is-focused, :focus-visible) {
+	outline-offset: -0.16rem;
+}
+
 .menu-item:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--sgs-text) 10%, transparent);
 }
@@ -1665,8 +1782,60 @@
 	color: var(--sgs-text-dim);
 }
 
-.menu-item .glyph {
-	margin-left: auto;
+.menu-texto {
+	flex: 1;
+	min-width: 0;
+	padding: 0.65rem 0;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.menu-texto > * {
+	display: block;
+}
+
+.menu-texto small,
+.menu-acao {
+	color: var(--sgs-text-dim);
+	font-size: 0.92rem;
+}
+
+/* Deixa espaço para o anel de foco do botão, que a rolagem cortaria. */
+.menu-secao {
+	padding: 0.15rem;
+}
+
+.menu-secao > .btn {
+	width: 100%;
+}
+
+.menu-secao > .btn + .dica {
+	margin-top: 0.8rem;
+}
+
+.menu-secao h3 {
+	margin: 1.4rem 0 0;
+	color: var(--sgs-text-dim);
+	font-size: 0.95rem;
+	font-weight: 500;
+}
+
+.menu-secao .menu-lista {
+	margin-top: 0.3rem;
+}
+
+.menu-avisos {
+	display: grid;
+	gap: 0.8rem;
+	margin: 0.6rem 0 0;
+	padding: 0;
+	list-style: none;
+	line-height: 1.4;
+}
+
+.menu-avisos small {
+	display: block;
+	color: var(--sgs-text-dim);
 }
 
 .jogo-duas .menu-item {
@@ -1740,6 +1909,39 @@
 	}
 }
 
+/* Com menos largura, o aviso da nuvem vira ícone para a busca caber. */
+@media (max-width: 82rem) {
+	.app[data-busca] .topbar .nuvem > span:last-child {
+		display: none;
+	}
+}
+
+/* A busca desce para a própria linha, e o aviso da nuvem vira ícone em todas as telas. */
+@media (max-width: 72rem) {
+	.topbar .nuvem > span:last-child {
+		display: none;
+	}
+
+	.app[data-busca] {
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+
+	.app[data-busca] .topbar {
+		flex-wrap: wrap;
+		row-gap: 0.5rem;
+		padding-block: 0.7rem;
+	}
+
+	.topo-meio {
+		order: 1;
+		flex: 1 1 100%;
+	}
+
+	.busca {
+		width: 100%;
+	}
+}
+
 @media (max-width: 62rem) {
 	.ultimas {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1772,6 +1974,9 @@
 	.lib-ordem > .glyph,
 	.plataformas > .glyph,
 	.menu-item .glyph,
+	.btn .glyph,
+	.busca > .glyph,
+	.btn-topo > .glyph,
 	.topbar > .marca-simbolo,
 	.relogio,
 	.nuvem > span:last-child {
@@ -1881,13 +2086,29 @@
 		font-size: 1.8rem;
 	}
 
-	.lib-head-acoes {
-		flex: 1 1 100%;
-		margin-top: 0.7rem;
+	/* O total desce para baixo do título, e a ação vira um botão redondo ao lado. */
+	.lib-head {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 	}
 
-	.lib-busca {
-		flex: 1;
+	.lib-head :is(h1, .lib-count) {
+		grid-column: 1;
+	}
+
+	.lib-head .lib-head-acao {
+		grid-area: 1 / 2 / span 2;
+		align-self: center;
+		width: 2.75rem;
+		padding: 0;
+	}
+
+	.lib-head-acao > span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 
 	.lib-bar select {
@@ -1911,7 +2132,7 @@
 		gap: 0;
 	}
 
-	.lib-grid {
+	.grade-capas {
 		grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
 		gap: 1.4rem 1rem;
 	}

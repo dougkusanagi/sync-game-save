@@ -61,6 +61,17 @@ export const useTomDoLogo = criarLeitura(96, 48, tomDoLogo);
 
 type Camada = { src: string; larga: boolean };
 
+/** Devolve o valor quando ele para de mudar. Passando rápido pelos jogos, o app não carrega a arte de cada um. */
+export function useRepouso<T>(valor: T, ms = 140): T {
+  const [parado, setParado] = useState(valor);
+  useEffect(() => {
+    if (valor === parado) return;
+    const t = window.setTimeout(() => setParado(valor), parado === null ? 0 : ms);
+    return () => window.clearTimeout(t);
+  }, [valor, parado, ms]);
+  return parado;
+}
+
 /** Arte do jogo atrás da tela. A anterior só sai depois que a nova carrega, para a troca não piscar. */
 export function Fundo({ jogo }: { jogo: Game | null }) {
   const hero = useArte(jogo, "hero");
@@ -78,13 +89,16 @@ export function Fundo({ jogo }: { jogo: Game | null }) {
   const visivel = camadas.filter((c) => prontas.includes(c.src)).at(-1)?.src;
   const carregou = (s: string) => setFundo((f) => ({ ...f, prontas: [...f.prontas.filter((p) => p !== s), s] }));
   return (
-    <div className="fundo" aria-hidden="true">
-      <div className="fundo-arte">
-        {camadas.map((c) => (
-          <img key={c.src} src={c.src} alt="" data-larga={c.larga || undefined} data-pronta={visivel === c.src || undefined} onLoad={() => carregou(c.src)} onError={() => carregou(c.src)} />
-        ))}
+    <>
+      <div className="fundo-cor" aria-hidden="true" />
+      <div className="fundo" aria-hidden="true">
+        <div className="fundo-arte">
+          {camadas.map((c) => (
+            <img key={c.src} src={c.src} alt="" data-larga={c.larga || undefined} data-pronta={visivel === c.src || undefined} onLoad={() => carregou(c.src)} onError={() => carregou(c.src)} />
+          ))}
+        </div>
+        <div className="fundo-veu" />
       </div>
-      <div className="fundo-veu" />
-    </div>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { memo, useCallback, useMemo, useRef } from "react";
 import type { Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
 import { infoSync, precisaDeAtencao, type EstadoCard } from "../estadoSync";
@@ -5,7 +6,7 @@ import { duracao } from "../format";
 import { dadoDaOrdem, ordenarJogos, tempoDeJogo, ultimaPartida, type Instalacao, type OrdemLib } from "../ordem";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
-import { daPlataforma, NOME_PLATAFORMA, Origem, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
+import { daPlataforma, NOME_PLATAFORMA, origemDe, Plataformas, type PlataformaLib } from "../Plataforma";
 import { Arte } from "./Inicio";
 import { SeletorOrdem } from "./SeletorOrdem";
 
@@ -49,9 +50,72 @@ function listaFiltrada(jogos: Game[], busca: string, filtro: FiltroLib, platafor
   return lista;
 }
 
+type PropsCartao = {
+  jogo: Game;
+  st: EstadoCard;
+  dado: string | null;
+  feitas?: number;
+  total?: number;
+  primeiro: boolean;
+  onAbrir: (j: Game) => void;
+  onDestacar: (j: Game) => void;
+};
+
+const Cartao = memo(function Cartao({ jogo: j, st, dado, feitas, total, primeiro, onAbrir, onDestacar }: PropsCartao) {
+  const s = infoSync(j, st);
+  const origem = origemDe(j);
+  return (
+    <li>
+      <button
+        className="card"
+        data-f
+        data-game={j.id}
+        data-autofocus={primeiro || undefined}
+        title={j.name}
+        aria-label={`${j.name}. ${NOME_PLATAFORMA[origem]}. ${s.rotulo}${dado ? `. ${dado}` : ""}${total ? `. ${feitas} de ${total} conquistas` : ""}`}
+        onFocus={() => !focus.peloMouse() && onDestacar(j)}
+        onClick={() => onAbrir(j)}
+      >
+        <span className="card-art">
+          <Arte jogo={j} tipo="cover" />
+          {origem !== "pasta" && (
+            <span className="card-loja" data-origem={origem}>
+              <Icone nome={origem} />
+            </span>
+          )}
+          {s.tom !== "ok" && (
+            <span className={`card-estado tone-${s.tom}`}>
+              <Icone nome={s.icone} />
+              <span>{s.rotulo}</span>
+            </span>
+          )}
+        </span>
+        <span className="card-name">{j.name}</span>
+        <span className="card-sub">
+          {dado ? (
+            <span className="card-tempo">{dado}</span>
+          ) : total ? (
+            <span className="card-trofeus" data-completo={feitas === total || undefined}>
+              <Icone nome="trophy" />
+              {feitas}/{total}
+            </span>
+          ) : (
+            tempoDeJogo(j) >= 60 && <span className="card-tempo">{duracao(tempoDeJogo(j))}</span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+});
+
 export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro, plataforma, teclas, onPlataforma, ordem, onBusca, onFiltro, onOrdem, onAbrir, onDestacar, onAdicionar }: Props) {
   const filtrando = busca.trim() !== "" || filtro !== "todos" || plataforma !== "todas";
-  const visiveis = ordenarJogos(listaFiltrada(jogos, busca, filtro, plataforma), ordem, { instalacoes, resumos });
+  const visiveis = useMemo(() => ordenarJogos(listaFiltrada(jogos, busca, filtro, plataforma), ordem, { instalacoes, resumos }), [jogos, busca, filtro, plataforma, ordem, instalacoes, resumos]);
+  // Funções fixas: mudar o destaque redesenha a tela, mas não cada cartão.
+  const acoes = useRef({ onAbrir, onDestacar });
+  acoes.current = { onAbrir, onDestacar };
+  const abrir = useCallback((j: Game) => acoes.current.onAbrir(j), []);
+  const destacar = useCallback((j: Game) => acoes.current.onDestacar(j), []);
   return (
     <div className="lib">
       <div className="lib-head" data-linha>
@@ -64,24 +128,10 @@ export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro
               : `${jogos.length} ${jogos.length === 1 ? "jogo" : "jogos"}`}
         </span>
         {jogos.length > 0 && (
-          <div className="lib-head-acoes">
-            <label className="lib-busca">
-              <Icone nome="search" />
-              <input
-                data-f
-                type="text"
-                autoComplete="off"
-                placeholder="Buscar"
-                aria-label="Buscar jogo pelo nome"
-                value={busca}
-                onChange={(e) => onBusca(e.target.value)}
-              />
-            </label>
-            <button className="btn btn-glass" data-f onClick={onAdicionar}>
-              <Icone nome="plus" />
-              <span>Adicionar jogo</span>
-            </button>
-          </div>
+          <button className="btn btn-glass lib-head-acao" data-f onClick={onAdicionar}>
+            <Icone nome="plus" />
+            <span>Adicionar jogo</span>
+          </button>
         )}
       </div>
       {jogos.length === 0 ? (
@@ -131,48 +181,21 @@ export function Biblioteca({ jogos, estados, resumos, instalacoes, busca, filtro
               </div>
             </section>
           ) : (
-            <ul className="lib-grid" data-group="lib-grid" aria-label="Seus jogos">
+            <ul className="lib-grid grade-capas" data-lista data-group="lib-grid" aria-label="Seus jogos">
               {visiveis.map((j, i) => {
-                const s = infoSync(j, estados[j.id]);
                 const p = progressoDe(j, resumos[j.id]);
-                const dado = dadoDaOrdem(j, ordem, { instalacoes });
                 return (
-                  <li key={j.id}>
-                    <button
-                      className="card"
-                      data-f
-                      data-game={j.id}
-                      data-autofocus={i === 0 || undefined}
-                      title={j.name}
-                      aria-label={`${j.name}. ${NOME_PLATAFORMA[origemDe(j)]}. ${s.rotulo}${dado ? `. ${dado}` : ""}${p ? `. ${p.feitas} de ${p.total} conquistas` : ""}`}
-                      onFocus={() => !focus.peloMouse() && onDestacar(j)}
-                      onClick={() => onAbrir(j)}
-                    >
-                      <span className="card-art">
-                        <Arte jogo={j} tipo="cover" />
-                        {s.tom !== "ok" && (
-                          <span className={`card-estado tone-${s.tom}`}>
-                            <Icone nome={s.icone} />
-                            <span>{s.rotulo}</span>
-                          </span>
-                        )}
-                      </span>
-                      <span className="card-name">{j.name}</span>
-                      <span className="card-sub">
-                        <Origem jogo={j} />
-                        {dado ? (
-                          <span className="card-tempo">{dado}</span>
-                        ) : p ? (
-                          <span className="card-trofeus" data-completo={p.feitas === p.total || undefined}>
-                            <Icone nome="trophy" />
-                            {p.feitas}/{p.total}
-                          </span>
-                        ) : (
-                          tempoDeJogo(j) >= 60 && <span className="card-tempo">{duracao(tempoDeJogo(j))}</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
+                  <Cartao
+                    key={j.id}
+                    jogo={j}
+                    st={estados[j.id]}
+                    dado={dadoDaOrdem(j, ordem, { instalacoes })}
+                    feitas={p?.feitas}
+                    total={p?.total}
+                    primeiro={i === 0}
+                    onAbrir={abrir}
+                    onDestacar={destacar}
+                  />
                 );
               })}
             </ul>

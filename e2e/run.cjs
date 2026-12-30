@@ -248,26 +248,43 @@ teste("varredura: backup recusado por outro PC pode ser repetido sem recriar o j
   assert.equal(await page.getByText("Adicionado à biblioteca.").count(), 1);
 });
 
-teste("central rápida: F1 mostra o estado, envia os saves e devolve o foco", async (page) => {
+teste("menu: F1 abre e fecha, e a sincronização envia os saves e volta ao menu", async (page) => {
   await page.goto(BASE);
   await page.getByRole("button", { name: /Jogar/ }).first().waitFor();
   await page.keyboard.press("F1");
-  const dialogo = page.getByRole("dialog", { name: "Central rápida" });
-  await dialogo.waitFor();
-  await dialogo.getByText(/Sincronizado|Ainda não sincronizado/).first().waitFor();
-  await dialogo.getByRole("button", { name: "Sincronizar tudo agora" }).click();
-  await dialogo.getByText("Save enviado.").first().waitFor();
-  await dialogo.getByRole("checkbox", { name: /Música ambiente/ }).waitFor();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await menu.getByRole("button", { name: "Sincronização" }).click();
+  const painel = page.getByRole("dialog", { name: "Sincronização" });
+  await painel.getByText(/Sincronizado|Ainda não sincronizado/).first().waitFor();
+  await painel.getByRole("button", { name: "Sincronizar tudo agora" }).click();
+  await painel.getByText("Save enviado.").first().waitFor();
+  // Voltar leva ao menu, no item que abriu o painel; o som também fica nele.
   await page.keyboard.press("Escape");
-  await dialogo.waitFor({ state: "detached" });
+  await menu.waitFor();
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /^Sincronização/);
+  await menu.getByRole("button", { name: "Som" }).click();
+  await page.getByRole("dialog", { name: "Som" }).getByRole("checkbox", { name: /Música ambiente/ }).waitFor();
+  await page.keyboard.press("Escape");
+  await menu.getByRole("button", { name: "Sair do app" }).waitFor();
+  await page.keyboard.press("F1");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
 });
 
-teste("central rápida: no celular não rola para os lados", async (page) => {
+teste("sincronização: um jogo da lista abre a página dele", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap.is-focused");
+  await peloMenu(page, "Sincronização");
+  const painel = page.getByRole("dialog", { name: "Sincronização" });
+  await painel.getByRole("region", { name: "Precisam de atenção" }).getByRole("button", { name: /^Sea of Stars/ }).click();
+  await page.locator(".pagina-jogo").getByRole("heading", { name: "Sea of Stars" }).waitFor();
+});
+
+teste("menu: no celular a sincronização não rola para os lados", async (page) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE);
   await page.getByRole("button", { name: /Jogar/ }).first().waitFor();
-  await page.keyboard.press("F1");
-  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+  await peloMenu(page, "Sincronização");
+  await page.getByRole("dialog", { name: "Sincronização" }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 });
 
@@ -427,12 +444,58 @@ teste("conquistas: mostra o progresso, filtra e revela as ocultas", async (page)
   await page.goto(`${BASE}?cenario=jogos`);
   await destacar(page, /^Rogue Legacy./);
   await page.getByRole("button", { name: /^Conquistas do jogo/ }).click();
-  const dlg = page.getByRole("dialog", { name: "Conquistas de Rogue Legacy" });
-  await dlg.getByRole("heading", { name: "2 de 3 conquistas · 66%" }).waitFor();
-  await dlg.locator(".filtros").getByRole("button", { name: "Bloqueadas", exact: true }).click();
-  await dlg.getByText("Conquista oculta").waitFor();
-  await dlg.getByRole("button", { name: "Mostrar" }).click();
-  await dlg.getByText("Segredo da família").waitFor();
+  const tela = page.locator(".conquistas-jogo");
+  await tela.getByRole("heading", { name: "Conquistas de Rogue Legacy" }).waitFor();
+  await tela.getByText("2 de 3 conquistas · 66%").waitFor();
+  await tela.getByRole("tab", { name: /^Bloqueadas/ }).click();
+  await tela.getByRole("button", { name: /Conquista oculta/ }).focus();
+  await page.keyboard.press("Enter");
+  await tela.locator(".conquista:focus", { hasText: "Segredo da família" }).waitFor();
+  await tela.getByRole("combobox", { name: "Raridade" }).selectOption("Common");
+  await tela.getByRole("button", { name: "Limpar filtros" }).click();
+  assert.equal(await tela.locator(".conquista").count(), 3);
+  await page.keyboard.press("Escape");
+  await page.locator(".shelf").waitFor();
+});
+
+teste("conquistas: o controle percorre a lista, troca o filtro e volta para onde estava", async (page) => {
+  const apertar = await comControle(page);
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.locator(".cartao-trofeus, .btn-trofeus").first().waitFor({ state: "attached" });
+  await apertar(4);
+  await page.getByText("170 desbloqueadas").waitFor();
+  await page.locator(".ultima.is-focused").waitFor();
+  // Uma das últimas abre a lista do jogo já nela, mesmo quando não é a primeira da ordem.
+  const recente = page.locator(".ultima", { hasText: "Animal Well" });
+  const nome = await recente.locator("strong").innerText();
+  await recente.focus();
+  await apertar(0);
+  await page.locator(".conquistas-jogo .conquista.is-focused", { hasText: nome }).waitFor();
+  await apertar(1);
+  await page.locator(".jogo-trofeu", { hasText: "Celeste" }).focus();
+  await apertar(0);
+  const tela = page.locator(".conquistas-jogo");
+  await tela.locator("li:first-child .conquista.is-focused").waitFor();
+  for (let i = 0; i < 8; i++) await apertar(13);
+  await page.waitForFunction(() => {
+    const [lista, item] = [document.querySelector(".conquistas-lista"), document.querySelector(".conquista.is-focused")];
+    const [l, r] = [lista.getBoundingClientRect(), item.getBoundingClientRect()];
+    return lista.scrollTop > 0 && r.top >= l.top && r.bottom <= l.bottom;
+  });
+  await apertar(7);
+  await tela.getByRole("tab", { name: /^Desbloqueadas/, selected: true }).waitFor();
+  assert.equal(await tela.locator(".conquista").count(), 23);
+  await tela.locator("li:first-child .conquista.is-focused").waitFor();
+  await apertar(1);
+  await page.locator(".jogo-trofeu.is-focused", { hasText: "Celeste" }).waitFor();
+  // Pela página do jogo, a lista volta para ela, e não para a aba.
+  await apertar(3);
+  await page.locator(".pagina-jogo").getByRole("button", { name: "Ver todas" }).click();
+  await tela.waitFor();
+  await apertar(1);
+  await page.locator(".pagina-jogo").waitFor();
+  await apertar(1);
+  await page.locator(".trofeus").waitFor();
 });
 
 teste("meu progresso: mostra marcos e o resumo do progresso", async (page) => {
@@ -440,7 +503,7 @@ teste("meu progresso: mostra marcos e o resumo do progresso", async (page) => {
   await page.getByRole("button", { name: "Conquistas", exact: true }).click();
   await page.getByRole("button", { name: "Meu progresso" }).click();
   const dlg = page.getByRole("dialog", { name: "Meu progresso" });
-  await dlg.getByRole("heading", { name: "Faltam 7 marcos para completar." }).waitFor();
+  await dlg.getByRole("heading", { name: /^\d+ de 12 marcos$/ }).waitFor();
   await dlg.getByText("Ritmo constante").waitFor();
   await dlg.getByText("Jogos completos").waitFor();
 });
@@ -667,7 +730,7 @@ teste("telas: Q e E, os números e LB e RB alternam entre Início, Biblioteca e 
   await naTela("Início");
   // Num diálogo, os botões não trocam a tela atrás dele.
   await page.keyboard.press("F1");
-  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+  await page.getByRole("dialog", { name: "Menu" }).waitFor();
   await page.keyboard.press("e");
   await naTela("Início");
 });
@@ -733,7 +796,10 @@ teste("conquistas: a tela soma os jogos, leva ao jogo e não inventa progresso d
   assert.equal(await page.locator(".jogo-trofeu").filter({ hasText: "Epic Games" }).count(), 0);
   await page.getByText(/ainda não consegue ler o progresso dos jogos da Epic Games/).waitFor();
   await page.locator(".jogo-trofeu").filter({ hasText: "Celeste" }).click();
-  await page.locator(".pagina-jogo").getByRole("heading", { name: "Celeste" }).waitFor();
+  await page.getByRole("heading", { name: "Conquistas de Celeste" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: /^Completos/ }).click();
+  assert.deepEqual(await page.locator(".jogo-trofeu .card-name").allTextContents(), ["Hollow Knight"]);
 });
 
 teste("sobre: mostra a versão e procura atualização", async (page) => {
@@ -778,12 +844,15 @@ teste("parada: cancelar mantém o jogo e força exige confirmação", async (pag
   await page.getByRole("button", { name: "Jogar" }).first().waitFor();
 });
 
-teste("central rápida: lista avisos e volta ao jogo aberto", async (page) => {
+teste("sincronização: lista avisos e volta ao jogo aberto", async (page) => {
   await page.goto(`${BASE}?cenario=parada`);
   await page.getByRole("button", { name: "Jogar" }).first().click();
   await page.getByRole("button", { name: "Parar jogo" }).waitFor();
   await page.keyboard.press("F1");
-  const dialogo = page.getByRole("dialog", { name: "Central rápida" });
+  // Com um jogo aberto, sair do app interromperia o envio do save.
+  assert.equal(await page.getByRole("button", { name: "Sair do app" }).isDisabled(), true);
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Sincronização" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Sincronização" });
   await dialogo.getByText(/O save deste PC e o da pasta de sincronização mudaram/).waitFor();
   await dialogo.getByRole("button", { name: "Voltar ao jogo" }).click();
   await dialogo.waitFor({ state: "detached" });
@@ -833,8 +902,12 @@ teste("janela estreita: todas as telas têm área de toque de 40 px ou mais e n�
   await page.getByRole("button", { name: "Conquistas", exact: true }).click();
   await page.locator(".jogo-trofeu").first().waitFor();
   await conferir("conquistas");
-  await peloMenu(page, "Central rápida");
-  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+  await page.locator(".jogo-trofeu").first().click();
+  await page.locator(".conquista").first().waitFor();
+  await conferir("conquistas do jogo");
+  await peloMenu(page, "Sincronização");
+  await page.getByRole("dialog", { name: "Sincronização" }).waitFor();
+  await conferir("sincronização");
 });
 
 teste("tema: o menu alterna entre claro e escuro", async (page) => {
@@ -1137,10 +1210,14 @@ teste("controle: chega ao seletor de ordem no Início e na Biblioteca", async (p
   await apertar(12);
   await noSeletor();
   assert.equal(await atalho.textContent(), "X");
-  assert.deepEqual(await page.locator(".legend-item span").allTextContents(), ["Jogar", "Detalhes", "Buscar", "Central"]);
+  assert.deepEqual(await page.locator(".legend-item span").allTextContents(), [], "no Início, cada atalho fica no próprio controle");
+  assert.equal(await page.locator(".btn-play .glyph").isVisible(), false, "com o foco na ordem, A não joga");
+  assert.deepEqual(await page.locator(".busca .glyph [role=img], .btn-menu .glyph, .hero-actions .btn-glass .glyph").evaluateAll((l) => l.map((e) => e.textContent.trim())), ["", "R3", "Y"]);
   assert.deepEqual(await page.locator(".glyph[data-direcao]").allTextContents(), ["LB", "RB", "LT", "RT"]);
   await apertar(13);
   await page.locator(".cap.is-focused[aria-label^='Animal Well']").waitFor();
+  assert.equal(await page.locator(".btn-play .glyph").textContent(), "A");
+  assert.equal(await page.locator(".btn-play .glyph").isVisible(), true);
   await page.getByRole("button", { name: "Jogar", exact: true }).first().focus();
   await apertar(13);
   await noSeletor();
@@ -1159,7 +1236,7 @@ teste("controle: chega ao seletor de ordem no Início e na Biblioteca", async (p
   await apertar(5);
   await page.locator(".card.is-focused").waitFor();
   assert.equal(await atalho.textContent(), "X");
-  assert.deepEqual(await page.locator(".legend-item span").allTextContents(), ["Abrir", "Buscar", "Início"]);
+  assert.deepEqual(await page.locator(".legend-item span").allTextContents(), ["Abrir", "Início"]);
   await apertar(12);
   await page.locator("[data-libtab=estado].is-focused").waitFor();
   await apertar(15);
@@ -1203,7 +1280,7 @@ teste("início: o cartão mostra as conquistas do jogo em destaque e abre a list
   await cartao.waitFor({ state: "detached" });
   await destacar(page, /^Celeste/);
   await cartao.click();
-  await page.getByRole("dialog", { name: "Conquistas de Celeste" }).waitFor();
+  await page.getByRole("heading", { name: "Conquistas de Celeste" }).waitFor();
   await page.keyboard.press("Escape");
   // Sem espaço para o cartão, o botão volta.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1267,8 +1344,8 @@ teste("controle: busca com o teclado na tela, salta itens e mostra os comandos",
   await apertar(10);
   await page.getByRole("dialog", { name: "Comandos" }).waitFor();
   await apertar(1);
+  // O campo existe também no Início; digitar leva aos resultados.
   await apertar(8);
-  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
   await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Buscar jogo pelo nome");
   await apertar(0);
   const teclado = page.getByRole("dialog", { name: "Buscar jogo pelo nome" });
@@ -1276,6 +1353,40 @@ teste("controle: busca com o teclado na tela, salta itens e mostra os comandos",
   await teclado.getByRole("button", { name: "Pronto" }).click();
   assert.equal(await page.locator(".card").count(), 1);
   assert.equal(await page.getByLabel("Buscar jogo pelo nome").inputValue(), "had");
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+});
+
+teste("busca: digitar no Início mostra os resultados, Enter vai a eles e Esc limpa", async (page) => {
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap.is-focused");
+  await page.keyboard.press("/");
+  const campo = page.getByLabel("Buscar jogo pelo nome");
+  await page.locator(".busca .is-focused").waitFor();
+  await page.keyboard.type("hol");
+  await page.getByRole("heading", { name: "Biblioteca" }).waitFor();
+  assert.equal(await campo.inputValue(), "hol");
+  assert.deepEqual(await page.locator(".card-name").allTextContents(), ["Hollow Knight"]);
+  await page.keyboard.press("Enter");
+  await page.locator(".card.is-focused").waitFor();
+  await page.keyboard.press("/");
+  await page.keyboard.press("Escape");
+  assert.equal(await campo.inputValue(), "");
+  assert.equal(await page.locator(".card").count(), 10);
+  await page.keyboard.press("Escape");
+  await page.locator(".card.is-focused").waitFor();
+});
+
+teste("biblioteca: com o controle, a legenda não cobre os jogos, e a loja fica na capa", async (page) => {
+  const apertar = await comControle(page);
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto(`${BASE}?cenario=preview`);
+  await page.waitForSelector(".cap.is-focused");
+  await apertar(5);
+  await page.locator(".legend-item").first().waitFor();
+  const sobra = await page.evaluate(() => document.querySelector(".legend").getBoundingClientRect().top - document.querySelector(".lib-grid").getBoundingClientRect().bottom);
+  assert.ok(sobra >= 0, `a legenda cobre ${-sobra} px da lista`);
+  assert.equal(await page.locator(".card", { hasText: "Hades" }).locator(".card-loja[data-origem=steam]").count(), 1);
+  assert.equal(await page.locator(".card", { hasText: "Celeste" }).locator(".card-loja").count(), 0, "um jogo de pasta não tem loja");
 });
 
 teste("tela cheia: F11, Start e o menu alternam", async (page) => {
@@ -1310,7 +1421,7 @@ teste("tela cheia: descansa sem uso e o primeiro botão só acorda", async (page
   await page.waitForTimeout(300);
   assert.equal(await page.locator(".hero").getByRole("button", { name: "Jogar" }).isEnabled(), true, "o botão que acorda não abre o jogo");
   await page.keyboard.press("F1");
-  await page.getByRole("dialog", { name: "Central rápida" }).waitFor();
+  await page.getByRole("dialog", { name: "Menu" }).waitFor();
   await page.waitForTimeout(3000);
   assert.equal(await page.locator(".descanso").count(), 0, "um diálogo aberto impede o descanso");
 });

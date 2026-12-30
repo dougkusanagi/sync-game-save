@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Conquista, Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
 import { emConflito, infoSync, type EstadoCard } from "../estadoSync";
 import { duracao, haQuanto } from "../format";
 import { useTomDoLogo } from "../Fundo";
+import { Atalho } from "../Atalho";
 import { Icone } from "../Icone";
 import * as focus from "../nav/focus.js";
 import { dadoDaOrdem, ORDENS, tempoDeJogo, ultimaPartida, type Instalacao, type OrdemLib } from "../ordem";
@@ -38,7 +39,7 @@ export function Arte({ jogo, tipo, comNome }: { jogo: Game; tipo: "header" | "co
         <span>{iniciais(jogo.name)}</span>
         {comNome && <small>{jogo.name}</small>}
       </span>
-      {src && <img src={src} alt="" decoding="async" data-pronta={pronta === src || undefined} onLoad={() => setPronta(src)} onError={() => setPronta(null)} />}
+      {src && <img src={src} alt="" decoding="async" loading="lazy" data-pronta={pronta === src || undefined} onLoad={() => setPronta(src)} onError={() => setPronta(null)} />}
     </span>
   );
 }
@@ -107,7 +108,8 @@ export function EstadoDoSave({ jogo, st, onEnviar, onEscolherSave }: { jogo: Gam
   );
 }
 
-export function BotaoJogar({ st, onJogar, onParar }: { st?: EstadoCard; onJogar: () => void; onParar: () => void }) {
+/** O atalho só aparece quando confirmar abriria mesmo o jogo (ver .btn-play .glyph). */
+export function BotaoJogar({ st, tecla, onJogar, onParar }: { st?: EstadoCard; tecla: string; onJogar: () => void; onParar: () => void }) {
   return st === "jogando" ? (
     <button className="btn btn-play" data-f onClick={onParar} title="Fecha o jogo e sincroniza o save">
       <Icone nome="stop" />
@@ -117,6 +119,7 @@ export function BotaoJogar({ st, onJogar, onParar }: { st?: EstadoCard; onJogar:
     <button className="btn btn-play" data-f disabled={!!st} onClick={onJogar}>
       <Icone nome="play" />
       <span>Jogar</span>
+      <Atalho tecla={tecla} mudo />
     </button>
   );
 }
@@ -130,7 +133,7 @@ type AcoesDoJogo = {
   onDetalhes: (j: Game) => void;
 };
 
-function Heroi({ jogo, st, resumo, extra, ...a }: { jogo: Game; st?: EstadoCard; extra?: string | null; resumo?: ResumoConquistas } & AcoesDoJogo) {
+function Heroi({ jogo, st, resumo, extra, teclas, ...a }: { jogo: Game; teclas: Record<string, string>; st?: EstadoCard; extra?: string | null; resumo?: ResumoConquistas } & AcoesDoJogo) {
   const p = progressoDe(jogo, resumo);
   return (
     <div className="hero" key={jogo.id} data-game-ctx={jogo.id}>
@@ -138,9 +141,10 @@ function Heroi({ jogo, st, resumo, extra, ...a }: { jogo: Game; st?: EstadoCard;
       <DadosDoJogo jogo={jogo} st={st} extra={extra} />
       <EstadoDoSave jogo={jogo} st={st} onEnviar={() => a.onEnviar(jogo)} onEscolherSave={() => a.onEscolherSave(jogo)} />
       <div className="hero-actions" data-group="hero-actions">
-        <BotaoJogar st={st} onJogar={() => a.onJogar(jogo)} onParar={() => a.onParar(jogo)} />
+        <BotaoJogar st={st} tecla={teclas.confirm} onJogar={() => a.onJogar(jogo)} onParar={() => a.onParar(jogo)} />
         <button className="btn btn-glass" data-f onClick={() => a.onDetalhes(jogo)}>
-          Detalhes
+          <span>Detalhes</span>
+          <Atalho tecla={teclas.options} mudo />
         </button>
         {p && (
           <button className="btn btn-glass btn-trofeus" data-f aria-label={`Conquistas do jogo: ${p.feitas} de ${p.total}`} title="Conquistas do jogo" onClick={() => a.onConquistas(jogo)}>
@@ -214,7 +218,7 @@ function CartaoConquistas({ jogo, resumo, onVer }: { jogo: Game; resumo?: Resumo
   );
 }
 
-function Capa({ jogo, st, ativa, onDestacar, onJogar }: { jogo: Game; st?: EstadoCard; ativa: boolean; onDestacar: () => void; onJogar: () => void }) {
+const Capa = memo(function Capa({ jogo, st, ativa, onDestacar, onJogar }: { jogo: Game; st?: EstadoCard; ativa: boolean; onDestacar: (j: Game) => void; onJogar: (j: Game) => void }) {
   const s = infoSync(jogo, st);
   // Com o mouse ou o toque, o primeiro clique escolhe o jogo e o segundo abre. No teclado e no controle, o foco já escolhe.
   const ponteiro = useRef<{ ativa: boolean } | null>(null);
@@ -229,13 +233,13 @@ function Capa({ jogo, st, ativa, onDestacar, onJogar }: { jogo: Game; st?: Estad
       title={ativa ? `Jogar ${jogo.name}` : jogo.name}
       onPointerDown={() => (ponteiro.current = { ativa })}
       onFocus={() => {
-        if (!ponteiro.current && !focus.peloMouse()) onDestacar();
+        if (!ponteiro.current && !focus.peloMouse()) onDestacar(jogo);
       }}
       onClick={() => {
         const jaAtiva = ponteiro.current?.ativa ?? ativa;
         ponteiro.current = null;
-        if (jaAtiva) onJogar();
-        else onDestacar();
+        if (jaAtiva) onJogar(jogo);
+        else onDestacar(jogo);
       }}
     >
       <Arte jogo={jogo} tipo="cover" comNome />
@@ -246,7 +250,7 @@ function Capa({ jogo, st, ativa, onDestacar, onJogar }: { jogo: Game; st?: Estad
       )}
     </button>
   );
-}
+});
 
 type Props = AcoesDoJogo & {
   /** Jogos da plataforma escolhida. */
@@ -268,6 +272,11 @@ type Props = AcoesDoJogo & {
 
 export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, teclas, ordem, instalacoes, onOrdem, onPlataforma, onDestacar, onAdicionar, onBiblioteca, ...acoes }: Props) {
   const faixa = useRef<HTMLDivElement>(null);
+  // Funções fixas: ao trocar o destaque, só as duas capas que mudam são redesenhadas.
+  const atuais = useRef({ onDestacar, onJogar: acoes.onJogar });
+  atuais.current = { onDestacar, onJogar: acoes.onJogar };
+  const destacar = useCallback((j: Game) => atuais.current.onDestacar(j), []);
+  const jogar = useCallback((j: Game) => atuais.current.onJogar(j), []);
 
   // Rolagem vertical do mouse anda pela faixa.
   useEffect(() => {
@@ -308,7 +317,7 @@ export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, t
   return (
     <div className="home">
       <div className="home-topo">
-        <Heroi jogo={destaque} st={estados[destaque.id]} resumo={resumos[destaque.id]} extra={extra} {...acoes} />
+        <Heroi jogo={destaque} st={estados[destaque.id]} resumo={resumos[destaque.id]} extra={extra} teclas={teclas} {...acoes} />
         <CartaoConquistas jogo={destaque} resumo={resumos[destaque.id]} onVer={() => acoes.onConquistas(destaque)} />
       </div>
       <div className="shelf-head" data-linha>
@@ -318,7 +327,7 @@ export function Inicio({ lista, todos, estados, resumos, destaque, plataforma, t
       </div>
       <div className="shelf" ref={faixa} data-scroll="x" data-group="shelf">
         {lista.map((j) => (
-          <Capa key={j.id} jogo={j} st={estados[j.id]} ativa={j.id === destaque.id} onDestacar={() => onDestacar(j)} onJogar={() => acoes.onJogar(j)} />
+          <Capa key={j.id} jogo={j} st={estados[j.id]} ativa={j.id === destaque.id} onDestacar={destacar} onJogar={jogar} />
         ))}
         <button className="cap cap-tile" data-f onClick={onBiblioteca}>
           <Icone nome="library" />

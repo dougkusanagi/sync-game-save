@@ -1,9 +1,9 @@
 import { Atalho } from "./Atalho";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, aoMudarEstadoDoJogo, aoMudarPerfil, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoConquistas, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { Marca } from "./Marca";
-import { Fundo, useAmbiente } from "./Fundo";
+import { Fundo, useAmbiente, useRepouso } from "./Fundo";
 import { daPlataforma, plataformasCom, type PlataformaLib } from "./Plataforma";
 import { useArte } from "./useCapa";
 import { GLYPHS } from "./nav/input.js";
@@ -15,15 +15,16 @@ import { precisaDeAtencao, textoDoEnvio, type EstadoCard } from "./estadoSync";
 import { acharTema, aplicarTema, revelarTema } from "./temas";
 import { AddGame } from "./screens/AddGame";
 import { Biblioteca, type FiltroLib } from "./screens/Biblioteca";
-import { Central } from "./screens/Central";
+import { Busca } from "./screens/Busca";
 import { Conquistas } from "./screens/Conquistas";
 import { ConquistasHub } from "./screens/ConquistasHub";
-import { Conflito, Configuracoes, EditarJogo, PararJogo, Remover, SemSync, Sobre, Travado, Versoes } from "./screens/Dialogos";
+import { Conflito, Configuracoes, EditarJogo, PararJogo, Remover, SemSync, Sobre, SomConfig, Travado, Versoes } from "./screens/Dialogos";
 import { jogosDoInicio } from "./inicio";
 import { guardarOrdem, lerOrdem, type Instalacao, type OrdemLib } from "./ordem";
 import { corDoNome, Inicio } from "./screens/Inicio";
 import { Jogo } from "./screens/Jogo";
-import { Menu, type ItemDoMenu } from "./screens/Menu";
+import { Menu, type ItemDoMenu, type SecaoDoMenu } from "./screens/Menu";
+import { Sincronizacao, type Envio } from "./screens/Sincronizacao";
 import { Trofeus } from "./screens/Trofeus";
 import { EscolherOpcao, TecladoNaTela } from "./screens/Entrada";
 import { Comandos, Descanso, useDescanso } from "./screens/Imersivo";
@@ -34,20 +35,20 @@ import { Wizard } from "./screens/Wizard";
 let entradaIniciada = false;
 
 
-type Tela = "inicio" | "biblioteca" | "conquistas" | "jogo";
+type Aba = "inicio" | "biblioteca" | "conquistas";
+/** "jogo" e "lista" (as conquistas de um jogo) abrem por cima de uma das abas. */
+type Tela = Aba | "jogo" | "lista";
 
 /** As telas principais, na ordem das abas: id, ação, nome e ícone. */
 const ABAS = [["inicio", "home", "Início", "home"], ["biblioteca", "library", "Biblioteca", "library"], ["conquistas", "trophies", "Conquistas", "trophy"]] as const;
 
 type Camada =
   | { tipo: "adicionar" }
-  | { tipo: "central" }
   | { tipo: "config" }
   | { tipo: "sobre" }
-  | { tipo: "conquistas"; jogo: Game }
   | { tipo: "conquistas-hub" }
   | { tipo: "versoes"; jogo: Game; restaurar?: string }
-  | { tipo: "menu" }
+  | { tipo: "menu"; secao?: SecaoDoMenu }
   | { tipo: "editar"; jogo: Game }
   | { tipo: "remover"; jogo: Game }
   | { tipo: "parar"; jogo: Game }
@@ -69,8 +70,12 @@ export default function App() {
   const [escolhido, setDestaque] = useState<Game | null>(null);
   const [agora, setAgora] = useState(() => new Date());
   const [tela, setTela] = useState<Tela>("inicio");
-  // Tela que abriu a página do jogo: é para ela que o Voltar leva.
-  const [origem, setOrigem] = useState<Exclude<Tela, "jogo">>("inicio");
+  // Aba que abriu a página do jogo ou a lista de conquistas: é para ela que o Voltar leva.
+  const [origem, setOrigem] = useState<Aba>("inicio");
+  // A lista de conquistas também abre pela página do jogo, e volta para ela.
+  const [listaDoJogo, setListaDoJogo] = useState(false);
+  const [conquistaInicial, setConquistaInicial] = useState<string | null>(null);
+  const [envio, setEnvio] = useState<Envio>({ ocupado: false, resultados: {} });
   const [resumos, setResumos] = useState<Record<number, ResumoConquistas>>({});
   const [buscandoConquistas, setBuscandoConquistas] = useState(false);
   const consultados = useRef(new Set<number>());
@@ -88,12 +93,13 @@ export default function App() {
   const [dispositivo, setDispositivo] = useState<"keyboard" | "xbox" | "ps">("keyboard");
   // A plataforma escolhida pode ter perdido o último jogo.
   const plataformaAtual = plataformasCom(jogos).includes(plataforma) ? plataforma : "todas";
-  const daAba = daPlataforma(jogos, plataformaAtual);
+  const daAba = useMemo(() => daPlataforma(jogos, plataformaAtual), [jogos, plataformaAtual]);
   // Sem escolha (ou com a escolhida fora da aba do Início), o destaque é o último jogo jogado.
   const destaque = (escolhido && (tela !== "inicio" || daAba.some((j) => j.id === escolhido.id)) ? escolhido : jogosDoInicio(daAba, null, ordemInicio, { instalacoes, resumos })[0]) ?? null;
-  const heroFundo = useArte(destaque, "hero");
-  const capaFundo = useArte(destaque, "header");
-  const ambiente = useAmbiente(heroFundo ?? capaFundo, destaque ? corDoNome(destaque.name) : "hsl(255 40% 26%)");
+  const jogoDoFundo = useRepouso(destaque);
+  const heroFundo = useArte(jogoDoFundo, "hero");
+  const capaFundo = useArte(jogoDoFundo, "header");
+  const ambiente = useAmbiente(heroFundo ?? capaFundo, jogoDoFundo ? corDoNome(jogoDoFundo.name) : "hsl(255 40% 26%)");
   const acoes = useRef<(acao: string) => boolean | void>(() => {});
 
   const [imersivo, setImersivo] = useState(false);
@@ -127,7 +133,9 @@ export default function App() {
 
   const lerResumos = useCallback(async () => {
     const l = await api.resumosConquistas().catch(() => []);
-    setResumos(Object.fromEntries((l ?? []).map((r) => [r.id, r])));
+    const novos = Object.fromEntries((l ?? []).map((r) => [r.id, r]));
+    // A leitura se repete a cada minuto: sem novidade, a tela não é redesenhada.
+    setResumos((antes) => (JSON.stringify(antes) === JSON.stringify(novos) ? antes : novos));
     return l ?? [];
   }, []);
 
@@ -205,7 +213,7 @@ export default function App() {
   }, [jogos]);
 
   useEffect(() => {
-    const t = window.setInterval(() => setAgora(new Date()), 15000);
+    const t = window.setInterval(() => setAgora((a) => (Math.floor(a.getTime() / 60_000) === Math.floor(Date.now() / 60_000) ? a : new Date())), 5000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -284,6 +292,10 @@ export default function App() {
         if (el instanceof HTMLSelectElement || (controle && el instanceof HTMLInputElement && el.type !== "checkbox")) {
           som.tocar("painel");
           setCampo(el);
+        } else if (el?.closest(".busca")) {
+          // Enter na busca vai para o primeiro resultado.
+          const lista = raiz.current?.querySelector("[data-lista]");
+          if (lista) focus.focusFirst(lista);
         } else el?.click();
       }
       else if (acao === "back") {
@@ -430,7 +442,7 @@ export default function App() {
   function verJogo(jogo: Game) {
     som.tocar("painel");
     setDestaque(jogo);
-    if (tela !== "jogo") setOrigem(tela);
+    if (tela !== "jogo" && tela !== "lista") setOrigem(tela);
     setTela("jogo");
     window.requestAnimationFrame(() => {
       const jogar = raiz.current?.querySelector<HTMLElement>(".jogo-cab .btn-play");
@@ -438,9 +450,57 @@ export default function App() {
     });
   }
 
+  function verConquistas(jogo: Game, conquista: string | null = null) {
+    som.tocar("painel");
+    setConquistaInicial(conquista);
+    setDestaque(jogo);
+    setListaDoJogo(tela === "jogo");
+    if (tela !== "jogo" && tela !== "lista") setOrigem(tela);
+    setTela("lista");
+  }
+
+  function buscar(texto: string) {
+    // No Início, digitar já leva aos resultados. O campo é o mesmo, então o cursor continua nele.
+    if (tela !== "biblioteca") {
+      if (!texto) return;
+      setFiltro("todos");
+      setTela("biblioteca");
+    }
+    setBusca(texto);
+  }
+
+  /** Envia os saves deste PC, um por vez. Nunca troca uma versão: com os dois lados mudados, a escolha é da pessoa. */
+  async function enviarTudo() {
+    if (envio.ocupado) return;
+    const guardar = (id: number, texto: string) => setEnvio((e) => ({ ...e, resultados: { ...e.resultados, [id]: texto } }));
+    setEnvio({ ocupado: true, resultados: {} });
+    let falhas = 0;
+    for (const j of jogos.filter((j) => j.save_paths.length > 0)) {
+      if (cards[j.id]) {
+        guardar(j.id, textoDoEnvio({ kind: "in_use" }));
+        continue;
+      }
+      guardar(j.id, "Enviando…");
+      try {
+        const r = await api.primeiroBackup(j.id);
+        if (r.kind !== "created" && r.kind !== "already_synced" && r.kind !== "store_decides") falhas++;
+        guardar(j.id, textoDoEnvio(r));
+      } catch (e) {
+        falhas++;
+        guardar(j.id, textoDoErro(e));
+      }
+    }
+    setEnvio((e) => ({ ...e, ocupado: false }));
+    if (falhas === 0) mostrar("Os saves deste PC foram conferidos e enviados.", "ok", "sincronizado");
+    else mostrar(`${falhas === 1 ? "1 save não foi enviado" : `${falhas} saves não foram enviados`}. Veja o motivo no menu, em Sincronização.`, "warn");
+    void carregar();
+  }
+
   function parar(jogo: Game) {
     abrir({ tipo: "parar", jogo });
   }
+
+  const telaDaAba: Aba = tela === "jogo" || tela === "lista" ? origem : tela;
 
   // Atalhos de tela (teclado, controle e cliques na legenda). Só valem sem diálogo aberto.
   acoes.current = (acao: string) => {
@@ -448,11 +508,13 @@ export default function App() {
       void api.definirTelaCheia(!imersivo).catch((err) => mostrar(textoDoErro(err), "danger"));
       return;
     }
+    // O mesmo botão abre e fecha o menu.
+    if (acao === "quick" && camadas.at(-1)?.tipo === "menu" && !campo) return fechar();
     if (camadas.length > 0 || campo || !estado || estado.pasta_sync === null) return;
     const atual = focus.current() as HTMLElement | null;
     const idFocado = Number(atual?.closest<HTMLElement>("[data-game], [data-game-ctx]")?.dataset.game ?? atual?.closest<HTMLElement>("[data-game-ctx]")?.dataset.gameCtx);
     const jogo = jogos.find((j) => j.id === idFocado) ?? destaque;
-    const irPara = (t: Exclude<Tela, "jogo">, voltando = false) => {
+    const irPara = (t: Aba, voltando = false) => {
       som.tocar(voltando ? "voltar" : "aba");
       setTela(t);
       window.requestAnimationFrame(() => {
@@ -477,7 +539,12 @@ export default function App() {
         irPara("conquistas");
         break;
       case "back":
-        if (tela === "jogo") irPara(origem, true);
+        if (atual?.closest(".busca")) {
+          // Na busca, voltar limpa o texto; sem texto, sai do campo.
+          if (tela === "biblioteca" && busca) setBusca("");
+          else focus.focusFirst(raiz.current?.querySelector("main"));
+        } else if (tela === "lista" && listaDoJogo && destaque) verJogo(destaque);
+        else if (tela === "jogo" || tela === "lista") irPara(origem, true);
         else if (tela !== "inicio") irPara("inicio", true);
         break;
       case "addGame":
@@ -485,25 +552,28 @@ export default function App() {
         break;
       case "search":
         if (jogos.length > 0) {
-          setTela("biblioteca");
-          window.requestAnimationFrame(() => {
-            const campo = raiz.current?.querySelector<HTMLInputElement>("input[aria-label='Buscar jogo pelo nome']");
+          const focar = () => {
+            const campo = raiz.current?.querySelector<HTMLInputElement>(".busca input");
             if (campo) focus.focus(campo);
-          });
-        }
-        break;
-      case "filter":
-        if (tela === "biblioteca" || tela === "inicio") {
-          const ordenar = raiz.current?.querySelector<HTMLSelectElement>("[data-libtab='ordem']");
-          if (ordenar) {
-            focus.focus(ordenar);
-            som.tocar("painel");
-            setCampo(ordenar);
+            return !!campo;
+          };
+          if (!focar()) {
+            setTela("biblioteca");
+            window.requestAnimationFrame(focar);
           }
         }
         break;
+      case "filter": {
+        const ordenar = raiz.current?.querySelector<HTMLSelectElement>("[data-libtab='ordem']");
+        if (ordenar) {
+          focus.focus(ordenar);
+          som.tocar("painel");
+          setCampo(ordenar);
+        }
+        break;
+      }
       case "quick":
-        abrir({ tipo: "central" });
+        abrir({ tipo: "menu" });
         break;
       case "help":
         abrir({ tipo: "comandos" });
@@ -512,26 +582,36 @@ export default function App() {
         abrir({ tipo: "config" });
         break;
       case "options":
-        if (jogo && tela !== "jogo") verJogo(jogo);
+        if (jogo && tela !== "jogo" && tela !== "lista") verJogo(jogo);
         break;
       case "details":
         if (jogo) abrir({ tipo: "versoes", jogo });
         break;
       case "prevTab":
       case "nextTab": {
-        const i = ABAS.findIndex(([id]) => id === (tela === "jogo" ? origem : tela));
+        const i = ABAS.findIndex(([id]) => id === telaDaAba);
         irPara(ABAS[(i + (acao === "nextTab" ? 1 : -1) + ABAS.length) % ABAS.length][0]);
         break;
       }
       case "prevPlataforma":
-      case "nextPlataforma":
+      case "nextPlataforma": {
         if (tela === "inicio" || tela === "biblioteca") {
           const plataformas = plataformasCom(jogos);
           if (plataformas.length === 0) return;
           trocarPlataforma(plataformas[(plataformas.indexOf(plataformaAtual) + (acao === "nextPlataforma" ? 1 : -1) + plataformas.length) % plataformas.length]);
           return true;
         }
-        break;
+        // Nas conquistas, as abas filtram a lista da própria tela.
+        const abas = [...(raiz.current?.querySelectorAll<HTMLElement>("main [role=tab]") ?? [])];
+        if (abas.length === 0) return;
+        const i = abas.findIndex((a) => a.getAttribute("aria-selected") === "true");
+        abas[(i + (acao === "nextPlataforma" ? 1 : -1) + abas.length) % abas.length].click();
+        window.requestAnimationFrame(() => {
+          const lista = raiz.current?.querySelector("[data-lista]");
+          if (lista) focus.focusFirst(lista);
+        });
+        return true;
+      }
     }
   };
 
@@ -582,10 +662,10 @@ export default function App() {
         : pendentes
           ? ["cloudUp", "warn", pendentes === 1 ? "1 jogo precisa de atenção" : `${pendentes} jogos precisam de atenção`]
           : ["cloudCheck", "ok", "Saves em dia"];
-  // Leva ao que resolve: o jogo com problema, a lista deles, a central ou o cadastro do primeiro jogo.
+  // Leva ao que resolve: o jogo com problema, a lista deles, a sincronização ou o cadastro do primeiro jogo.
   const abrirNuvem = () => {
     if (jogos.length === 0) return abrir({ tipo: "adicionar" });
-    if (!pendentes || ocupados) return abrir({ tipo: "central" });
+    if (!pendentes || ocupados) return abrir({ tipo: "menu", secao: "sincronizacao" });
     if (pendentes === 1) return verJogo(jogos.filter(precisaDeAtencao)[0]);
     setBusca("");
     setPlataforma("todas");
@@ -600,24 +680,35 @@ export default function App() {
       : jogos.length === 0
       ? [["addGame", "Adicionar jogo"]]
       : tela === "inicio"
-      ? [["confirm", "Jogar"], ["options", "Detalhes"], ["search", "Buscar"], ["quick", "Central"]]
-      : tela === "biblioteca"
-      ? [["confirm", "Abrir"], ["search", "Buscar"], ["back", "Início"]]
-      : [["confirm", "Selecionar"], ["back", "Voltar"], ["quick", "Central"]];
+      ? []
+      : tela === "biblioteca" || tela === "conquistas"
+      ? [["confirm", "Abrir"], ["back", "Início"]]
+      : tela === "lista"
+      ? [["back", "Voltar"]]
+      : [["confirm", "Selecionar"], ["back", "Voltar"]];
+  const temBusca = jogos.length > 0 && (tela === "inicio" || tela === "biblioteca");
   const itensDoMenu: ItemDoMenu[] = [
     { icone: "plus", texto: "Adicionar jogo", tecla: g.addGame, acao: () => trocar({ tipo: "adicionar" }) },
-    { icone: "bolt", texto: "Central rápida", tecla: g.quick, acao: () => trocar({ tipo: "central" }) },
+    { icone: "cloudSync", texto: "Sincronização", detalhe: envio.ocupado ? "Sincronizando…" : textoNuvem, secao: "sincronizacao" },
     { icone: "settings", texto: "Configurações", tecla: g.settings, acao: () => trocar({ tipo: "config" }), separar: true },
     ...(proximoTema ? [{ icone: proximoTema === "claro" ? "sun" : "moon", texto: `Mudar para o tema ${proximoTema}`, acao: (origem: Element) => void trocarTema(proximoTema, origem) }] : []),
+    { icone: "som", texto: "Som", secao: "som" },
     { icone: imersivo ? "janela" : "telaCheia", texto: imersivo ? "Sair da tela cheia" : "Tela cheia", tecla: g.menu, acao: () => (fecharTodas(), acoes.current("menu")) },
     { icone: "gamepad", texto: "Comandos", tecla: g.help, acao: () => trocar({ tipo: "comandos" }), separar: true },
     { icone: "info", texto: "Sobre", acao: () => trocar({ tipo: "sobre" }) },
+    {
+      icone: "sair",
+      texto: "Sair do app",
+      detalhe: ocupados || envio.ocupado ? "Espere o save ser enviado antes de sair." : undefined,
+      desligado: ocupados > 0 || envio.ocupado,
+      acao: () => void api.sairDoApp().catch((e) => mostrar(textoDoErro(e), "danger")),
+      separar: true,
+    },
   ];
-  const telaDaAba = tela === "jogo" ? origem : tela;
 
   return (
-    <div ref={raiz} className="app" data-tela={tela} data-input={dispositivo} data-imersivo={imersivo || undefined} style={ambiente} data-descanso={descansando || undefined} data-sem-mouse={(imersivo && semMouse) || undefined}>
-      <Fundo jogo={destaque} />
+    <div ref={raiz} className="app" data-tela={tela} data-busca={temBusca || undefined} data-legenda={legenda.length > 0 || undefined} data-menu={camadas.at(-1)?.tipo === "menu" || undefined} data-input={dispositivo} data-imersivo={imersivo || undefined} style={ambiente} data-descanso={descansando || undefined} data-sem-mouse={(imersivo && semMouse) || undefined}>
+      <Fundo jogo={jogoDoFundo} />
 
       <header className="topbar">
         <Marca />
@@ -631,6 +722,7 @@ export default function App() {
           ))}
           <Atalho tecla={g.nextTab} direcao="proxima" />
         </nav>
+        {temBusca && <Busca valor={tela === "biblioteca" ? busca : ""} tecla={g.search} onMudar={buscar} />}
         <div className="topbar-dir" data-group="topbar">
           {atualizacao && (
             <button className="btn-topo" data-f aria-label={`Atualização ${atualizacao.versao} disponível`} title={`A versão ${atualizacao.versao} do app está disponível.`} onClick={() => abrir({ tipo: "sobre" })}>
@@ -644,8 +736,9 @@ export default function App() {
             </span>
             <span>{textoNuvem}</span>
           </button>
-          <button className="btn-topo so-icone" data-f aria-label="Abrir menu" title="Menu" onClick={() => abrir({ tipo: "menu" })}>
+          <button className="btn-topo btn-menu" data-f aria-label="Abrir menu" title="Menu" onClick={() => abrir({ tipo: "menu" })}>
             <Icone nome="menu" />
+            <Atalho tecla={g.quick} mudo />
           </button>
           <span className="relogio" aria-hidden="true">
             {hora}
@@ -684,7 +777,7 @@ export default function App() {
             onParar={parar}
             onEnviar={(j) => void enviar(j)}
             onEscolherSave={(j) => void escolherSave(j)}
-            onConquistas={(j) => abrir({ tipo: "conquistas", jogo: j })}
+            onConquistas={verConquistas}
             onDetalhes={verJogo}
             onAdicionar={() => abrir({ tipo: "adicionar" })}
             onBiblioteca={() => acoes.current("library")}
@@ -718,18 +811,21 @@ export default function App() {
             jogo={destaque}
             st={cards[destaque.id]}
             revisao={revisao}
+            tecla={g.confirm}
             onVoltar={() => acoes.current("back")}
             onJogar={() => void jogar(destaque)}
             onParar={() => parar(destaque)}
             onEnviar={() => void enviar(destaque)}
             onEscolherSave={() => void escolherSave(destaque)}
             onVersoes={(restaurar) => abrir({ tipo: "versoes", jogo: destaque, restaurar })}
-            onConquistas={() => abrir({ tipo: "conquistas", jogo: destaque })}
+            onConquistas={() => verConquistas(destaque)}
             onEditar={() => abrir({ tipo: "editar", jogo: destaque })}
             onRemover={() => abrir({ tipo: "remover", jogo: destaque })}
           />
+        ) : tela === "lista" && destaque ? (
+          <Conquistas key={destaque.id} jogo={destaque} inicial={conquistaInicial} teclas={g} onVoltar={() => acoes.current("back")} />
         ) : (
-          <Trofeus jogos={jogos} resumos={resumos} buscando={buscandoConquistas} onAbrir={verJogo} onMarcos={() => abrir({ tipo: "conquistas-hub" })} />
+          <Trofeus jogos={jogos} resumos={resumos} buscando={buscandoConquistas} teclas={g} onAbrir={verConquistas} onMarcos={() => abrir({ tipo: "conquistas-hub" })} />
         )}
       </main>
 
@@ -770,18 +866,38 @@ export default function App() {
                 }}
               />
             );
-          case "central":
-            return <Central key={i} jogos={jogos} estados={cards} onClose={fechar} onMudou={() => void carregar()} />;
           case "config":
             return <Configuracoes key={i} estado={estado} temas={temas} onTema={(id) => void trocarTema(id)} onClose={fechar} onMudou={carregar} onSobre={() => abrir({ tipo: "sobre" })} />;
           case "sobre":
             return <Sobre key={i} onClose={fechar} />;
-          case "conquistas":
-            return <Conquistas key={i} jogo={c.jogo} onClose={fechar} />;
           case "conquistas-hub":
             return <ConquistasHub key={i} onClose={fechar} />;
           case "menu":
-            return <Menu key={i} itens={itensDoMenu} pc={estado.nome_pc} onClose={fechar} />;
+            return (
+              <Menu
+                key={i}
+                itens={itensDoMenu}
+                pc={estado.nome_pc}
+                inicial={c.secao}
+                conteudo={{
+                  sincronizacao: (
+                    <Sincronizacao
+                      jogos={jogos}
+                      estados={cards}
+                      envio={envio}
+                      onEnviarTudo={() => void enviarTudo()}
+                      onAbrir={(j) => {
+                        fecharTodas();
+                        verJogo(j);
+                      }}
+                      onClose={fechar}
+                    />
+                  ),
+                  som: <SomConfig />,
+                }}
+                onClose={fechar}
+              />
+            );
           case "editar":
             return <EditarJogo key={i} jogo={c.jogo} onClose={fechar} onSaved={() => { fecharTodas(); void carregar(); mostrar(`${c.jogo.name}: alterações salvas.`); }} />;
           case "versoes":

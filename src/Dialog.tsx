@@ -6,6 +6,8 @@ import { empilharVoltar } from "./voltar";
 type Props = {
   titulo: string;
   onClose: () => void;
+  /** Volta um passo dentro do diálogo. Sem ele, voltar fecha. */
+  onVoltar?: () => void;
   children: ReactNode;
   /** Muda quando o conteúdo carrega, para o foco ir ao primeiro item. */
   focoKey?: unknown;
@@ -15,10 +17,10 @@ type Props = {
 };
 
 /** Camada modal: o foco fica dentro dela e volta ao botão de origem ao fechar. */
-export function Dialog({ titulo, onClose, children, focoKey, largo, lateral }: Props) {
+export function Dialog({ titulo, onClose, onVoltar, children, focoKey, largo, lateral }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const fechar = useRef(onClose);
-  fechar.current = onClose;
+  fechar.current = onVoltar ?? onClose;
 
   useEffect(() => {
     const el = ref.current;
@@ -43,6 +45,11 @@ export function Dialog({ titulo, onClose, children, focoKey, largo, lateral }: P
     <div className={`veu${lateral ? " veu-lateral" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={`dialogo${largo ? " largo" : ""}${lateral ? " lateral" : ""}`} role="dialog" aria-modal="true" aria-label={titulo}>
         <header className="dialogo-topo">
+          {onVoltar && (
+            <button className="btn fraco btn-fechar" data-f data-som="voltar" onClick={onVoltar} aria-label="Voltar" title="Voltar">
+              <Icone nome="voltar" />
+            </button>
+          )}
           <h2>{titulo}</h2>
           <button className="btn fraco btn-fechar" data-f onClick={onClose} aria-label="Fechar" title="Fechar">
             <Icone nome="x" />

@@ -14,6 +14,8 @@ type Props = {
   st?: EstadoCard;
   /** Muda quando as versões podem ter mudado, como depois de restaurar. */
   revisao: number;
+  /** Atalho de confirmar no dispositivo em uso. */
+  tecla: string;
   onVoltar: () => void;
   onJogar: () => void;
   onParar: () => void;
@@ -128,7 +130,7 @@ function ConquistasDoJogo({ jogo, onVer }: { jogo: Game; onVer: () => void }) {
 }
 
 /** Tudo sobre um jogo numa tela só: jogar, voltar o save no tempo, conquistas e ajustes. */
-export function Jogo({ jogo, st, revisao, onVoltar, onJogar, onParar, onEnviar, onEscolherSave, onVersoes, onConquistas, onEditar, onRemover }: Props) {
+export function Jogo({ jogo, st, revisao, tecla, onVoltar, onJogar, onParar, onEnviar, onEscolherSave, onVersoes, onConquistas, onEditar, onRemover }: Props) {
   const origem = origemDe(jogo);
   return (
     <div className="pagina-jogo" data-game-ctx={jogo.id}>
@@ -142,7 +144,7 @@ export function Jogo({ jogo, st, revisao, onVoltar, onJogar, onParar, onEnviar, 
           <DadosDoJogo jogo={jogo} st={st} />
           <EstadoDoSave jogo={jogo} st={st} onEnviar={onEnviar} onEscolherSave={onEscolherSave} />
         </div>
-        <BotaoJogar st={st} onJogar={onJogar} onParar={onParar} />
+        <BotaoJogar st={st} tecla={tecla} onJogar={onJogar} onParar={onParar} />
       </header>
 
       <section aria-labelledby="linha-titulo">

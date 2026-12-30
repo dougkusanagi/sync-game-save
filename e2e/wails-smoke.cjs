@@ -203,7 +203,7 @@ async function destacar(page, nome) {
     for (let i = 0; i < 160 && !(fs.existsSync(snaps) && fs.readdirSync(snaps).length > 0); i++) await new Promise((r) => setTimeout(r, 500));
     if (!fs.existsSync(snaps) || fs.readdirSync(snaps).length === 0) throw new Error("Jogar pela interface não enviou o save para a nuvem.");
     console.log("ok   jogar pela interface envia o save para a pasta de sync");
-    // Registro do sync e central rápida no app real.
+    // Registro do sync e sincronização pelo menu no app real.
     const logs = path.join(pasta, "dados", "logs");
     const lerLog = () => (fs.existsSync(logs) ? fs.readdirSync(logs).filter((f) => /^sync-[0-9-]+.log$/.test(f)).map((f) => fs.readFileSync(path.join(logs, f), "utf8")).join("") : "");
     for (let i = 0; i < 120 && !new RegExp(`jogo ${idReal}: finished`).test(lerLog()); i++) await new Promise((r) => setTimeout(r, 500));
@@ -214,13 +214,15 @@ async function destacar(page, nome) {
       const runtime = await import("/wails/runtime.js");
       return { avisos: await runtime.Call.ByName("main.App.Avisos"), voltar: await runtime.Call.ByName("main.App.VoltarAoJogo", id) };
     }, idReal);
-    if (!Array.isArray(central.avisos) || central.voltar !== false) throw new Error("Central inesperada: " + JSON.stringify(central));
+    if (!Array.isArray(central.avisos) || central.voltar !== false) throw new Error("Avisos inesperados: " + JSON.stringify(central));
     await page.keyboard.press("F1");
-    const dlgCentral = page.getByRole("dialog", { name: "Central rápida" });
+    await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Sincronização" }).click();
+    const dlgCentral = page.getByRole("dialog", { name: "Sincronização" });
     await dlgCentral.getByRole("region", { name: "Avisos recentes" }).waitFor();
-    await page.screenshot({ path: path.join(pasta, "central-desktop.png") });
-    await page.keyboard.press("Escape");
-    console.log("ok   a central rápida abre no app real com os avisos e o foco sem jogo aberto devolve falso");
+    await page.screenshot({ path: path.join(pasta, "sincronizacao-desktop.png") });
+    await page.keyboard.press("F1");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    console.log("ok   a sincronização do menu abre no app real com os avisos e o foco sem jogo aberto devolve falso");
 
     await destacar(page, /^Jogo Real/);
     await page.keyboard.press("h");
