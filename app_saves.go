@@ -61,8 +61,8 @@ func (v *vigiaSaves) conferir(dados string, enviar bool, agora time.Time) ([]Est
 	if err != nil {
 		return nil, err
 	}
+	defer lib.Close()
 	jogos, err := lib.List()
-	lib.Close()
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (v *vigiaSaves) conferir(dados string, enviar bool, agora time.Time) ([]Est
 		if len(g.SavePaths) == 0 || ocupado(g.ID) {
 			continue
 		}
-		out = append(out, v.conferirJogo(dados, g, enviar, agora))
+		out = append(out, v.conferirJogo(dados, lib, g, enviar, agora))
 	}
 	return out, nil
 }
@@ -82,9 +82,9 @@ func ocupado(id int64) bool {
 	return jogosAbertos[id]
 }
 
-func (v *vigiaSaves) conferirJogo(dados string, g library.Game, enviar bool, agora time.Time) EstadoSave {
+func (v *vigiaSaves) conferirJogo(dados string, lib *library.Library, g library.Game, enviar bool, agora time.Time) EstadoSave {
 	out := EstadoSave{ID: g.ID, Estado: saveIndisponivel}
-	g, eng, err := engineDoId(dados, g.ID)
+	g, eng, err := engineNaBiblioteca(dados, lib, g.ID)
 	if err != nil {
 		return out
 	}

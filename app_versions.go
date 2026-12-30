@@ -23,6 +23,11 @@ func engineDoId(dados string, id int64) (library.Game, core.Engine, error) {
 		return library.Game{}, core.Engine{}, err
 	}
 	defer lib.Close()
+	return engineNaBiblioteca(dados, lib, id)
+}
+
+// engineNaBiblioteca é engineDoId com a biblioteca já aberta, para percorrer vários jogos.
+func engineNaBiblioteca(dados string, lib *library.Library, id int64) (library.Game, core.Engine, error) {
 	game, err := lib.Get(id)
 	if err != nil {
 		return game, core.Engine{}, err

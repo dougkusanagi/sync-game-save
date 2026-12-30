@@ -118,34 +118,69 @@ func (l *Library) Get(id int64) (Game, error) {
 	g.Store, err = l.store(id)
 	return g, err
 }
+
+// List lê todos os jogos em três consultas. Consultar um por um custava várias idas ao banco por jogo.
 func (l *Library) List() ([]Game, error) {
-	rows, err := l.db.Query("SELECT id FROM games ORDER BY name COLLATE NOCASE")
+	rows, err := l.db.Query(`SELECT g.id,g.name,g.exe,g.install_dir,g.catalog_id,s.base_digest,s.last_sync_at,g.playtime_secs,g.last_played_at
+ FROM games g LEFT JOIN sync_state s ON s.game_id=g.id ORDER BY g.name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
 	}
-	var ids []int64
+	// A biblioteca usa uma só conexão: cada leitura precisa terminar antes da próxima.
+	defer rows.Close()
+	games := []Game{}
+	posicao := map[int64]int{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
+		g := Game{SavePaths: []string{}}
+		if err := rows.Scan(&g.ID, &g.Name, &g.Exe, &g.InstallDir, &g.CatalogID, &g.BaseDigest, &g.LastSyncAt, &g.PlaytimeSecs, &g.LastPlayedAt); err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	games := make([]Game, 0, len(ids))
-	for _, id := range ids {
-		g, err := l.Get(id)
-		if err != nil {
-			return nil, err
-		}
+		posicao[g.ID] = len(games)
 		games = append(games, g)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	caminhos, err := l.db.Query("SELECT game_id,path FROM save_paths WHERE enabled=1 ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer caminhos.Close()
+	for caminhos.Next() {
+		var id int64
+		var p string
+		if err := caminhos.Scan(&id, &p); err != nil {
+			return nil, err
+		}
+		if i, ok := posicao[id]; ok {
+			games[i].SavePaths = append(games[i].SavePaths, p)
+		}
+	}
+	if err := errors.Join(caminhos.Err(), caminhos.Close()); err != nil {
+		return nil, err
+	}
+	lojas, err := l.db.Query("SELECT key,value FROM settings")
+	if err != nil {
+		return nil, err
+	}
+	defer lojas.Close()
+	valores := map[string]string{}
+	for lojas.Next() {
+		var chave, valor string
+		if err := lojas.Scan(&chave, &valor); err != nil {
+			return nil, err
+		}
+		valores[chave] = valor
+	}
+	if err := errors.Join(lojas.Err(), lojas.Close()); err != nil {
+		return nil, err
+	}
+	for i := range games {
+		if raw, ok := valores[storeKey(games[i].ID)]; ok {
+			if games[i].Store, err = lerStore(games[i].ID, raw); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return games, nil
 }

@@ -55,8 +55,12 @@ func (l *Library) store(id int64) (*Store, error) {
 	if err != nil || raw == nil {
 		return nil, err
 	}
+	return lerStore(id, *raw)
+}
+
+func lerStore(id int64, raw string) (*Store, error) {
 	var s Store
-	if err := json.Unmarshal([]byte(*raw), &s); err != nil {
+	if err := json.Unmarshal([]byte(raw), &s); err != nil {
 		return nil, fmt.Errorf("os dados da loja do jogo %d não puderam ser lidos: %w", id, err)
 	}
 	return &s, nil

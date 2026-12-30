@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 
@@ -262,6 +263,34 @@ func TestAberturasConcorrentesDeBancoNovo(t *testing.T) {
 	for err := range errorsOut {
 		if err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestListIgualAGet(t *testing.T) {
+	lib, err := Open(filepath.Join(t.TempDir(), "library.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lib.Close()
+	loja := Store{Name: "steam", ID: "367520", Cloud: "loja"}
+	for i, g := range []NewGame{
+		{Name: "zeta", Exe: "z.exe", SavePaths: []string{"b", "a"}},
+		{Name: "Alfa", Exe: "a.exe", Store: &loja, SavePaths: []string{"c"}},
+		{Name: "beta", Exe: "b.exe"},
+	} {
+		if _, err := lib.AddGame(g, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lista, err := lib.List()
+	if err != nil || len(lista) != 3 || lista[0].Name != "Alfa" || lista[2].Name != "zeta" {
+		t.Fatalf("lista = %+v, %v", lista, err)
+	}
+	for _, g := range lista {
+		um, err := lib.Get(g.ID)
+		if err != nil || !reflect.DeepEqual(um, g) {
+			t.Fatalf("Get = %+v, List = %+v, %v", um, g, err)
 		}
 	}
 }
