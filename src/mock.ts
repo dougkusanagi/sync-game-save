@@ -1,5 +1,5 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema | sem-vinculo
 import type { Conquista, Conquistas, ConquistasHub, Game, ResumoConquistas, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
@@ -253,6 +253,7 @@ const daLoja = (nome: Loja["nome"], id: string, name: string, nuvem: JogoDaLoja[
 const jogosDasLojas = (): JogosDasLojas => {
   if (cenario === "sem-lojas") return { lojas: [{ loja: "steam", encontrada: false, erro: null }, { loja: "epic", encontrada: false, erro: null }], jogos: [], catalogo: true };
   const lista = [
+    ...(cenario === "sem-vinculo" ? [daLoja("steam", "241600", "Rogue Legacy", "sim")] : []),
     daLoja("steam", "813230", "Animal Well", "sim", { saves: ["<home>/AppData/LocalLow/Billy Basso/Animal Well"] }),
     daLoja("steam", "365670", "Blender", "desconhecida", { semCatalogo: true }),
     daLoja("steam", "504230", "Celeste", "sim"),
@@ -393,6 +394,8 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
     case "vincular_loja":
       marcar(args.id, { loja: args.loja as Loja });
       return r(undefined);
+    case "lojas_sem_vinculo":
+      return r(cenario === "sem-vinculo" ? jogos.filter((j) => j.id === 1 && !j.loja).map((j) => ({ id: j.id, loja: "steam", id_na_loja: "241600" })) : []);
     case "primeiro_backup": {
       await espera(200);
       const g = jogos.find((j) => j.id === args.id);

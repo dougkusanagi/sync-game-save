@@ -167,6 +167,15 @@ teste("lojas: jogo na nuvem da Steam aparece em dia e a escolha pode mudar em Ed
   await page.locator(".hero").getByText("Sincronizado", { exact: true }).waitFor();
 });
 
+teste("lojas: a página do jogo oferece ligar à loja que o instalou", async (page) => {
+  await page.goto(`${BASE}?cenario=sem-vinculo`);
+  await abrirPagina(page, /^Rogue Legacy/);
+  await page.getByRole("button", { name: "Ligar à Steam" }).click();
+  await page.locator(".toast.ok", { hasText: "agora abre pela Steam" }).waitFor();
+  await page.getByRole("button", { name: "Ligar à Steam" }).waitFor({ state: "detached" });
+  await page.getByText("O jogo abre pela Steam.").waitFor();
+});
+
 teste("lojas: sem Steam nem Epic, explica e permite voltar", async (page) => {
   const dlg = await abrirImportacao(page, "sem-lojas");
   await dlg.getByText("Não encontrei a Steam nem a Epic Games neste PC.").waitFor();

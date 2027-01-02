@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { api, textoDoErro, type Conquistas, type Game, type VersaoSave } from "../api";
+import { api, textoDoErro, type Conquistas, type Game, type Loja, type VersaoSave } from "../api";
 import { progressoDe } from "../conquistas";
 import type { EstadoCard } from "../estadoSync";
 import { duracao, haQuanto, quandoLegivel, versaoLegivel } from "../format";
 import { Icone } from "../Icone";
+import { NOME_LOJA } from "../lojas";
 import { NOME_PLATAFORMA, origemDe } from "../Plataforma";
 import { pontosDaLinha } from "../versoes";
 import { IconeConquista } from "./Conquistas";
@@ -14,6 +15,9 @@ type Props = {
   st?: EstadoCard;
   /** Muda quando as versões podem ter mudado, como depois de restaurar. */
   revisao: number;
+  /** A loja que instalou este jogo, se ele ainda não estiver ligado a ela. */
+  lojaSemVinculo?: Loja["nome"];
+  onLigar: () => Promise<void>;
   /** Atalho de confirmar no dispositivo em uso. */
   tecla: string;
   onVoltar: () => void;
@@ -129,8 +133,31 @@ function ConquistasDoJogo({ jogo, onVer }: { jogo: Game; onVer: () => void }) {
   );
 }
 
+function LigarALoja({ loja, ocupado, onLigar }: { loja: Loja["nome"]; ocupado: boolean; onLigar: () => Promise<void> }) {
+  const [ligando, setLigando] = useState(false);
+  const nome = NOME_LOJA[loja];
+  return (
+    <div className="faixa com-acoes" role="group" aria-label={`Ligar à ${nome}`}>
+      <p>
+        <strong>Este jogo foi instalado pela {nome}.</strong> Hoje ele abre direto pelo arquivo. Ligado à loja, ele abre por ela.
+      </p>
+      <button
+        className="btn btn-pequeno"
+        data-f
+        disabled={ocupado || ligando}
+        onClick={() => {
+          setLigando(true);
+          void onLigar().finally(() => setLigando(false));
+        }}
+      >
+        {ligando ? "Ligando…" : `Ligar à ${nome}`}
+      </button>
+    </div>
+  );
+}
+
 /** Tudo sobre um jogo numa tela só: jogar, voltar o save no tempo, conquistas e ajustes. */
-export function Jogo({ jogo, st, revisao, tecla, onVoltar, onJogar, onParar, onEnviar, onEscolherSave, onVersoes, onConquistas, onEditar, onRemover }: Props) {
+export function Jogo({ jogo, st, revisao, lojaSemVinculo, onLigar, tecla, onVoltar, onJogar, onParar, onEnviar, onEscolherSave, onVersoes, onConquistas, onEditar, onRemover }: Props) {
   const origem = origemDe(jogo);
   return (
     <div className="pagina-jogo" data-game-ctx={jogo.id}>
@@ -146,6 +173,7 @@ export function Jogo({ jogo, st, revisao, tecla, onVoltar, onJogar, onParar, onE
         </div>
         <BotaoJogar st={st} tecla={tecla} onJogar={onJogar} onParar={onParar} />
       </header>
+      {lojaSemVinculo && <LigarALoja loja={lojaSemVinculo} ocupado={!!st} onLigar={onLigar} />}
 
       <section aria-labelledby="linha-titulo">
         <h2 id="linha-titulo">Volte a qualquer ponto</h2>

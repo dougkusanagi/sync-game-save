@@ -45,6 +45,9 @@ export type Estado = {
   perfil?: { pcs: string[]; problema: string };
 };
 
+/** Jogo da biblioteca instalado por uma loja, mas que ainda abre direto pelo executável. */
+export type LojaSemVinculo = { id: number; loja: Loja["nome"]; id_na_loja: string };
+
 export type Nivel = "Common" | "Uncommon" | "Rare" | "UltraRare";
 
 export type Conquista = {
@@ -209,6 +212,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       varrer_pasta: { metodo: "VarrerPasta", argumentos: [args?.pasta, args?.profundidade] },
       jogos_das_lojas: { metodo: "JogosDasLojas", argumentos: [] },
       vincular_loja: { metodo: "VincularLoja", argumentos: [args?.id, args?.loja] },
+      lojas_sem_vinculo: { metodo: "LojasSemVinculo", argumentos: [] },
       primeiro_backup: { metodo: "PrimeiroBackup", argumentos: [args?.id] },
       sair_app: { metodo: "SairApp", argumentos: [] },
       abrir_pasta_de_logs: { metodo: "AbrirPastaDeLogs", argumentos: [] },
@@ -247,6 +251,7 @@ export const api = {
   varrerPasta: (pasta: string, profundidade: number) => call<ResultadoVarredura>("varrer_pasta", { pasta, profundidade }),
   jogosDasLojas: () => call<JogosDasLojas>("jogos_das_lojas"),
   vincularLoja: (id: number, loja: Loja) => call<void>("vincular_loja", { id, loja }),
+  lojasSemVinculo: () => call<LojaSemVinculo[]>("lojas_sem_vinculo"),
   sairDoApp: () => call<void>("sair_app"),
   abrirPastaDeLogs: () => call<void>("abrir_pasta_de_logs"),
   avisos: () => call<{ quando: number; texto: string }[]>("avisos"),

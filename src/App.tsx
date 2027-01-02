@@ -1,6 +1,6 @@
 import { Atalho } from "./Atalho";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, aoMudarEstadoDoJogo, aoMudarPerfil, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type OpcoesJogar, type ResumoConquistas, type ResumoLadoConflito, type Temas } from "./api";
+import { api, aoMudarEstadoDoJogo, aoMudarPerfil, aoMudarSaves, aoMudarTelaCheia, aoUsarControle, emMock, textoDoErro, verificarAtualizacao, type Atualizacao, type Estado, type Game, type LojaSemVinculo, type OpcoesJogar, type ResumoConquistas, type ResumoLadoConflito, type Temas } from "./api";
 import { Icone } from "./Icone";
 import { Marca } from "./Marca";
 import { Fundo, useAmbiente, useRepouso } from "./Fundo";
@@ -26,6 +26,7 @@ import { Jogo } from "./screens/Jogo";
 import { Menu, type ItemDoMenu, type SecaoDoMenu } from "./screens/Menu";
 import { Sincronizacao, type Envio } from "./screens/Sincronizacao";
 import { Trofeus } from "./screens/Trofeus";
+import { NOME_LOJA } from "./lojas";
 import { EscolherOpcao, TecladoNaTela } from "./screens/Entrada";
 import { Comandos, Descanso, useDescanso } from "./screens/Imersivo";
 import { Wizard } from "./screens/Wizard";
@@ -112,6 +113,8 @@ export default function App() {
   const acordarRef = useRef(acordar);
   acordarRef.current = acordar;
 
+  const [semVinculo, setSemVinculo] = useState<LojaSemVinculo[]>([]);
+
   const pedido = useRef(0);
   const carregar = useCallback(async () => {
     const n = ++pedido.current;
@@ -162,6 +165,20 @@ export default function App() {
       vivo = false;
     };
   }, [ids, lerResumos]);
+
+  // Jogos instalados por uma loja que ainda abrem direto pelo arquivo. Só lê arquivos deste PC.
+  const ligados = jogos.filter((j) => j.loja).length;
+  useEffect(() => {
+    if (!ids) return;
+    let vivo = true;
+    api.lojasSemVinculo().then(
+      (l) => vivo && setSemVinculo(l ?? []),
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [ids, ligados]);
 
   // O que foi desbloqueado fora do app aparece ao voltar para ele e a cada minuto. Só lê arquivos deste PC.
   useEffect(() => {
@@ -500,6 +517,21 @@ export default function App() {
     abrir({ tipo: "parar", jogo });
   }
 
+  async function ligarALoja(jogo: Game, v: LojaSemVinculo) {
+    try {
+      // A lista completa diz também quem cuida do save deste jogo.
+      const achado = (await api.jogosDasLojas()).jogos.find((a) => a.loja.nome === v.loja && a.loja.id === v.id_na_loja);
+      if (!achado) throw new Error(`Não achei mais este jogo na ${NOME_LOJA[v.loja]}. Confira se ele continua instalado.`);
+      await api.vincularLoja(jogo.id, achado.loja);
+      const quem = achado.loja.nuvem === "loja" ? `A ${NOME_LOJA[v.loja]}` : "O Sync Game Save";
+      mostrar(`${jogo.name} agora abre pela ${NOME_LOJA[v.loja]}. ${quem} sincroniza o save; dá para trocar em Editar jogo.`);
+      await carregar();
+    } catch (err) {
+      mostrar(`${jogo.name}: ${textoDoErro(err)}`, "danger");
+    }
+  }
+
+  const destaqueSemVinculo = destaque?.loja ? undefined : semVinculo.find((v) => v.id === destaque?.id);
   const telaDaAba: Aba = tela === "jogo" || tela === "lista" ? origem : tela;
 
   // Atalhos de tela (teclado, controle e cliques na legenda). Só valem sem diálogo aberto.
@@ -817,6 +849,10 @@ export default function App() {
             onParar={() => parar(destaque)}
             onEnviar={() => void enviar(destaque)}
             onEscolherSave={() => void escolherSave(destaque)}
+            lojaSemVinculo={destaqueSemVinculo?.loja}
+            onLigar={async () => {
+              if (destaqueSemVinculo) await ligarALoja(destaque, destaqueSemVinculo);
+            }}
             onVersoes={(restaurar) => abrir({ tipo: "versoes", jogo: destaque, restaurar })}
             onConquistas={() => verConquistas(destaque)}
             onEditar={() => abrir({ tipo: "editar", jogo: destaque })}

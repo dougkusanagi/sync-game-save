@@ -450,6 +450,56 @@ func mesmaInstalacao(g library.Game, pasta string) bool {
 	return dentro(g.Exe) || g.InstallDir != nil && dentro(*g.InstallDir)
 }
 
+// LojaSemVinculo é um jogo da biblioteca instalado por uma loja, mas que ainda abre pelo executável.
+type LojaSemVinculo struct {
+	ID   int64  `json:"id"`
+	Loja string `json:"loja"`
+	// IDNaLoja confirma, na hora de ligar, que o jogo é o mesmo.
+	IDNaLoja string `json:"id_na_loja"`
+}
+
+// LojasSemVinculo compara a biblioteca com as instalações da Steam e da Epic. Não usa a internet.
+func (App) LojasSemVinculo() ([]LojaSemVinculo, error) {
+	out := []LojaSemVinculo{}
+	lib, err := abrirBiblioteca()
+	if err != nil {
+		return out, err
+	}
+	defer lib.Close()
+	jogos, err := lib.List()
+	if err != nil {
+		return out, err
+	}
+	usados := map[string]bool{}
+	var soltos []library.Game
+	for _, g := range jogos {
+		if g.Store != nil {
+			usados[g.Store.Name+":"+g.Store.ID] = true
+		} else {
+			soltos = append(soltos, g)
+		}
+	}
+	if len(soltos) == 0 {
+		return out, nil
+	}
+	// Uma loja ausente ou ilegível só deixa de sugerir; a importação é que explica o erro.
+	var achados []lojas.Jogo
+	if raiz := raizSteam(); raiz != "" {
+		achados, _ = lojas.JogosSteam(raiz)
+	}
+	daEpic, _ := jogosEpic()
+	achados = append(achados, daEpic...)
+	for _, g := range soltos {
+		for _, a := range achados {
+			if !usados[a.Loja+":"+a.ID] && mesmaInstalacao(g, a.Pasta) {
+				out = append(out, LojaSemVinculo{g.ID, a.Loja, a.ID})
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
 // VincularLoja liga um jogo que já está na biblioteca à instalação da loja, e diz quem cuida do save.
 func (App) VincularLoja(id int64, loja library.Store) error {
 	if err := conferirLoja(&loja); err != nil {

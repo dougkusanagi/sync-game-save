@@ -339,3 +339,22 @@ func TestEpicNovaEAntigaJuntasSemRepetir(t *testing.T) {
 		t.Fatal(nomes)
 	}
 }
+
+func TestLojasSemVinculoSugereSoOQueFaltaLigar(t *testing.T) {
+	t.Setenv("SGS_DATA_DIR", t.TempDir())
+	_, pasta := steamDeTeste(t)
+	id, err := (App{}).AdicionarJogo(library.NewGame{Name: "Jogo à mão", Exe: filepath.Join(pasta, "jogo.exe")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := (App{}).LojasSemVinculo()
+	if err != nil || len(l) != 1 || l[0] != (LojaSemVinculo{id, "steam", "10"}) {
+		t.Fatal(l, err)
+	}
+	if err := (App{}).VincularLoja(id, library.Store{Name: "steam", ID: "10", Cloud: "loja"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := (App{}).LojasSemVinculo(); err != nil || len(l) != 0 {
+		t.Fatal("o jogo já está ligado", l, err)
+	}
+}

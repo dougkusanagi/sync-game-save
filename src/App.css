@@ -427,6 +427,25 @@ select:focus-visible {
   backdrop-filter: blur(var(--sgs-blur));
 }
 
+.faixa.com-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.faixa.com-acoes p {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+
+.faixa.com-acoes > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .grade {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(14rem, 40%)), 1fr));

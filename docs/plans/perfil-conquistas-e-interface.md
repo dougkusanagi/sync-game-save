@@ -13,7 +13,7 @@ Não perder conquistas nem dados do usuário e deixar a interface mais limpa. Te
 - [x] Ler os jogos do launcher novo da Epic (ADR 0017).
 - [x] Ligar à Epic os 9 jogos da biblioteca do Douglas.
 - [ ] Abrir um jogo pela Epic a partir do app e conferir: tempo de jogo, save e uma conquista registrada.
-- [ ] Avisar quando um jogo da biblioteca estiver instalado por uma loja e sem vínculo, com um botão para ligar.
+- [x] Avisar, na página do jogo, quando ele estiver instalado por uma loja e sem vínculo, com um botão para ligar.
 
 ### 2. Banco do perfil e junção entre PCs (ADR 0018)
 

@@ -45,7 +45,7 @@ Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instal
 - **A loja tem o save na nuvem dela:** a loja sincroniza. O app só guarda uma cópia depois de cada partida e nunca troca o save ao abrir. Vale também quando não dá para saber. Na Steam, a ficha pública do jogo na loja ajuda a decidir.
 - **A loja não tem:** o app sincroniza, como nos demais jogos.
 
-A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que já estava na biblioteca pode ser ligado à loja na mesma tela ([ADR 0014](docs/adr/0014-saves-de-jogos-de-lojas.md)).
+A escolha pode mudar em Editar jogo. Use a mesma em todos os PCs. Um jogo que já estava na biblioteca pode ser ligado à loja na mesma tela ou na página dele ([ADR 0014](docs/adr/0014-saves-de-jogos-de-lojas.md)).
 
 ### Limites conhecidos
 
