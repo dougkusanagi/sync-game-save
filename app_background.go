@@ -90,6 +90,7 @@ func iniciarTarefasEmSegundoPlano() {
 		}
 	}()
 	go vigiarPerfil()
+	go vigiarNuvem()
 	go func() {
 		for {
 			_ = atualizarConquistasEmSegundoPlano(achievements.NetHTTP{})

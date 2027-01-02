@@ -803,6 +803,7 @@ export default function App() {
         )}
         <AvisosDoApp
           partidas={estado.partidas_interrompidas ?? []}
+          nuvem={estado.alerta_nuvem ?? ""}
           jogos={jogos}
           onVer={verJogo}
           onDispensar={() => void api.dispensarPartidas().then(carregar, (err) => mostrar(textoDoErro(err), "danger"))}
@@ -944,6 +945,7 @@ export default function App() {
                       jogos={jogos}
                       estados={cards}
                       envio={envio}
+                      alerta={estado.alerta_nuvem ?? ""}
                       onEnviarTudo={() => void enviarTudo()}
                       onAbrir={(j) => {
                         fecharTodas();

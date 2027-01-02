@@ -12,13 +12,15 @@ type Props = {
   jogos: Game[];
   estados: Record<number, EstadoCard>;
   envio: Envio;
+  /** Por que os saves não estão saindo deste PC; vazio quando está tudo certo. */
+  alerta: string;
   onEnviarTudo: () => void;
   onAbrir: (j: Game) => void;
   onClose: () => void;
 };
 
 /** Parte do menu: envia os saves deste PC e mostra o estado de cada jogo, com os que pedem atenção primeiro. */
-export function Sincronizacao({ jogos, estados, envio, onEnviarTudo, onAbrir, onClose }: Props) {
+export function Sincronizacao({ jogos, estados, envio, alerta, onEnviarTudo, onAbrir, onClose }: Props) {
   const [avisos, setAvisos] = useState<{ quando: number; texto: string }[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
@@ -79,6 +81,7 @@ export function Sincronizacao({ jogos, estados, envio, onEnviarTudo, onAbrir, on
           ? "Nenhum jogo com caminho de save ainda."
           : "Envia os saves que mudaram neste PC. Os de outros PCs chegam ao abrir cada jogo. Se os dois lados mudaram, a escolha é sua."}
       </p>
+      {alerta && <p className="faixa">{alerta}</p>}
       {erro && (
         <p className="erro" role="alert">
           {erro}

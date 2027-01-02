@@ -30,7 +30,7 @@ Com o app aberto, mesmo só na bandeja, cada save é comparado com a pasta de si
 
 Quando o último save não chegou à pasta de sincronização, o jogo aparece como "Save não enviado" e o topo avisa quantos jogos precisam de atenção; o botão "Enviar agora" faz o envio sem abrir o jogo.
 
-Se o app ou o PC fechar durante uma partida, a abertura seguinte diz o que aconteceu com o save.
+O app também avisa quando o OneDrive, o Dropbox ou o Google Drive está fechado há pelo menos 20 minutos e, no OneDrive, quando os saves não saem deste PC. Se o app ou o PC fechar durante uma partida, a abertura seguinte diz o que aconteceu com o save ([ADR 0021](docs/adr/0021-espera-pela-loja-e-alerta-de-nuvem.md)).
 
 Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Em Versões, cada item mostra o tamanho, o tempo de jogo naquele momento e qual é igual ao save deste PC; uma versão guardada, com ou sem nome, fica fora desse limite ([ADR 0016](docs/adr/0016-notas-e-versoes-guardadas.md)). Todos os PCs precisam estar atualizados para respeitar as versões guardadas. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
 

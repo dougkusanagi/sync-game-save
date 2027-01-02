@@ -45,6 +45,8 @@ export type Estado = {
   perfil?: { pcs: string[]; problema: string };
   /** Partidas que o app não viu terminar, até o usuário dispensar o aviso. `quando` é o começo. */
   partidas_interrompidas?: PartidaInterrompida[];
+  /** Os saves guardados não estão saindo deste PC. Vazio quando está tudo certo. */
+  alerta_nuvem?: string;
 };
 
 export type PartidaInterrompida = { id: number; nome: string; quando: number };

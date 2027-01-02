@@ -213,6 +213,23 @@ teste("lojas: a página do jogo oferece ligar à loja que o instalou", async (pa
   await page.getByText("O jogo abre pela Steam.").waitFor();
 });
 
+teste("avisos: nuvem parada e partida interrompida aparecem uma por vez e podem ser dispensadas", async (page) => {
+  await page.goto(`${BASE}?cenario=avisos`);
+  await page.locator(".faixa", { hasText: "OneDrive não está aberto" }).getByRole("button", { name: "Entendi" }).click();
+  const partida = page.locator(".faixa", { hasText: "A partida de Rogue Legacy" });
+  await partida.getByText("já está guardado").waitFor();
+  await partida.getByRole("button", { name: "Entendi" }).click();
+  await partida.waitFor({ state: "detached" });
+  // O problema da nuvem continua à vista em Sincronização.
+  await page.keyboard.press("F1");
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: /^Sincronização/ }).click();
+  await page.locator(".menu-secao .faixa", { hasText: "OneDrive não está aberto" }).waitFor();
+  for (const width of [390, 1000]) {
+    await page.setViewportSize({ width, height: 810 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }
+});
+
 teste("lojas: sem Steam nem Epic, explica e permite voltar", async (page) => {
   const dlg = await abrirImportacao(page, "sem-lojas");
   await dlg.getByText("Não encontrei a Steam nem a Epic Games neste PC.").waitFor();

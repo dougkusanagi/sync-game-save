@@ -1,5 +1,5 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema | loja-espera | sem-vinculo
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema | avisos | loja-espera | sem-vinculo
 import type { Conquista, Conquistas, ConquistasHub, Game, ResumoConquistas, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
@@ -40,6 +40,7 @@ let estado: Estado = {
     problema: cenario === "perfil-problema" ? "Ainda não consegui ler os dados de outro PC. O serviço de nuvem pode estar baixando o arquivo; o app tenta de novo a cada minuto." : "",
   },
   partidas_interrompidas: cenario === "avisos" || cenario === "partida-interrompida" ? [{ id: 1, nome: "Rogue Legacy", quando: Math.floor(Date.now() / 1000) - 7200 }] : [],
+  alerta_nuvem: cenario === "avisos" ? "O OneDrive não está aberto neste PC. Os saves ficam guardados aqui, mas não chegam aos outros PCs. Abra o OneDrive para voltar a enviar." : "",
 };
 
 const temas: Tema[] = [

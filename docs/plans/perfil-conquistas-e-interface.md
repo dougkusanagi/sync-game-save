@@ -34,7 +34,7 @@ Não perder conquistas nem dados do usuário e deixar a interface mais limpa. Te
 
 - [ ] Sugerir o OneDrive quando a pasta dele existir no PC, no primeiro uso e em Configurações; as outras opções continuam iguais.
 - [ ] Ao apontar uma pasta que já tem dados, mostrar o que foi encontrado: PCs, jogos e tempo de jogo.
-- [ ] Avisar quando a pasta parecer parada, sem novidades de um PC há muito tempo.
+- [x] Avisar quando os saves não saem deste PC (ADR 0021). A falta de novidades de outro PC não gera aviso: ele pode só estar desligado.
 - [ ] Mostrar e permitir recuperar o valor anterior de um item trocado por outro PC (já fica em `itens_anteriores`).
 
 ### 5. Interface focada no jogo

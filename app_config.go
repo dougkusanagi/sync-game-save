@@ -30,6 +30,8 @@ type EstadoApp struct {
 	Perfil           EstadoPerfil `json:"perfil"`
 	// PartidasInterrompidas são as que o app não viu terminar, até o usuário dispensar o aviso.
 	PartidasInterrompidas []PartidaInterrompida `json:"partidas_interrompidas"`
+	// AlertaNuvem diz que os saves guardados não estão saindo deste PC; vazio quando está tudo certo.
+	AlertaNuvem string `json:"alerta_nuvem"`
 }
 
 type VerificacaoPasta struct {
@@ -112,6 +114,7 @@ func (App) Estado() (EstadoApp, error) {
 		return state, err
 	}
 	state.Perfil = estadoPerfil()
+	state.AlertaNuvem = envioNuvem.alertaAtual()
 	if state.PartidasInterrompidas, err = partidasInterrompidas(lib); err != nil {
 		return state, err
 	}
