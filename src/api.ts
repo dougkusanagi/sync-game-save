@@ -43,7 +43,11 @@ export type Estado = {
   abrir_em_tela_cheia: boolean;
   /** Dados iguais em todos os PCs, como o tempo de jogo. `pcs` começa por este; vazio até a primeira conferência. */
   perfil?: { pcs: string[]; problema: string };
+  /** Partidas que o app não viu terminar, até o usuário dispensar o aviso. `quando` é o começo. */
+  partidas_interrompidas?: PartidaInterrompida[];
 };
+
+export type PartidaInterrompida = { id: number; nome: string; quando: number };
 
 /** Jogo da biblioteca instalado por uma loja, mas que ainda abre direto pelo executável. */
 export type LojaSemVinculo = { id: number; loja: Loja["nome"]; id_na_loja: string };
@@ -217,6 +221,7 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       lojas_sem_vinculo: { metodo: "LojasSemVinculo", argumentos: [] },
       mostrar_loja: { metodo: "MostrarLoja", argumentos: [args?.id] },
       cancelar_espera: { metodo: "CancelarEspera", argumentos: [args?.id] },
+      dispensar_partidas: { metodo: "DispensarPartidas", argumentos: [] },
       primeiro_backup: { metodo: "PrimeiroBackup", argumentos: [args?.id] },
       sair_app: { metodo: "SairApp", argumentos: [] },
       abrir_pasta_de_logs: { metodo: "AbrirPastaDeLogs", argumentos: [] },
@@ -258,6 +263,7 @@ export const api = {
   lojasSemVinculo: () => call<LojaSemVinculo[]>("lojas_sem_vinculo"),
   mostrarLoja: (id: number) => call<void>("mostrar_loja", { id }),
   cancelarEspera: (id: number) => call<boolean>("cancelar_espera", { id }),
+  dispensarPartidas: () => call<void>("dispensar_partidas"),
   sairDoApp: () => call<void>("sair_app"),
   abrirPastaDeLogs: () => call<void>("abrir_pasta_de_logs"),
   avisos: () => call<{ quando: number; texto: string }[]>("avisos"),

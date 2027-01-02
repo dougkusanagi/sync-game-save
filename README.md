@@ -30,6 +30,8 @@ Com o app aberto, mesmo só na bandeja, cada save é comparado com a pasta de si
 
 Quando o último save não chegou à pasta de sincronização, o jogo aparece como "Save não enviado" e o topo avisa quantos jogos precisam de atenção; o botão "Enviar agora" faz o envio sem abrir o jogo.
 
+Se o app ou o PC fechar durante uma partida, a abertura seguinte diz o que aconteceu com o save.
+
 Por padrão, o app guarda todas as versões de cada save. Em Configurações, é possível manter só as 50, 20 ou 10 mais recentes por jogo ([ADR 0013](docs/adr/0013-limite-opcional-de-versoes.md)) e abrir o app junto com o sistema, só na bandeja. Em Versões, cada item mostra o tamanho, o tempo de jogo naquele momento e qual é igual ao save deste PC; uma versão guardada, com ou sem nome, fica fora desse limite ([ADR 0016](docs/adr/0016-notas-e-versoes-guardadas.md)). Todos os PCs precisam estar atualizados para respeitar as versões guardadas. Os backups locais, feitos antes de cada restauração, abrem pelo botão "Abrir backups deste PC", em Versões.
 
 O modo imersivo (F11, o menu do topo ou Start no controle) usa a tela cheia, esconde o cursor, traz o app de volta quando o jogo fecha e, depois de 90 segundos sem uso, deixa só a arte, o relógio e a música. Em Configurações, é possível abrir o app sempre em tela cheia. L3 no controle, ou `?` no teclado, mostra todos os comandos; nos campos de texto, o controle abre um teclado na tela.

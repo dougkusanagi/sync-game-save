@@ -39,6 +39,7 @@ let estado: Estado = {
     pcs: ["PC-SALA", "PC-QUARTO"],
     problema: cenario === "perfil-problema" ? "Ainda não consegui ler os dados de outro PC. O serviço de nuvem pode estar baixando o arquivo; o app tenta de novo a cada minuto." : "",
   },
+  partidas_interrompidas: cenario === "avisos" || cenario === "partida-interrompida" ? [{ id: 1, nome: "Rogue Legacy", quando: Math.floor(Date.now() / 1000) - 7200 }] : [],
 };
 
 const temas: Tema[] = [
@@ -403,6 +404,9 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
     case "cancelar_espera":
       cancelarEspera?.();
       return r(true);
+    case "dispensar_partidas":
+      estado = { ...estado, partidas_interrompidas: [] };
+      return r(undefined);
     case "primeiro_backup": {
       await espera(200);
       const g = jogos.find((j) => j.id === args.id);

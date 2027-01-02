@@ -26,6 +26,7 @@ import { Jogo } from "./screens/Jogo";
 import { Menu, type ItemDoMenu, type SecaoDoMenu } from "./screens/Menu";
 import { Sincronizacao, type Envio } from "./screens/Sincronizacao";
 import { Trofeus } from "./screens/Trofeus";
+import { AvisosDoApp } from "./screens/AvisosDoApp";
 import { NOME_LOJA } from "./lojas";
 import { EscolherOpcao, TecladoNaTela } from "./screens/Entrada";
 import { Comandos, Descanso, useDescanso } from "./screens/Imersivo";
@@ -800,6 +801,12 @@ export default function App() {
             Uma operação não terminou da última vez: {estado.operacoes_interrompidas.join(", ")}. Confira o save desse jogo em “Versões” antes de jogar.
           </p>
         )}
+        <AvisosDoApp
+          partidas={estado.partidas_interrompidas ?? []}
+          jogos={jogos}
+          onVer={verJogo}
+          onDispensar={() => void api.dispensarPartidas().then(carregar, (err) => mostrar(textoDoErro(err), "danger"))}
+        />
         {tela === "inicio" ? (
           <Inicio
             key={String(estado.steamgriddb_configurada)}

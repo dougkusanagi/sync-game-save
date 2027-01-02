@@ -109,6 +109,7 @@ func main() {
 
 	iniciarAtualizador(app)
 	iniciarControle(app, win)
+	separarPartidasInterrompidas(pastaDados())
 	iniciarTarefasEmSegundoPlano()
 
 	if err := app.Run(); err != nil {

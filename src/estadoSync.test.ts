@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Game } from "./api";
 import { caminhoLegivel } from "./caminhos";
-import { emConflito, infoSync, naoEnviado, precisaDeAtencao } from "./estadoSync";
+import { emConflito, infoSync, naoEnviado, precisaDeAtencao, saveDaPartidaInterrompida } from "./estadoSync";
 import { contagemDeArquivos, haQuanto } from "./format";
 
 const jogo = (extra: Partial<Game>): Game => ({ id: 1, name: "Jogo", exe: "", install_dir: null, catalog_id: null, save_paths: ["a"], base_digest: null, last_sync_at: 100, playtime_secs: 0, last_played_at: 90, ...extra });
@@ -13,6 +13,14 @@ describe("estado do save", () => {
     expect(infoSync(j, "loja_espera")).toMatchObject({ tom: "warn", rotulo: "A Steam precisa da sua resposta" });
     expect(infoSync(j, "loja_demora").tom).toBe("warn");
     expect(infoSync(j, "conferindo").rotulo).toBe("Conferindo o save…");
+  });
+  test("partida interrompida só promete o que o app conferiu", () => {
+    const com = (estado: "em_dia" | "enviar" | "conflito" | "indisponivel") => saveDaPartidaInterrompida({ save: { id: 1, estado, pc: "" } });
+    expect(com("em_dia")).toContain("já está guardado");
+    expect(com("enviar")).toContain("só neste PC");
+    expect(com("conflito")).toContain("saves diferentes");
+    for (const t of [com("indisponivel"), saveDaPartidaInterrompida()]) expect(t).toContain("não conseguiu confirmar");
+    expect(saveDaPartidaInterrompida({ loja: { nome: "epic", id: "a", nuvem: "loja" }, save: { id: 1, estado: "conflito", pc: "" } })).toBe("A Epic Games cuida do save deste jogo.");
   });
   test("jogar sem enviar o save deixa de aparecer como sincronizado", () => {
     const j = jogo({ last_played_at: 200 });

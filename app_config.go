@@ -28,6 +28,8 @@ type EstadoApp struct {
 	TelaCheia        bool         `json:"tela_cheia"`
 	AbrirEmTelaCheia bool         `json:"abrir_em_tela_cheia"`
 	Perfil           EstadoPerfil `json:"perfil"`
+	// PartidasInterrompidas são as que o app não viu terminar, até o usuário dispensar o aviso.
+	PartidasInterrompidas []PartidaInterrompida `json:"partidas_interrompidas"`
 }
 
 type VerificacaoPasta struct {
@@ -110,6 +112,9 @@ func (App) Estado() (EstadoApp, error) {
 		return state, err
 	}
 	state.Perfil = estadoPerfil()
+	if state.PartidasInterrompidas, err = partidasInterrompidas(lib); err != nil {
+		return state, err
+	}
 	state.OperacoesInterrompidas = []string{}
 	dirs, err := os.ReadDir(filepath.Join(pastaDados(), "state"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

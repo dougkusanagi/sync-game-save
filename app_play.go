@@ -180,7 +180,13 @@ func jogar(dados string, id int64, o OpcoesJogar, quiet, every time.Duration, em
 	}
 	defer fim()
 	registrar(dados, "INFO", "jogo %d: abrindo (sem sincronizar: %t)", id, o.SemSincronizar)
-	r, err := jogarInterno(dados, id, o, quiet, every, emit)
+	r, err := jogarInterno(dados, id, o, quiet, every, func(estado string) {
+		if estado == "jogando" {
+			marcarPartida(dados, id, true)
+		}
+		emit(estado)
+	})
+	marcarPartida(dados, id, false)
 	if errors.Is(err, core.ErrStoreCancelled) {
 		r, err = ResultadoJogar{Kind: "cancelled"}, nil
 	}

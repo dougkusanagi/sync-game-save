@@ -25,6 +25,22 @@ function infoEspera(loja: string, st: EstadoCard): InfoSync {
   return { tom: "info", icone: "gamepad", rotulo: `Abrindo pela ${loja}…`, detalhe: "Esperando o jogo aparecer." };
 }
 
+/** O que aconteceu com o save de uma partida que o app não viu terminar. */
+export function saveDaPartidaInterrompida(j?: Pick<Game, "loja" | "save">): string {
+  const estado = j?.save?.estado;
+  if (j?.loja && nuvemDaLoja(j) && estado !== "em_dia" && estado !== "enviar") return `A ${NOME_LOJA[j.loja.nome]} cuida do save deste jogo.`;
+  switch (estado) {
+    case "em_dia":
+      return "O save já está guardado na pasta de sincronização.";
+    case "enviar":
+      return "O save ainda está só neste PC. O app costuma enviá-lo sozinho em alguns minutos.";
+    case "conflito":
+      return "Este PC e a pasta de sincronização têm saves diferentes. Abra o jogo aqui no app para escolher qual manter.";
+    default:
+      return "O app não conseguiu confirmar o save. Confira as versões antes de jogar.";
+  }
+}
+
 /** O progresso mais novo só existe neste PC. Sem a comparação real, vale a data da última partida. */
 export function naoEnviado(j: Game): boolean {
   if (j.save_paths.length > 0 && j.last_sync_at !== null && j.save && j.save.estado !== "indisponivel") return j.save.estado === "enviar";
