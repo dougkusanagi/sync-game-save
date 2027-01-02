@@ -902,7 +902,7 @@ teste("sobre: mostra a versão e procura atualização", async (page) => {
   await peloMenu(page, "Configurações");
   await page.getByRole("dialog", { name: "Configurações" }).getByRole("button", { name: "Sobre" }).click();
   const dlg = page.getByRole("dialog", { name: "Sobre" });
-  await dlg.getByText(/Versão 2.10.1/).waitFor();
+  await dlg.getByText(/Versão 2.11.0/).waitFor();
   await dlg.getByText("Você está na versão mais recente.").waitFor();
   await dlg.getByRole("button", { name: "Abrir pasta dos registros" }).click();
   assert.equal(await dlg.getByRole("alert").count(), 0);
@@ -1044,11 +1044,11 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
     if (testePonte) chamadas.push(chamada);
     const metodo = chamada.args?.methodName;
     const resposta = metodo === "main.App.Estado" ? { pasta_sync: null, nome_pc: "PC", catalogo_pronto: false, operacoes_interrompidas: [], steam_configurada: false, steam_id: null, steamgriddb_configurada: false }
-      : metodo === "main.App.Sobre" ? { nome: "Sync Game Save", versao: "2.10.1", build: "abc1234 (2026-11-14)" }
+      : metodo === "main.App.Sobre" ? { nome: "Sync Game Save", versao: "2.11.0", build: "abc1234 (2026-11-14)" }
       : metodo === "main.App.AdicionarJogo" ? 42
-      : metodo === "main.App.VerificarAtualizacao" ? { versao: "2.10.2", atual: "2.10.1", notas: null }
+      : metodo === "main.App.VerificarAtualizacao" ? { versao: "2.11.1", atual: "2.11.0", notas: null }
       : metodo === "main.App.ListarJogos" ? (testePonte ? [{ id: 42, name: "Jogo", save_paths: [] }] : [])
-      : chamada.object === 0 ? "2.10.1" : "C:/Jogos/Teste";
+      : chamada.object === 0 ? "2.11.0" : "C:/Jogos/Teste";
     await route.fulfill({ json: resposta });
   });
   await page.goto(`${BASE}?cenario=jogos`);
@@ -1072,8 +1072,8 @@ teste("Wails usa estado real e encaminha diálogos, eventos e jogos", async (pag
   });
   assert.deepEqual(resultado.eventos, [[7, "jogando"]]);
   assert.equal(resultado.pasta, "C:/Jogos/Teste");
-  assert.deepEqual(resultado.atualizacao, { versao: "2.10.2", atual: "2.10.1", notas: null });
-  assert.deepEqual(resultado.sobre, { nome: "Sync Game Save", versao: "2.10.1", build: "abc1234 (2026-11-14)" });
+  assert.deepEqual(resultado.atualizacao, { versao: "2.11.1", atual: "2.11.0", notas: null });
+  assert.deepEqual(resultado.sobre, { nome: "Sync Game Save", versao: "2.11.0", build: "abc1234 (2026-11-14)" });
   assert.equal(resultado.id, 42);
   assert.equal(resultado.jogos[0].name, "Jogo");
   assert.equal(chamadas.length, 5);
