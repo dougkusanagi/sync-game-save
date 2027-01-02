@@ -20,6 +20,11 @@ func (e *StartError) Unwrap() error { return e.Err }
 // RunProcess abre o jogo e espera o processo, seus descendentes e o intervalo quieto.
 // tick renova a trava enquanto o jogo estiver aberto ou no intervalo de espera.
 func RunProcess(prog string, args []string, cwd string, quiet, every time.Duration, tick func()) (int, error) {
+	return RunProcessWatched(prog, args, cwd, quiet, every, tick, nil)
+}
+
+// RunProcessWatched também avisa por closed quando o jogo fecha, antes do fim do intervalo quieto.
+func RunProcessWatched(prog string, args []string, cwd string, quiet, every time.Duration, tick func(), closed func(bool)) (int, error) {
 	cmd := exec.Command(prog, args...)
 	dir := filepath.Dir(prog)
 	if dir == "." {
@@ -63,7 +68,7 @@ func RunProcess(prog string, args []string, cwd string, quiet, every time.Durati
 		}
 		return finished
 	}
-	if err := followProcesses(control, group, tracker, ended, quiet, every, tick); err != nil {
+	if err := followProcesses(control, group, tracker, ended, quiet, every, tick, closed); err != nil {
 		return 0, err
 	}
 	if exitErr != nil {
@@ -93,10 +98,20 @@ func trackStarted(pid uint32, dir string) *ProcessTracker {
 	return tracker
 }
 
+var (
+	// LongSession é a partida mínima para avisar logo do fechamento. Um jogo que fecha para ser reaberto
+	// pela loja faz isso no começo: nesse caso, só o intervalo quieto inteiro confirma o fim.
+	LongSession = time.Minute
+	closedAfter = 2 * time.Second
+)
+
 // followProcesses espera o fim dos processos do jogo e do intervalo quieto, e atende os pedidos de
-// parada. ended informa se o processo inicial já terminou.
-func followProcesses(control *stopControl, group *processJob, tracker *ProcessTracker, ended func() bool, quiet, every time.Duration, tick func()) error {
+// parada. ended informa se o processo inicial já terminou. closed recebe true quando uma partida longa
+// parece ter terminado e false se o jogo voltar antes do fim do intervalo quieto.
+func followProcesses(control *stopControl, group *processJob, tracker *ProcessTracker, ended func() bool, quiet, every time.Duration, tick func(), closed func(bool)) error {
 	var gone time.Time
+	begin := time.Now()
+	told := false
 	lastBeat := time.Now()
 	for {
 		now := time.Now()
@@ -119,12 +134,19 @@ func followProcesses(control *stopControl, group *processJob, tracker *ProcessTr
 			if control.takeForce() {
 				control.completeForce(group.forceStop(tracker, processes))
 			}
+			if told {
+				told = false
+				closed(false)
+			}
 			gone = time.Time{}
 		} else if gone.IsZero() {
 			control.finish()
 			gone = now
 		} else if now.Sub(gone) >= quiet {
 			return nil
+		} else if closed != nil && !told && gone.Sub(begin) >= LongSession && now.Sub(gone) >= closedAfter {
+			told = true
+			closed(true)
 		}
 		time.Sleep(200 * time.Millisecond)
 	}

@@ -21,13 +21,13 @@ func TestPastaAmplaNaoViraJogo(t *testing.T) {
 
 func TestLojaQueNaoAbreOJogoRespeitaOPrazo(t *testing.T) {
 	batidas := 0
-	_, err := RunStoreGame("chave", filepath.Join(t.TempDir(), "jogo"), func() error { return nil }, 500*time.Millisecond, 0, time.Millisecond, func() { batidas++ }, func() { t.Fatal("avisou que o jogo começou") })
+	_, err := RunStoreGame("chave", filepath.Join(t.TempDir(), "jogo"), func() error { return nil }, 500*time.Millisecond, 0, time.Millisecond, func() { batidas++ }, func() { t.Fatal("avisou que o jogo começou") }, nil)
 	var naoAbriu *StartError
 	if !errors.Is(err, ErrStoreTimeout) || !errors.As(err, &naoAbriu) || batidas == 0 || ProcessRunning("chave") {
 		t.Fatal(err, batidas)
 	}
 	falha := errors.New("sem launcher")
-	if _, err := RunStoreGame("chave", filepath.Join(t.TempDir(), "jogo"), func() error { return falha }, time.Minute, 0, time.Hour, nil, nil); !errors.Is(err, falha) || !errors.As(err, &naoAbriu) {
+	if _, err := RunStoreGame("chave", filepath.Join(t.TempDir(), "jogo"), func() error { return falha }, time.Minute, 0, time.Hour, nil, nil, nil); !errors.Is(err, falha) || !errors.As(err, &naoAbriu) {
 		t.Fatal(err)
 	}
 }

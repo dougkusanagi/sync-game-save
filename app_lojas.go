@@ -236,7 +236,7 @@ func jogoAberto(game library.Game) bool {
 }
 
 // abrirPelaLoja abre o jogo pelo launcher e espera ele fechar.
-func abrirPelaLoja(game library.Game, quiet, every time.Duration, beat, comecou func()) (time.Duration, error) {
+func abrirPelaLoja(game library.Game, quiet, every time.Duration, beat, comecou func(), fechou func(bool)) (time.Duration, error) {
 	loja := nomesDasLojas[game.Store.Name]
 	if game.InstallDir == nil {
 		return 0, &core.StartError{Prog: game.Exe, Err: errors.New("o jogo não tem pasta de instalação")}
@@ -244,7 +244,7 @@ func abrirPelaLoja(game library.Game, quiet, every time.Duration, beat, comecou 
 	if info, err := os.Stat(*game.InstallDir); err != nil || !info.IsDir() {
 		return 0, fmt.Errorf("O jogo não está instalado neste PC. Instale-o pela %s e tente de novo.%w", loja, silencioso{game.Exe})
 	}
-	tempo, err := core.RunStoreGame(game.Exe, *game.InstallDir, func() error { return abrirEndereco(enderecoDaLoja(*game.Store)) }, prazoDaLoja, quiet, every, beat, comecou)
+	tempo, err := core.RunStoreGame(game.Exe, *game.InstallDir, func() error { return abrirEndereco(enderecoDaLoja(*game.Store)) }, prazoDaLoja, quiet, every, beat, comecou, fechou)
 	if errors.Is(err, core.ErrStoreTimeout) {
 		return 0, fmt.Errorf("O jogo não abriu pela %s em %d minutos. Veja se ela está pedindo login, atualizando o jogo ou mostrando um aviso, e tente de novo. O save não foi alterado.%w", loja, int(prazoDaLoja.Minutes()), silencioso{game.Exe})
 	}

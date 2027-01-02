@@ -2,13 +2,14 @@ import type { Game, ResultadoPrimeiroBackup } from "./api";
 import { haQuanto } from "./format";
 import { NOME_LOJA, nuvemDaLoja } from "./lojas";
 
-export type EstadoCard = "sincronizando" | "jogando" | "salvando" | "ocupado" | undefined;
+export type EstadoCard = "sincronizando" | "jogando" | "conferindo" | "salvando" | "ocupado" | undefined;
 export type Tom = "ok" | "info" | "warn" | "danger" | "dim";
 export type InfoSync = { tom: Tom; icone: string; rotulo: string; detalhe: string };
 
 const andamento: Record<string, string> = {
   sincronizando: "Sincronizando…",
   jogando: "Jogando",
+  conferindo: "Conferindo o save…",
   salvando: "Enviando o save…",
   ocupado: "Aguarde…",
 };

@@ -64,12 +64,21 @@ func (App) Jogar(id int64, opcoes *OpcoesJogar) (ResultadoJogar, error) {
 	if opcoes != nil {
 		o = *opcoes
 	}
-	voltar := sync.OnceFunc(func() { trazerDeVolta(abrePelaLoja(id)) })
-	jogou := false
+	pelaLoja := abrePelaLoja(id)
+	jogou, voltou := false, false
+	voltar := func() {
+		if !voltou {
+			voltou = true
+			trazerDeVolta(pelaLoja)
+		}
+	}
 	emit := func(estado string) {
 		emitirEstado(JogoEstado{ID: id, Estado: estado})
-		jogou = jogou || estado == "jogando"
-		if estado == "salvando" {
+		switch estado {
+		case "jogando":
+			// O jogo pode ter voltado depois de parecer fechado: o app volta de novo quando ele fechar.
+			jogou, voltou = true, false
+		case "conferindo", "salvando":
 			voltar()
 		}
 	}
@@ -270,13 +279,20 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		var tempo time.Duration
 		var err error
 		abriu := true
+		fechou := func(fechado bool) {
+			if fechado {
+				emit("conferindo")
+			} else {
+				emit("jogando")
+			}
+		}
 		if game.Store != nil {
 			abriu = false
-			tempo, err = abrirPelaLoja(game, quiet, every, beat, func() { abriu = true; emit("jogando") })
+			tempo, err = abrirPelaLoja(game, quiet, every, beat, func() { abriu = true; emit("jogando") }, fechou)
 		} else {
 			emit("jogando")
 			inicio := time.Now()
-			code, err = core.RunProcess(game.Exe, nil, "", quiet, every, beat)
+			code, err = core.RunProcessWatched(game.Exe, nil, "", quiet, every, beat, fechou)
 			// O tempo conta mesmo se o jogo caiu; a espera final por processos restantes não entra.
 			tempo = time.Since(inicio) - quiet
 		}

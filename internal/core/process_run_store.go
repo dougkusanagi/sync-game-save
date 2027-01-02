@@ -12,8 +12,8 @@ var ErrStoreTimeout = errors.New("a loja não abriu o jogo no tempo esperado")
 
 // RunStoreGame pede à loja que abra o jogo e o acompanha pela pasta de instalação: quem cria o
 // processo é a loja, não este app. key identifica o jogo para Parar e Voltar ao jogo.
-// Devolve quanto tempo o jogo ficou aberto. started é chamada quando o jogo aparece.
-func RunStoreGame(key, dir string, launch func() error, startTimeout, quiet, every time.Duration, tick, started func()) (time.Duration, error) {
+// Devolve quanto tempo o jogo ficou aberto. started é chamada quando o jogo aparece; closed segue RunProcessWatched.
+func RunStoreGame(key, dir string, launch func() error, startTimeout, quiet, every time.Duration, tick, started func(), closed func(bool)) (time.Duration, error) {
 	tracker := newDirTracker(dir)
 	if tracker == nil {
 		return 0, &StartError{key, errors.New("a pasta do jogo é ampla demais para ser acompanhada")}
@@ -52,7 +52,7 @@ func RunStoreGame(key, dir string, launch func() error, startTimeout, quiet, eve
 	if started != nil {
 		started()
 	}
-	if err := followProcesses(control, group, tracker, func() bool { return true }, quiet, every, tick); err != nil {
+	if err := followProcesses(control, group, tracker, func() bool { return true }, quiet, every, tick, closed); err != nil {
 		return 0, err
 	}
 	return max(0, time.Since(begin)-quiet), nil
