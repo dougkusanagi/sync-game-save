@@ -2,7 +2,7 @@ import type { Game, ResultadoPrimeiroBackup } from "./api";
 import { haQuanto } from "./format";
 import { NOME_LOJA, nuvemDaLoja } from "./lojas";
 
-export type EstadoCard = "sincronizando" | "jogando" | "conferindo" | "salvando" | "ocupado" | undefined;
+export type EstadoCard = "sincronizando" | "abrindo" | "loja_espera" | "loja_demora" | "jogando" | "conferindo" | "salvando" | "ocupado" | undefined;
 export type Tom = "ok" | "info" | "warn" | "danger" | "dim";
 export type InfoSync = { tom: Tom; icone: string; rotulo: string; detalhe: string };
 
@@ -13,6 +13,17 @@ const andamento: Record<string, string> = {
   salvando: "Enviando o save…",
   ocupado: "Aguarde…",
 };
+
+/** O jogo foi pedido à loja e ainda não apareceu. */
+export function esperandoLoja(st?: EstadoCard): boolean {
+  return st === "abrindo" || st === "loja_espera" || st === "loja_demora";
+}
+
+function infoEspera(loja: string, st: EstadoCard): InfoSync {
+  if (st === "loja_espera") return { tom: "warn", icone: "alert", rotulo: `A ${loja} precisa da sua resposta`, detalhe: "O jogo só abre depois que você responder." };
+  if (st === "loja_demora") return { tom: "warn", icone: "alert", rotulo: "O jogo está demorando para abrir", detalhe: `Veja se a ${loja} está atualizando o jogo, pedindo login ou mostrando um aviso.` };
+  return { tom: "info", icone: "gamepad", rotulo: `Abrindo pela ${loja}…`, detalhe: "Esperando o jogo aparecer." };
+}
 
 /** O progresso mais novo só existe neste PC. Sem a comparação real, vale a data da última partida. */
 export function naoEnviado(j: Game): boolean {
@@ -34,6 +45,7 @@ export function precisaDeAtencao(j: Game): boolean {
 
 /** Estado do save do jogo, em texto curto e em detalhe. */
 export function infoSync(j: Game, st?: EstadoCard): InfoSync {
+  if (j.loja && esperandoLoja(st)) return infoEspera(NOME_LOJA[j.loja.nome], st);
   if (st) return { tom: "info", icone: st === "jogando" ? "gamepad" : "cloudSync", rotulo: andamento[st], detalhe: st === "jogando" ? "O save é enviado quando você fechar o jogo. Deixe o app aberto." : "Não feche o app enquanto isso acontece." };
   if (j.loja && nuvemDaLoja(j) && !naoEnviado(j)) {
     const nome = NOME_LOJA[j.loja.nome];

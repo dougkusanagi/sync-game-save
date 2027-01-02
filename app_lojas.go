@@ -24,16 +24,23 @@ var prazoDaLoja = 5 * time.Minute
 
 // abrirEndereco entrega um endereço steam:// ou com.epicgames.launcher:// ao sistema. Os testes trocam.
 var abrirEndereco = func(endereco string) error {
-	var cmd *exec.Cmd
 	if steam := programaDaSteam(); steam != "" && strings.HasPrefix(endereco, "steam://") {
 		// Pelo sistema, uma Steam fechada abriria a janela dela por cima do app. Com -silent, ela vai para a bandeja.
-		cmd = exec.Command(steam, "-silent", endereco)
+		cmd := exec.Command(steam, "-silent", endereco)
 		cmd.Dir = filepath.Dir(steam)
-	} else if runtime.GOOS == "windows" {
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", endereco)
-	} else {
-		cmd = exec.Command("xdg-open", endereco)
+		return iniciar(cmd)
 	}
+	return abrirPeloSistema(endereco)
+}
+
+func abrirPeloSistema(endereco string) error {
+	if runtime.GOOS == "windows" {
+		return iniciar(exec.Command("rundll32", "url.dll,FileProtocolHandler", endereco))
+	}
+	return iniciar(exec.Command("xdg-open", endereco))
+}
+
+func iniciar(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -235,8 +242,8 @@ func jogoAberto(game library.Game) bool {
 	return game.Store != nil && game.InstallDir != nil && core.DirRunning(*game.InstallDir)
 }
 
-// abrirPelaLoja abre o jogo pelo launcher e espera ele fechar.
-func abrirPelaLoja(game library.Game, quiet, every time.Duration, beat, comecou func(), fechou func(bool)) (time.Duration, error) {
+// abrirPelaLoja abre o jogo pelo launcher e espera ele fechar. emit recebe o andamento até o jogo aparecer.
+func abrirPelaLoja(game library.Game, quiet, every time.Duration, beat, comecou func(), fechou func(bool), emit func(string)) (time.Duration, error) {
 	loja := nomesDasLojas[game.Store.Name]
 	if game.InstallDir == nil {
 		return 0, &core.StartError{Prog: game.Exe, Err: errors.New("o jogo não tem pasta de instalação")}
@@ -244,7 +251,17 @@ func abrirPelaLoja(game library.Game, quiet, every time.Duration, beat, comecou 
 	if info, err := os.Stat(*game.InstallDir); err != nil || !info.IsDir() {
 		return 0, fmt.Errorf("O jogo não está instalado neste PC. Instale-o pela %s e tente de novo.%w", loja, silencioso{game.Exe})
 	}
-	tempo, err := core.RunStoreGame(game.Exe, *game.InstallDir, func() error { return abrirEndereco(enderecoDaLoja(*game.Store)) }, prazoDaLoja, quiet, every, beat, comecou, fechou)
+	cancelar, fim := esperarLoja(game.ID)
+	defer fim()
+	emit("abrindo")
+	tempo, err := core.RunStoreGame(core.StoreGame{
+		Key: game.Exe, Dir: *game.InstallDir, Launch: func() error { return abrirEndereco(enderecoDaLoja(*game.Store)) },
+		StartTimeout: prazoDaLoja, Quiet: quiet, Every: every, Tick: beat, Started: comecou, Closed: fechou,
+		Waiting: avisarEspera(*game.Store, emit), Cancel: cancelar,
+	})
+	if errors.Is(err, core.ErrStoreCancelled) {
+		return 0, err
+	}
 	if errors.Is(err, core.ErrStoreTimeout) {
 		return 0, fmt.Errorf("O jogo não abriu pela %s em %d minutos. Veja se ela está pedindo login, atualizando o jogo ou mostrando um aviso, e tente de novo. O save não foi alterado.%w", loja, int(prazoDaLoja.Minutes()), silencioso{game.Exe})
 	}

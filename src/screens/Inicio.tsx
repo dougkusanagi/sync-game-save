@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Conquista, Game, ResumoConquistas } from "../api";
 import { progressoDe } from "../conquistas";
-import { emConflito, infoSync, type EstadoCard } from "../estadoSync";
+import { emConflito, esperandoLoja, infoSync, type EstadoCard } from "../estadoSync";
 import { duracao, haQuanto } from "../format";
+import { NOME_LOJA } from "../lojas";
 import { useTomDoLogo } from "../Fundo";
 import { Atalho } from "../Atalho";
 import { Icone } from "../Icone";
@@ -93,7 +94,7 @@ export function EstadoDoSave({ jogo, st, onEnviar, onEscolherSave }: { jogo: Gam
           <span className="hero-status-detail">{s.detalhe}</span>
         </span>
       </div>
-      {!st && emConflito(jogo) ? (
+      {st ? null : emConflito(jogo) ? (
         <button className="btn fraco btn-pequeno" data-f onClick={onEscolherSave}>
           Escolher save
         </button>
@@ -109,7 +110,14 @@ export function EstadoDoSave({ jogo, st, onEnviar, onEscolherSave }: { jogo: Gam
 }
 
 /** O atalho só aparece quando confirmar abriria mesmo o jogo (ver .btn-play .glyph). */
-export function BotaoJogar({ st, tecla, onJogar, onParar }: { st?: EstadoCard; tecla: string; onJogar: () => void; onParar: () => void }) {
+export function BotaoJogar({ jogo, st, tecla, onJogar, onParar }: { jogo: Game; st?: EstadoCard; tecla: string; onJogar: () => void; onParar: () => void }) {
+  if (jogo.loja && esperandoLoja(st))
+    return (
+      <button className="btn btn-play" data-f onClick={onParar}>
+        <Icone nome="clock" />
+        <span>Esperando a {NOME_LOJA[jogo.loja.nome]}</span>
+      </button>
+    );
   return st === "jogando" ? (
     <button className="btn btn-play" data-f onClick={onParar} title="Fecha o jogo e sincroniza o save">
       <Icone nome="stop" />
@@ -141,7 +149,7 @@ function Heroi({ jogo, st, resumo, extra, teclas, ...a }: { jogo: Game; teclas: 
       <DadosDoJogo jogo={jogo} st={st} extra={extra} />
       <EstadoDoSave jogo={jogo} st={st} onEnviar={() => a.onEnviar(jogo)} onEscolherSave={() => a.onEscolherSave(jogo)} />
       <div className="hero-actions" data-group="hero-actions">
-        <BotaoJogar st={st} tecla={teclas.confirm} onJogar={() => a.onJogar(jogo)} onParar={() => a.onParar(jogo)} />
+        <BotaoJogar jogo={jogo} st={st} tecla={teclas.confirm} onJogar={() => a.onJogar(jogo)} onParar={() => a.onParar(jogo)} />
         <button className="btn btn-glass" data-f onClick={() => a.onDetalhes(jogo)}>
           <span>Detalhes</span>
           <Atalho tecla={teclas.options} mudo />

@@ -167,6 +167,43 @@ teste("lojas: jogo na nuvem da Steam aparece em dia e a escolha pode mudar em Ed
   await page.locator(".hero").getByText("Sincronizado", { exact: true }).waitFor();
 });
 
+async function jogarHades(page) {
+  await page.goto(`${BASE}?cenario=loja-espera`);
+  await destacar(page, /^Hades/);
+  await page.locator(".hero .btn-play").click();
+  const dialogo = page.getByRole("dialog", { name: "A Steam precisa da sua resposta" });
+  await dialogo.waitFor();
+  return dialogo;
+}
+
+teste("lojas: avisa quando a Steam espera resposta, mostra a loja e some quando o jogo abre", async (page) => {
+  const dialogo = await jogarHades(page);
+  await dialogo.getByRole("button", { name: "Ver a Steam" }).click();
+  await page.waitForFunction(() => window.__lojaVista);
+  // Fechado, o aviso continua no jogo e o botão abre o diálogo de novo.
+  await page.keyboard.press("Escape");
+  await dialogo.waitFor({ state: "detached" });
+  await page.locator(".hero-sync", { hasText: "A Steam precisa da sua resposta" }).waitFor();
+  await page.getByRole("button", { name: "Esperando a Steam" }).click();
+  await dialogo.waitFor();
+  const avisar = (evento) => page.evaluate((e) => window.dispatchEvent(new CustomEvent(e)), evento);
+  await avisar("sgs:loja-respondida");
+  await dialogo.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Parar jogo" }).waitFor();
+  await avisar("sgs:jogo-fechou");
+  await page.locator(".hero-sync", { hasText: "Conferindo o save" }).waitFor();
+  await avisar("sgs:save-conferido");
+  await page.locator(".hero").getByRole("button", { name: /^Jogar/ }).waitFor();
+});
+
+teste("lojas: parar de esperar libera o jogo sem mostrar erro", async (page) => {
+  const dialogo = await jogarHades(page);
+  await dialogo.getByRole("button", { name: "Parar de esperar" }).click();
+  await dialogo.waitFor({ state: "detached" });
+  await page.locator(".toast.ok", { hasText: "parou de esperar" }).waitFor();
+  await page.locator(".hero").getByRole("button", { name: /^Jogar/ }).waitFor();
+});
+
 teste("lojas: a página do jogo oferece ligar à loja que o instalou", async (page) => {
   await page.goto(`${BASE}?cenario=sem-vinculo`);
   await abrirPagina(page, /^Rogue Legacy/);

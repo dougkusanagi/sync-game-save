@@ -1,8 +1,9 @@
 // Dados simulados para rodar a interface no navegador (testes E2E e capturas de tela).
-// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema | sem-vinculo
+// Cenário pela URL: ?cenario=primeiro-uso | vazio | jogos (padrão) | pendente | conflito | save-sumiu | lojas | perfil-problema | loja-espera | sem-vinculo
 import type { Conquista, Conquistas, ConquistasHub, Game, ResumoConquistas, Estado, EstadoSave, JogoDaLoja, JogosDasLojas, Loja, MarcoHub, Reconhecimento, Tema, VersaoSave } from "./api";
 
 const cenario = new URLSearchParams(location.search).get("cenario") ?? "jogos";
+let cancelarEspera: (() => void) | undefined;
 let terminarJogo: (() => void) | undefined;
 let backupLiberado = false;
 
@@ -234,7 +235,7 @@ let jogos: Game[] =
         jogo(4, "SupercalifragilisticexpialidocioustextWithoutSpacesAtAllJustToBreakTheLayout", { playtime_secs: 59 }),
       ];
 
-if (cenario === "lojas" || cenario === "plataformas") jogos = [...jogos, jogo(5, "Hades", { loja: { nome: "steam", id: "1145360", nuvem: "loja" } })];
+if (cenario === "lojas" || cenario === "plataformas" || cenario === "loja-espera") jogos = [...jogos, jogo(5, "Hades", { loja: { nome: "steam", id: "1145360", nuvem: "loja" } })];
 if (cenario === "plataformas") jogos = [...jogos, jogo(6, "Control", { loja: { nome: "epic", id: "control", nuvem: "app" } })];
 
 const daLoja = (nome: Loja["nome"], id: string, name: string, nuvem: JogoDaLoja["nuvem"], extra: Partial<JogoDaLoja> & { saves?: string[]; semCatalogo?: boolean } = {}): JogoDaLoja => {
@@ -396,6 +397,12 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
       return r(undefined);
     case "lojas_sem_vinculo":
       return r(cenario === "sem-vinculo" ? jogos.filter((j) => j.id === 1 && !j.loja).map((j) => ({ id: j.id, loja: "steam", id_na_loja: "241600" })) : []);
+    case "mostrar_loja":
+      (window as { __lojaVista?: boolean }).__lojaVista = true;
+      return r(undefined);
+    case "cancelar_espera":
+      cancelarEspera?.();
+      return r(true);
     case "primeiro_backup": {
       await espera(200);
       const g = jogos.find((j) => j.id === args.id);
@@ -440,7 +447,20 @@ export async function mock<T>(cmd: string, args: Record<string, unknown> = {}): 
         });
       }
       if (args.id === 2 && !o.forcar) return r({ kind: "locked", pc: "PC-QUARTO" });
-      if (cenario === "parada") {
+      if (cenario === "loja-espera") {
+        const mudar = (st: string) => window.dispatchEvent(new CustomEvent("sgs:mock-jogo", { detail: { id: args.id, estado: st } }));
+        mudar("abrindo");
+        const cancelou = new Promise<boolean>((resolve) => { cancelarEspera = () => resolve(true); });
+        await espera(900);
+        mudar("loja_espera");
+        // Os testes avançam com estes eventos: por tempo, uma máquina ocupada perderia o estado.
+        const evento = (nome: string) => new Promise<boolean>((resolve) => window.addEventListener(nome, () => resolve(false), { once: true }));
+        if (await Promise.race([cancelou, evento("sgs:loja-respondida")])) return r({ kind: "cancelled" });
+        mudar("jogando");
+        await evento("sgs:jogo-fechou");
+        mudar("conferindo");
+        await evento("sgs:save-conferido");
+      } else if (cenario === "parada") {
         window.dispatchEvent(new CustomEvent("sgs:mock-jogo", { detail: { id: args.id, estado: "jogando" } }));
         await new Promise<void>((resolve) => { terminarJogo = resolve; });
       } else await espera(600);

@@ -223,7 +223,7 @@ func TestNuvemDaLojaNuncaTemOSaveTrocadoPeloApp(t *testing.T) {
 	if visto != "progresso daqui" {
 		t.Fatal("o app trocou o save antes de a loja abrir o jogo:", visto)
 	}
-	if strings.Join(c.estados, ",") != "sincronizando,jogando,salvando" {
+	if strings.Join(c.estados, ",") != "sincronizando,abrindo,jogando,salvando" {
 		t.Fatal(c.estados)
 	}
 	versoes, _ := (App{}).Versoes(c.id)

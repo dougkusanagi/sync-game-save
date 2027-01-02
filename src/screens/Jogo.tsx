@@ -171,7 +171,7 @@ export function Jogo({ jogo, st, revisao, lojaSemVinculo, onLigar, tecla, onVolt
           <DadosDoJogo jogo={jogo} st={st} />
           <EstadoDoSave jogo={jogo} st={st} onEnviar={onEnviar} onEscolherSave={onEscolherSave} />
         </div>
-        <BotaoJogar st={st} tecla={tecla} onJogar={onJogar} onParar={onParar} />
+        <BotaoJogar jogo={jogo} st={st} tecla={tecla} onJogar={onJogar} onParar={onParar} />
       </header>
       {lojaSemVinculo && <LigarALoja loja={lojaSemVinculo} ocupado={!!st} onLigar={onLigar} />}
 

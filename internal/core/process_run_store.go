@@ -10,11 +10,31 @@ import (
 // ErrStoreTimeout: a loja recebeu o pedido, mas nenhum processo do jogo apareceu no prazo.
 var ErrStoreTimeout = errors.New("a loja não abriu o jogo no tempo esperado")
 
+// ErrStoreCancelled: o usuário desistiu de esperar a loja abrir o jogo.
+var ErrStoreCancelled = errors.New("a espera pelo jogo foi cancelada")
+
+// StoreGame descreve um jogo aberto por uma loja e o que avisar durante a espera e a partida.
+type StoreGame struct {
+	// Key identifica o jogo para Parar e Voltar ao jogo; Dir é a pasta de instalação.
+	Key, Dir string
+	Launch   func() error
+	// StartTimeout é quanto esperar pelo jogo; Quiet, a espera depois que ele fecha; Every, o intervalo de Tick.
+	StartTimeout, Quiet, Every time.Duration
+	Tick                       func()
+	// Waiting é chamada cerca de uma vez por segundo até o jogo aparecer.
+	Waiting func(time.Duration)
+	Started func()
+	// Closed segue a mesma regra de RunProcessWatched.
+	Closed func(bool)
+	// Cancel, quando fechado, encerra a espera pelo jogo. Depois que ele abre, não faz nada.
+	Cancel <-chan struct{}
+}
+
 // RunStoreGame pede à loja que abra o jogo e o acompanha pela pasta de instalação: quem cria o
-// processo é a loja, não este app. key identifica o jogo para Parar e Voltar ao jogo.
-// Devolve quanto tempo o jogo ficou aberto. started é chamada quando o jogo aparece; closed segue RunProcessWatched.
-func RunStoreGame(key, dir string, launch func() error, startTimeout, quiet, every time.Duration, tick, started func(), closed func(bool)) (time.Duration, error) {
-	tracker := newDirTracker(dir)
+// processo é a loja, não este app. Devolve quanto tempo o jogo ficou aberto.
+func RunStoreGame(g StoreGame) (time.Duration, error) {
+	key := g.Key
+	tracker := newDirTracker(g.Dir)
 	if tracker == nil {
 		return 0, &StartError{key, errors.New("a pasta do jogo é ampla demais para ser acompanhada")}
 	}
@@ -26,11 +46,11 @@ func RunStoreGame(key, dir string, launch func() error, startTimeout, quiet, eve
 	defer group.close()
 	control := &stopControl{}
 	defer registerProcess(key, control)()
-	if err := launch(); err != nil {
+	if err := g.Launch(); err != nil {
 		return 0, &StartError{key, err}
 	}
-	limit := time.Now().Add(startTimeout)
-	lastBeat := time.Now()
+	asked := time.Now()
+	lastBeat, lastWait := asked, asked
 	for {
 		processes, err := ListProcesses()
 		if err != nil {
@@ -39,23 +59,31 @@ func RunStoreGame(key, dir string, launch func() error, startTimeout, quiet, eve
 		if tracker.Refresh(processes) {
 			break
 		}
-		if time.Now().After(limit) {
+		if time.Since(asked) > g.StartTimeout {
 			return 0, &StartError{key, ErrStoreTimeout}
 		}
-		if tick != nil && time.Since(lastBeat) >= every {
-			tick()
+		if g.Waiting != nil && time.Since(lastWait) >= time.Second {
+			lastWait = time.Now()
+			g.Waiting(time.Since(asked))
+		}
+		if g.Tick != nil && time.Since(lastBeat) >= g.Every {
+			g.Tick()
 			lastBeat = time.Now()
 		}
-		time.Sleep(200 * time.Millisecond)
+		select {
+		case <-g.Cancel:
+			return 0, &StartError{key, ErrStoreCancelled}
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 	begin := time.Now()
-	if started != nil {
-		started()
+	if g.Started != nil {
+		g.Started()
 	}
-	if err := followProcesses(control, group, tracker, func() bool { return true }, quiet, every, tick, closed); err != nil {
+	if err := followProcesses(control, group, tracker, func() bool { return true }, g.Quiet, g.Every, g.Tick, g.Closed); err != nil {
 		return 0, err
 	}
-	return max(0, time.Since(begin)-quiet), nil
+	return max(0, time.Since(begin)-g.Quiet), nil
 }
 
 // newDirTracker acompanha só os processos de uma pasta. Devolve nil se a pasta for ampla demais.

@@ -153,6 +153,8 @@ export type VersaoSave = { id: string; arquivos: number; bytes: number; nome: st
 export type ResultadoJogar =
   | { kind: "conflict"; local?: ResumoLadoConflito; cloud?: ResumoLadoConflito }
   | { kind: "locked"; pc: string }
+  /** O usuário desistiu de esperar a loja abrir o jogo. */
+  | { kind: "cancelled" }
   /** Com `local` e `cloud`, outro PC enviou um save durante a partida e falta escolher. */
   | { kind: "finished"; exit_code: number; synced: boolean; notice: string; local?: ResumoLadoConflito; cloud?: ResumoLadoConflito };
 
@@ -213,6 +215,8 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
       jogos_das_lojas: { metodo: "JogosDasLojas", argumentos: [] },
       vincular_loja: { metodo: "VincularLoja", argumentos: [args?.id, args?.loja] },
       lojas_sem_vinculo: { metodo: "LojasSemVinculo", argumentos: [] },
+      mostrar_loja: { metodo: "MostrarLoja", argumentos: [args?.id] },
+      cancelar_espera: { metodo: "CancelarEspera", argumentos: [args?.id] },
       primeiro_backup: { metodo: "PrimeiroBackup", argumentos: [args?.id] },
       sair_app: { metodo: "SairApp", argumentos: [] },
       abrir_pasta_de_logs: { metodo: "AbrirPastaDeLogs", argumentos: [] },
@@ -252,6 +256,8 @@ export const api = {
   jogosDasLojas: () => call<JogosDasLojas>("jogos_das_lojas"),
   vincularLoja: (id: number, loja: Loja) => call<void>("vincular_loja", { id, loja }),
   lojasSemVinculo: () => call<LojaSemVinculo[]>("lojas_sem_vinculo"),
+  mostrarLoja: (id: number) => call<void>("mostrar_loja", { id }),
+  cancelarEspera: (id: number) => call<boolean>("cancelar_espera", { id }),
   sairDoApp: () => call<void>("sair_app"),
   abrirPastaDeLogs: () => call<void>("abrir_pasta_de_logs"),
   avisos: () => call<{ quando: number; texto: string }[]>("avisos"),

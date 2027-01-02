@@ -17,6 +17,7 @@ import {
   type VersaoSave,
 } from "../api";
 import { contagemDeArquivos, dataHoraLegivel, duracao, tamanhoLegivel, versaoLegivel, haQuanto } from "../format";
+import { infoSync, type EstadoCard } from "../estadoSync";
 import { NOME_LOJA, nuvemDaLoja } from "../lojas";
 import { som, type ConfigSom } from "../som";
 import { EscolhaDaNuvem } from "./ImportarLojas";
@@ -49,6 +50,44 @@ export function PararJogo({ jogo, onClose }: { jogo: Game; onClose: () => void }
       {estado === "fechado" && <><p role="status">O pedido foi concluído. A sincronização começa depois que o jogo terminar de fechar.</p><button className="btn" data-f onClick={onClose}>Entendi</button></>}
       {estado === "ausente" && <><p role="status">O jogo não está sendo acompanhado. Se ele ainda estiver aberto, feche-o pelo próprio jogo.</p><button className="btn" data-f onClick={onClose}>Entendi</button></>}
       {estado === "erro" && <><p role="alert">{erro}</p><button className="btn" data-f onClick={onClose}>Fechar</button></>}
+    </Dialog>
+  );
+}
+
+/** Enquanto a loja não abre o jogo: ver o que ela está pedindo ou parar de esperar. */
+export function EsperaLoja({ jogo, st, onClose }: { jogo: Game; st?: EstadoCard; onClose: () => void }) {
+  const [erro, setErro] = useState("");
+  const [cancelando, setCancelando] = useState(false);
+  const loja = NOME_LOJA[jogo.loja?.nome ?? "steam"];
+  const s = infoSync(jogo, st);
+  const texto =
+    st === "loja_espera"
+      ? `A ${loja} fez uma pergunta e só abre o jogo depois da sua resposta. Pode ser um aviso sobre o save na nuvem, uma atualização ou um termo de uso.`
+      : st === "loja_demora"
+        ? `O jogo ainda não abriu. A ${loja} pode estar atualizando o jogo, pedindo login ou mostrando um aviso.`
+        : `O app pediu o jogo à ${loja} e está esperando ele aparecer.`;
+  return (
+    <Dialog titulo={s.rotulo} onClose={onClose}>
+      <p role="status">{texto}</p>
+      <p className="dica">Se você parar de esperar, a {loja} ainda pode abrir o jogo. Nesse caso, feche-o e abra de novo por aqui, para o app cuidar do save.</p>
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      <div className="acoes coluna-movel">
+        <button
+          className="btn fraco"
+          data-f
+          disabled={cancelando}
+          onClick={() => {
+            setCancelando(true);
+            // O diálogo fecha quando a espera acabar.
+            api.cancelarEspera(jogo.id).then((havia) => havia || onClose(), (e) => { setCancelando(false); setErro(textoDoErro(e)); });
+          }}
+        >
+          Parar de esperar
+        </button>
+        <button className="btn primario" data-f data-autofocus onClick={() => void api.mostrarLoja(jogo.id).then(() => setErro(""), (e) => setErro(textoDoErro(e)))}>
+          Ver a {loja}
+        </button>
+      </div>
     </Dialog>
   );
 }

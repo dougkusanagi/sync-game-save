@@ -23,6 +23,21 @@ func FocusGame(prog string) (bool, error) {
 	return focusPIDs(pidsNaPasta(procs, filepath.Dir(prog)))
 }
 
+// FocusPrograms traz para a frente a janela de um programa escolhido pelo caminho do executável.
+func FocusPrograms(is func(exe string) bool) (bool, error) {
+	procs, err := ListProcesses()
+	if err != nil {
+		return false, err
+	}
+	pids := map[uint32]bool{}
+	for _, p := range procs {
+		if p.Executable != "" && is(p.Executable) {
+			pids[p.PID] = true
+		}
+	}
+	return focusPIDs(pids)
+}
+
 func pidsNaPasta(procs []ProcessInfo, dir string) map[uint32]bool {
 	base := processPath(dir)
 	pids := map[uint32]bool{}

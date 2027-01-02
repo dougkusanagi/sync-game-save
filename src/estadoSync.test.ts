@@ -7,6 +7,13 @@ import { contagemDeArquivos, haQuanto } from "./format";
 const jogo = (extra: Partial<Game>): Game => ({ id: 1, name: "Jogo", exe: "", install_dir: null, catalog_id: null, save_paths: ["a"], base_digest: null, last_sync_at: 100, playtime_secs: 0, last_played_at: 90, ...extra });
 
 describe("estado do save", () => {
+  test("a espera pela loja diz qual loja e quando ela precisa de resposta", () => {
+    const j = jogo({ loja: { nome: "steam", id: "10", nuvem: "loja" } });
+    expect(infoSync(j, "abrindo")).toMatchObject({ tom: "info", rotulo: "Abrindo pela Steam…" });
+    expect(infoSync(j, "loja_espera")).toMatchObject({ tom: "warn", rotulo: "A Steam precisa da sua resposta" });
+    expect(infoSync(j, "loja_demora").tom).toBe("warn");
+    expect(infoSync(j, "conferindo").rotulo).toBe("Conferindo o save…");
+  });
   test("jogar sem enviar o save deixa de aparecer como sincronizado", () => {
     const j = jogo({ last_played_at: 200 });
     expect(naoEnviado(j)).toBe(true);

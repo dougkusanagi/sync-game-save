@@ -11,14 +11,14 @@ import * as focus from "./nav/focus.js";
 import { initInput } from "./nav/input.js";
 import { voltar } from "./voltar";
 import { som } from "./som";
-import { precisaDeAtencao, textoDoEnvio, type EstadoCard } from "./estadoSync";
+import { esperandoLoja, precisaDeAtencao, textoDoEnvio, type EstadoCard } from "./estadoSync";
 import { acharTema, aplicarTema, revelarTema } from "./temas";
 import { AddGame } from "./screens/AddGame";
 import { Biblioteca, type FiltroLib } from "./screens/Biblioteca";
 import { Busca } from "./screens/Busca";
 import { Conquistas } from "./screens/Conquistas";
 import { ConquistasHub } from "./screens/ConquistasHub";
-import { Conflito, Configuracoes, EditarJogo, PararJogo, Remover, SemSync, Sobre, SomConfig, Travado, Versoes } from "./screens/Dialogos";
+import { Conflito, Configuracoes, EditarJogo, EsperaLoja, PararJogo, Remover, SemSync, Sobre, SomConfig, Travado, Versoes } from "./screens/Dialogos";
 import { jogosDoInicio } from "./inicio";
 import { guardarOrdem, lerOrdem, type Instalacao, type OrdemLib } from "./ordem";
 import { corDoNome, Inicio } from "./screens/Inicio";
@@ -53,6 +53,7 @@ type Camada =
   | { tipo: "editar"; jogo: Game }
   | { tipo: "remover"; jogo: Game }
   | { tipo: "parar"; jogo: Game }
+  | { tipo: "espera"; jogo: Game }
   | { tipo: "conflito"; jogo: Game; local?: ResumoLadoConflito; nuvem?: ResumoLadoConflito; semAbrir?: boolean }
   | { tipo: "comandos" }
   | { tipo: "travado"; jogo: Game; pc: string }
@@ -114,6 +115,9 @@ export default function App() {
   acordarRef.current = acordar;
 
   const [semVinculo, setSemVinculo] = useState<LojaSemVinculo[]>([]);
+  /** O que o aviso de jogo esperando a loja precisa saber, sem refazer o ouvinte a cada mudança. */
+  const agoraRef = useRef({ jogos, livre: false });
+  agoraRef.current = { jogos, livre: camadas.length === 0 && campo === null };
 
   const pedido = useRef(0);
   const carregar = useCallback(async () => {
@@ -360,9 +364,20 @@ export default function App() {
     let tirar = () => {};
     void aoMudarEstadoDoJogo((id, st) => {
       setCards((c) => ({ ...c, [id]: st === "pronto" || st === "erro" ? undefined : (st as EstadoCard) }));
+      // A loja está parada: avisa na hora, a não ser que a pessoa esteja em outro diálogo.
+      const jogo = agoraRef.current.jogos.find((j) => j.id === id);
+      if (jogo && agoraRef.current.livre && (st === "loja_espera" || st === "loja_demora")) {
+        som.tocar("aviso");
+        setCamadas([{ tipo: "espera", jogo }]);
+      }
     }).then((f) => (tirar = f));
     return () => tirar();
   }, []);
+
+  // O jogo abriu, ou a espera acabou: o diálogo sai sozinho.
+  useEffect(() => {
+    setCamadas((l) => (l.some((c) => c.tipo === "espera" && !esperandoLoja(cards[c.jogo.id])) ? l.filter((c) => c.tipo !== "espera") : l));
+  }, [cards]);
 
   const imersivoRef = useRef(imersivo);
   imersivoRef.current = imersivo;
@@ -404,6 +419,7 @@ export default function App() {
       const r = await api.jogar(jogo.id, opcoes);
       if (r.kind === "conflict") abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud });
       else if (r.kind === "locked") abrir({ tipo: "travado", jogo, pc: r.pc });
+      else if (r.kind === "cancelled") mostrar(`${jogo.name}: o app parou de esperar. O save não foi alterado.`);
       else if (r.local && r.cloud) abrir({ tipo: "conflito", jogo, local: r.local, nuvem: r.cloud, semAbrir: true });
       // Deu tudo certo: em janela, nenhum aviso. Em tela cheia, o app volta à frente e confirma.
       else if (!r.synced) mostrar(`${jogo.name}: ${r.notice}`, "warn");
@@ -514,7 +530,7 @@ export default function App() {
   }
 
   function parar(jogo: Game) {
-    abrir({ tipo: "parar", jogo });
+    abrir({ tipo: esperandoLoja(cards[jogo.id]) ? "espera" : "parar", jogo });
   }
 
   async function ligarALoja(jogo: Game, v: LojaSemVinculo) {
@@ -958,6 +974,8 @@ export default function App() {
                 }}
               />
             );
+          case "espera":
+            return <EsperaLoja key={i} jogo={c.jogo} st={cards[c.jogo.id]} onClose={fechar} />;
           case "parar":
             return <PararJogo key={i} jogo={c.jogo} onClose={fechar} />;
           case "conflito":

@@ -181,6 +181,9 @@ func jogar(dados string, id int64, o OpcoesJogar, quiet, every time.Duration, em
 	defer fim()
 	registrar(dados, "INFO", "jogo %d: abrindo (sem sincronizar: %t)", id, o.SemSincronizar)
 	r, err := jogarInterno(dados, id, o, quiet, every, emit)
+	if errors.Is(err, core.ErrStoreCancelled) {
+		r, err = ResultadoJogar{Kind: "cancelled"}, nil
+	}
 	if err != nil {
 		contagemSync(dados, false)
 		registrar(dados, "ERRO", "jogo %d: %v", id, err)
@@ -288,7 +291,7 @@ func jogarInterno(dados string, id int64, o OpcoesJogar, quiet, every time.Durat
 		}
 		if game.Store != nil {
 			abriu = false
-			tempo, err = abrirPelaLoja(game, quiet, every, beat, func() { abriu = true; emit("jogando") }, fechou)
+			tempo, err = abrirPelaLoja(game, quiet, every, beat, func() { abriu = true; emit("jogando") }, fechou, emit)
 		} else {
 			emit("jogando")
 			inicio := time.Now()

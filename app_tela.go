@@ -82,9 +82,13 @@ func trazerDeVolta(pelaLoja bool) {
 	}
 }
 
+func nomeDoPrograma(exe string) string {
+	return strings.ToLower(exe[strings.LastIndexAny(exe, `/\`)+1:])
+}
+
 // programaDeLoja diz se o executável é de um launcher, inclusive o processo que desenha as janelas dele.
 func programaDeLoja(exe string) bool {
-	switch strings.ToLower(exe[strings.LastIndexAny(exe, `/\`)+1:]) {
+	switch nomeDoPrograma(exe) {
 	case "steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe":
 		return true
 	}
