@@ -25,7 +25,11 @@ var prazoDaLoja = 5 * time.Minute
 // abrirEndereco entrega um endereço steam:// ou com.epicgames.launcher:// ao sistema. Os testes trocam.
 var abrirEndereco = func(endereco string) error {
 	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
+	if steam := programaDaSteam(); steam != "" && strings.HasPrefix(endereco, "steam://") {
+		// Pelo sistema, uma Steam fechada abriria a janela dela por cima do app. Com -silent, ela vai para a bandeja.
+		cmd = exec.Command(steam, "-silent", endereco)
+		cmd.Dir = filepath.Dir(steam)
+	} else if runtime.GOOS == "windows" {
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", endereco)
 	} else {
 		cmd = exec.Command("xdg-open", endereco)
@@ -35,6 +39,19 @@ var abrirEndereco = func(endereco string) error {
 	}
 	go func() { _ = cmd.Wait() }()
 	return nil
+}
+
+// programaDaSteam devolve o steam.exe, ou vazio se a Steam não está onde o app procura ou se não é o Windows.
+func programaDaSteam() string {
+	raiz := raizSteam()
+	if runtime.GOOS != "windows" || raiz == "" {
+		return ""
+	}
+	exe := filepath.Join(filepath.FromSlash(raiz), "steam.exe")
+	if info, err := os.Stat(exe); err != nil || info.IsDir() {
+		return ""
+	}
+	return exe
 }
 
 func enderecoDaLoja(l library.Store) string {

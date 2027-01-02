@@ -40,7 +40,7 @@ O tempo de jogo é somado entre os PCs que usam a mesma pasta de sincronização
 
 ### Jogos da Steam e da Epic
 
-Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instalados por essas lojas (só no Windows; na Epic, tanto no launcher novo quanto no antigo). Use **Importar todos** para adicionar de uma vez os jogos reconhecidos das duas lojas. Para incluir jogos fora do catálogo, marque **Incluir não reconhecidos** após revisar a lista, que pode conter programas. Abra a importação novamente após instalar jogos novos. O app verifica as duas lojas a cada abertura e preserva os cadastros existentes. Os jogos importados abrem pela própria loja. Quem sincroniza o save depende do jogo:
+Em Adicionar jogo → "Importar da Steam e da Epic", o app lista os jogos instalados por essas lojas (só no Windows; na Epic, tanto no launcher novo quanto no antigo). Use **Importar todos** para adicionar de uma vez os jogos reconhecidos das duas lojas. Para incluir jogos fora do catálogo, marque **Incluir não reconhecidos** após revisar a lista, que pode conter programas. Abra a importação novamente após instalar jogos novos. O app verifica as duas lojas a cada abertura e preserva os cadastros existentes. Os jogos importados abrem pela própria loja. Se a Steam estiver fechada, ela abre na bandeja, sem cobrir o app. Quem sincroniza o save depende do jogo:
 
 - **A loja tem o save na nuvem dela:** a loja sincroniza. O app só guarda uma cópia depois de cada partida e nunca troca o save ao abrir. Vale também quando não dá para saber. Na Steam, a ficha pública do jogo na loja ajuda a decidir.
 - **A loja não tem:** o app sincroniza, como nos demais jogos.

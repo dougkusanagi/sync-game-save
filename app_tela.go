@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -68,12 +69,26 @@ func (App) DefinirAbrirEmTelaCheia(ligar bool) error {
 	return lib.SetSetting(chaveTelaCheia, valor)
 }
 
-// trazerDeVolta devolve o foco ao app em tela cheia depois que o jogo fecha. Em janela, ou se o usuário
-// a minimizou, o app não interrompe o que ele estiver fazendo.
-func trazerDeVolta() {
-	if janela != nil && janela.IsFullscreen() && janela.IsVisible() && !janela.IsMinimised() {
+// trazerDeVolta devolve o foco ao app depois que o jogo fecha: sempre em tela cheia e, em janela, só se
+// o launcher da loja que abriu o jogo ficou na frente. Se o usuário minimizou o app ou está em outro
+// programa, o app não interrompe o que ele estiver fazendo.
+func trazerDeVolta(pelaLoja bool) {
+	if janela == nil || escondidaNaBandeja.Load() || !janela.IsVisible() || janela.IsMinimised() {
+		return
+	}
+	if janela.IsFullscreen() || pelaLoja && lojaEmPrimeiroPlano() {
+		liberarPrimeiroPlano()
 		janela.Focus()
 	}
+}
+
+// programaDeLoja diz se o executável é de um launcher, inclusive o processo que desenha as janelas dele.
+func programaDeLoja(exe string) bool {
+	switch strings.ToLower(exe[strings.LastIndexAny(exe, `/\`)+1:]) {
+	case "steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe":
+		return true
+	}
+	return false
 }
 
 // NaBandeja diz à interface, que acabou de carregar, se a janela está escondida.

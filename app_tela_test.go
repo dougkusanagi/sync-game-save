@@ -14,3 +14,18 @@ func TestAbrirEmTelaCheiaFicaGuardado(t *testing.T) {
 		}
 	}
 }
+
+func TestProgramaDeLoja(t *testing.T) {
+	for exe, quer := range map[string]bool{
+		`C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe`: true,
+		`C:\Program Files (x86)\Steam\Steam.exe`:                            true,
+		`C:\Epic Games\Launcher\EpicGamesLauncher.exe`:                      true,
+		`D:\SteamLibrary\steamapps\common\MONOMOON\MONOMOON.exe`:            false,
+		`C:\Windows\explorer.exe`:                                           false,
+		"":                                                                  false,
+	} {
+		if programaDeLoja(exe) != quer {
+			t.Error(exe)
+		}
+	}
+}

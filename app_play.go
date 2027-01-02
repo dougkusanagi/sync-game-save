@@ -64,7 +64,7 @@ func (App) Jogar(id int64, opcoes *OpcoesJogar) (ResultadoJogar, error) {
 	if opcoes != nil {
 		o = *opcoes
 	}
-	voltar := sync.OnceFunc(trazerDeVolta)
+	voltar := sync.OnceFunc(func() { trazerDeVolta(abrePelaLoja(id)) })
 	jogou := false
 	emit := func(estado string) {
 		emitirEstado(JogoEstado{ID: id, Estado: estado})
@@ -93,6 +93,16 @@ func (App) Jogar(id int64, opcoes *OpcoesJogar) (ResultadoJogar, error) {
 	}
 	avisarResultadoDoJogo(r, err)
 	return r, err
+}
+
+func abrePelaLoja(id int64) bool {
+	lib, err := abrirBiblioteca()
+	if err != nil {
+		return false
+	}
+	defer lib.Close()
+	game, err := lib.Get(id)
+	return err == nil && game.Store != nil
 }
 
 func (App) PararJogo(id int64) (*bool, error) {
